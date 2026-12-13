@@ -110,11 +110,11 @@ test('api keys: create shows the secret once, then rotate and revoke', async ({ 
   await create.getByRole('button', { name: 'Create key' }).click();
 
   const reveal = page.getByRole('dialog', { name: 'API key created' });
-  const secret = (await reveal.getByTestId('api-key-secret').textContent())!;
+  const secret = (await reveal.getByTestId('revealed-secret').textContent())!;
   expect(secret).toMatch(/^pvk_live_/);
   await page.keyboard.press('Escape'); // not dismissible until acknowledged
   await expect(reveal).toBeVisible();
-  await reveal.getByRole('button', { name: "I've saved the key" }).click();
+  await reveal.getByRole('button', { name: "I've saved the secret" }).click();
 
   const keyRow = row(page, 'Ledger sync');
   await expect(keyRow).toContainText(`pvk_live_…${secret.slice(-4)}`);
@@ -126,9 +126,9 @@ test('api keys: create shows the secret once, then rotate and revoke', async ({ 
   await keyRow.getByRole('button', { name: 'Rotate' }).click();
   await page.getByRole('dialog', { name: 'Rotate API key?' }).getByRole('button', { name: 'Rotate key' }).click();
   const rotated = page.getByRole('dialog', { name: 'Key rotated' });
-  const newSecret = (await rotated.getByTestId('api-key-secret').textContent())!;
+  const newSecret = (await rotated.getByTestId('revealed-secret').textContent())!;
   expect(newSecret).not.toBe(secret);
-  await rotated.getByRole('button', { name: "I've saved the key" }).click();
+  await rotated.getByRole('button', { name: "I've saved the secret" }).click();
   await expect(row(page, `…${secret.slice(-4)}`)).toContainText('Revoked');
   await expect(row(page, `…${newSecret.slice(-4)}`)).toContainText('Active');
 

@@ -14,10 +14,23 @@ import { useApiAction } from '@/lib/use-api-action';
 import { RuleModal } from './RuleModal';
 import { TestRouteModal } from './TestRouteModal';
 
-type Dialog = { kind: 'add' } | { kind: 'edit'; rule: RoutingRuleView } | { kind: 'delete'; rule: RoutingRuleView } | { kind: 'test' } | null;
+type Dialog =
+  | { kind: 'add' }
+  | { kind: 'edit'; rule: RoutingRuleView }
+  | { kind: 'delete'; rule: RoutingRuleView }
+  | { kind: 'test' }
+  | null;
 
 /** Mapper = routing rules, drawn in the prototype's mapper style: payment → primary vendor, fallback. */
-export function MapperView({ rules, vendors, editable }: { rules: RoutingRuleView[]; vendors: VendorSummary[]; editable: boolean }) {
+export function MapperView({
+  rules,
+  vendors,
+  editable,
+}: {
+  rules: RoutingRuleView[];
+  vendors: VendorSummary[];
+  editable: boolean;
+}) {
   const run = useApiAction();
   const [country, setCountry] = useState<Country | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -55,7 +68,13 @@ export function MapperView({ rules, vendors, editable }: { rules: RoutingRuleVie
         <div className="mapper-toolbar">
           <div className="mtabs" role="group" aria-label="Filter by country">
             {[null, ...countrySchema.options].map((c) => (
-              <button key={c ?? 'all'} type="button" className={`mtab${c === country ? ' active' : ''}`} aria-pressed={c === country} onClick={() => setCountry(c)}>
+              <button
+                key={c ?? 'all'}
+                type="button"
+                className={`mtab${c === country ? ' active' : ''}`}
+                aria-pressed={c === country}
+                onClick={() => setCountry(c)}
+              >
                 {c ? `${COUNTRY_FLAGS[c]} ${c}` : 'All'}
               </button>
             ))}
@@ -74,7 +93,11 @@ export function MapperView({ rules, vendors, editable }: { rules: RoutingRuleVie
           </div>
           <ul className="mrows" aria-label="Routing rules">
             {visible.map((r) => (
-              <li key={r.id} className={`mapper-grid mrow${r.enabled ? '' : ' off'}`} aria-label={`${COUNTRY_NAMES[r.country]} ${PAYMENT_METHOD_INFO[r.method].label} ${r.currency}`}>
+              <li
+                key={r.id}
+                className={`mapper-grid mrow${r.enabled ? '' : ' off'}`}
+                aria-label={`${COUNTRY_NAMES[r.country]} ${PAYMENT_METHOD_INFO[r.method].label} ${r.currency}`}
+              >
                 <div className="mf mf-our">
                   <span>
                     {COUNTRY_FLAGS[r.country]} {r.country} · {PAYMENT_METHOD_INFO[r.method].label}
@@ -85,36 +108,68 @@ export function MapperView({ rules, vendors, editable }: { rules: RoutingRuleVie
                   →
                 </div>
                 <VendorChip vendor={r.primary} />
-                {r.fallback ? <VendorChip vendor={r.fallback} /> : <div className="mf mf-none">No fallback</div>}
+                {r.fallback ? (
+                  <VendorChip vendor={r.fallback} />
+                ) : (
+                  <div className="mf mf-none">No fallback</div>
+                )}
                 <div className="mrow-actions">
                   {editable ? (
                     <>
-                      <Toggle checked={r.enabled} onChange={(v) => void setEnabled(r, v)} label={`Rule ${r.country} ${r.method} ${r.currency} enabled`} />
-                      <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'edit', rule: r })}>
+                      <Toggle
+                        checked={r.enabled}
+                        onChange={(v) => void setEnabled(r, v)}
+                        label={`Rule ${r.country} ${r.method} ${r.currency} enabled`}
+                      />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setDialog({ kind: 'edit', rule: r })}
+                      >
                         Edit
                       </Button>
-                      <Button size="sm" variant="ghost" aria-label="Delete rule" onClick={() => setDialog({ kind: 'delete', rule: r })}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label="Delete rule"
+                        onClick={() => setDialog({ kind: 'delete', rule: r })}
+                      >
                         ✕
                       </Button>
                     </>
                   ) : (
-                    <span className={`badge ${r.enabled ? 'b-green' : 'b-gray'}`}>{r.enabled ? 'On' : 'Off'}</span>
+                    <span className={`badge ${r.enabled ? 'b-green' : 'b-gray'}`}>
+                      {r.enabled ? 'On' : 'Off'}
+                    </span>
                   )}
                 </div>
               </li>
             ))}
           </ul>
-          {visible.length === 0 && <div className="mapper-empty">{rules.length ? 'No rules for this country.' : 'No routing rules yet. Payments cannot be routed until you add one.'}</div>}
+          {visible.length === 0 && (
+            <div className="mapper-empty">
+              {rules.length
+                ? 'No rules for this country.'
+                : 'No routing rules yet. Payments cannot be routed until you add one.'}
+            </div>
+          )}
         </div>
         <div className="mapper-foot">
           <div className="mapper-foot-info">
-            {rules.filter((r) => r.fallback).length} with fallback · {rules.filter((r) => !r.enabled).length} disabled
+            {rules.filter((r) => r.fallback).length} with fallback ·{' '}
+            {rules.filter((r) => !r.enabled).length} disabled
           </div>
         </div>
       </div>
 
       {(dialog?.kind === 'add' || dialog?.kind === 'edit') && (
-        <RuleModal rule={dialog.kind === 'edit' ? dialog.rule : undefined} vendors={vendors} defaultCountry={country} onClose={close} onSaved={(msg) => showToast(msg)} />
+        <RuleModal
+          rule={dialog.kind === 'edit' ? dialog.rule : undefined}
+          vendors={vendors}
+          defaultCountry={country}
+          onClose={close}
+          onSaved={(msg) => showToast(msg)}
+        />
       )}
       {dialog?.kind === 'test' && <TestRouteModal defaultCountry={country} onClose={close} />}
       {dialog?.kind === 'delete' && (
@@ -128,8 +183,9 @@ export function MapperView({ rules, vendors, editable }: { rules: RoutingRuleVie
             showToast('Rule deleted');
           }}
         >
-          {COUNTRY_NAMES[dialog.rule.country]} {PAYMENT_METHOD_INFO[dialog.rule.method].label} payments in {dialog.rule.currency} will have no vendor and will fail until a new
-          rule is added.
+          {COUNTRY_NAMES[dialog.rule.country]} {PAYMENT_METHOD_INFO[dialog.rule.method].label}{' '}
+          payments in {dialog.rule.currency} will have no vendor and will fail until a new rule is
+          added.
         </ConfirmDialog>
       )}
       <Toast message={toast} />
@@ -140,7 +196,10 @@ export function MapperView({ rules, vendors, editable }: { rules: RoutingRuleVie
 function VendorChip({ vendor }: { vendor: RoutingRuleView['primary'] }) {
   const active = vendor.status === 'ACTIVE';
   return (
-    <div className={`mf mf-vendor${active ? '' : ' inactive'}`} title={active ? undefined : 'Not active: payments skip this vendor'}>
+    <div
+      className={`mf mf-vendor${active ? '' : ' inactive'}`}
+      title={active ? undefined : 'Not active: payments skip this vendor'}
+    >
       <span>{vendor.name}</span>
       {!active && <span className="mf-type">{vendor.status.toLowerCase()}</span>}
     </div>

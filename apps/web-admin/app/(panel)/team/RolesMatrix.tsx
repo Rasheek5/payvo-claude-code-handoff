@@ -1,6 +1,12 @@
 'use client';
 import { useState } from 'react';
-import { ADMIN_MODULE_LABELS, ADMIN_ROLE_LABELS, ROLE_PERMISSIONS, adminRoleSchema, type AdminRole } from '@payvo/schemas';
+import {
+  ADMIN_MODULE_LABELS,
+  ADMIN_ROLE_LABELS,
+  ROLE_PERMISSIONS,
+  adminRoleSchema,
+  type AdminRole,
+} from '@payvo/schemas';
 import { Card, FilterPills } from '@payvo/ui';
 import { NAV } from '@/lib/nav';
 
@@ -13,7 +19,10 @@ export function RolesMatrix() {
   const perms = ROLE_PERMISSIONS[role];
 
   return (
-    <Card title="Roles & permissions" subtitle="Enforced on every API request. Changing the matrix is a code change.">
+    <Card
+      title="Roles & permissions"
+      subtitle="Enforced on every API request. Changing the matrix is a code change."
+    >
       <div className="filters card-filters">
         <FilterPills
           label="Show permissions for role"
@@ -24,7 +33,8 @@ export function RolesMatrix() {
       </div>
       {PLACEHOLDER_ROLES.includes(role) && (
         <p className="card-sub card-note">
-          {ADMIN_ROLE_LABELS[role]} is a placeholder role: these permissions are a draft pending confirmation.
+          {ADMIN_ROLE_LABELS[role]} is a placeholder role: these permissions are a draft pending
+          confirmation.
         </p>
       )}
       <div className="tbl-wrap">
@@ -62,8 +72,12 @@ export function RolesMatrix() {
 
 function PermMark({ allowed }: { allowed: boolean }) {
   return allowed ? (
-    <span className="perm-yes" role="img" aria-label="Allowed">✓</span>
+    <span className="perm-yes" role="img" aria-label="Allowed">
+      ✓
+    </span>
   ) : (
-    <span className="perm-no" role="img" aria-label="Not allowed">—</span>
+    <span className="perm-no" role="img" aria-label="Not allowed">
+      —
+    </span>
   );
 }

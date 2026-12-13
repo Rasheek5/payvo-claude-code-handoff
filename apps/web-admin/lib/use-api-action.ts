@@ -10,7 +10,7 @@ import { api, type ApiResult, type HttpMethod } from '@payvo/ui/auth';
 export function useApiAction() {
   const router = useRouter();
   return useCallback(
-    async <T,>(method: HttpMethod, path: string, body?: unknown): Promise<ApiResult<T>> => {
+    async <T>(method: HttpMethod, path: string, body?: unknown): Promise<ApiResult<T>> => {
       const res = await api<T>(method, path, body);
       if (res.ok) router.refresh();
       return res;

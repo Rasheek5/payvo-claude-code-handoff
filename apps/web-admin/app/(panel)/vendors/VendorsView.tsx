@@ -4,11 +4,24 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { PAYMENT_METHOD_INFO, type VendorSummary } from '@payvo/schemas';
 import { Button, EmptyState, PageHeader } from '@payvo/ui';
-import { VENDOR_STATUS, countriesLabel, formatLatency, formatPercent, formatUptime, vendorFlag } from '@/lib/vendor-format';
+import {
+  VENDOR_STATUS,
+  countriesLabel,
+  formatLatency,
+  formatPercent,
+  formatUptime,
+  vendorFlag,
+} from '@/lib/vendor-format';
 import { VendorFormModal } from './VendorFormModal';
 
 /** Vendor cards (prototype "Payment Vendors" panel) plus the dashed "Add New Vendor" card. */
-export function VendorsView({ vendors, editable }: { vendors: VendorSummary[]; editable: boolean }) {
+export function VendorsView({
+  vendors,
+  editable,
+}: {
+  vendors: VendorSummary[];
+  editable: boolean;
+}) {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
 
@@ -39,7 +52,13 @@ export function VendorsView({ vendors, editable }: { vendors: VendorSummary[]; e
           )}
         </div>
       )}
-      {adding && <VendorFormModal mode="create" onClose={() => setAdding(false)} onSaved={(id) => router.push(`/vendors/${id}`)} />}
+      {adding && (
+        <VendorFormModal
+          mode="create"
+          onClose={() => setAdding(false)}
+          onSaved={(id) => router.push(`/vendors/${id}`)}
+        />
+      )}
     </>
   );
 }
@@ -47,7 +66,11 @@ export function VendorsView({ vendors, editable }: { vendors: VendorSummary[]; e
 function VendorCard({ vendor: v }: { vendor: VendorSummary }) {
   const status = VENDOR_STATUS[v.status];
   return (
-    <Link href={`/vendors/${v.id}`} className={`vc${v.status === 'ACTIVE' ? ' live' : ''}`} aria-label={`${v.name}, ${status.label}`}>
+    <Link
+      href={`/vendors/${v.id}`}
+      className={`vc${v.status === 'ACTIVE' ? ' live' : ''}`}
+      aria-label={`${v.name}, ${status.label}`}
+    >
       <div className="vc-top">
         <div className="vc-name-row">
           <div className="vc-logo" aria-hidden>

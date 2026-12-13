@@ -15,5 +15,11 @@ export default async function MapperPage() {
     serverGet<RoutingRuleView[]>('/admin/routing/rules'),
     canView(me, 'vendors') ? serverGet<VendorSummary[]>('/admin/vendors') : Promise.resolve([]),
   ]);
-  return <MapperView rules={rules} vendors={vendors} editable={canEdit(me, 'mapper') && canView(me, 'vendors')} />;
+  return (
+    <MapperView
+      rules={rules}
+      vendors={vendors}
+      editable={canEdit(me, 'mapper') && canView(me, 'vendors')}
+    />
+  );
 }

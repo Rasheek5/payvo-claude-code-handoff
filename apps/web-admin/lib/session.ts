@@ -16,7 +16,10 @@ export interface Me {
 export const getSession = cache(async (): Promise<Me | null> => {
   const sid = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!sid) return null;
-  const res = await fetch(`${API_URL}/auth/admin/me`, { headers: { cookie: `${SESSION_COOKIE}=${sid}` }, cache: 'no-store' });
+  const res = await fetch(`${API_URL}/auth/admin/me`, {
+    headers: { cookie: `${SESSION_COOKIE}=${sid}` },
+    cache: 'no-store',
+  });
   return res.ok ? ((await res.json()) as Me) : null;
 });
 

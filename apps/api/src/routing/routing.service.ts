@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@payvo/db';
 import {
+  CREDENTIAL_TYPES_FOR_MODE,
   routingRuleSchema,
   type Country,
   type Currency,
   type PaymentMethod,
   type RouteQuery,
   type RouteResolution,
+  type RouteSkipReason,
   type RoutingRuleView,
 } from '@payvo/schemas';
 import type { z } from 'zod';
@@ -24,7 +26,7 @@ type RoutedVendor = Prisma.VendorGetPayload<{ select: typeof VENDOR_SELECT }>;
 
 /**
  * The Mapper: which vendor handles (country, method, currency), with an optional fallback.
- * `resolve` is what the payments core (Phase 4) will call to pick vendors in order.
+ * `resolve` is what the payments core calls to pick vendors in order.
  */
 @Injectable()
 export class RoutingService {
@@ -76,14 +78,16 @@ export class RoutingService {
   }
 
   /**
-   * Vendors to try for a payment, in order. A vendor is usable when it is ACTIVE and holds an
-   * active credential; the method must be enabled for the country on the Pay Methods screen.
+   * Vendors to try for a payment, in order. A vendor is usable when it is ACTIVE, holds an active
+   * credential (for `mode`, if given) and has a fee schedule for the method; the method must be
+   * enabled for the country on the Pay Methods screen.
    */
   async resolve(query: RouteQuery): Promise<RouteResolution> {
     const result: RouteResolution = { query, candidates: [], skipped: [] };
+    const { country, method, currency } = query;
     const [rule, setting] = await Promise.all([
-      this.prisma.routingRule.findUnique({ where: { country_method_currency: query }, include: INCLUDE }),
-      this.prisma.methodSetting.findUnique({ where: { country_method: { country: query.country, method: query.method } } }),
+      this.prisma.routingRule.findUnique({ where: { country_method_currency: { country, method, currency } }, include: INCLUDE }),
+      this.prisma.methodSetting.findUnique({ where: { country_method: { country, method } } }),
     ]);
     if (!setting?.enabled) return { ...result, skipped: [{ vendorId: null, name: null, reason: 'METHOD_DISABLED' }] };
     if (!rule) return { ...result, skipped: [{ vendorId: null, name: null, reason: 'NO_RULE' }] };
@@ -93,17 +97,21 @@ export class RoutingService {
       { vendor: rule.primaryVendor, as: 'primary' as const },
       ...(rule.fallbackVendor ? [{ vendor: rule.fallbackVendor, as: 'fallback' as const }] : []),
     ];
-    const withCredentials = new Set(
-      (
-        await this.prisma.vendorCredential.findMany({
-          where: { vendorId: { in: ordered.map((o) => o.vendor.id) }, revokedAt: null },
-          select: { vendorId: true },
-        })
-      ).map((c) => c.vendorId),
-    );
+    const vendorIds = ordered.map((o) => o.vendor.id);
+    const [credentials, fees] = await Promise.all([
+      this.prisma.vendorCredential.findMany({
+        where: { vendorId: { in: vendorIds }, revokedAt: null, ...(query.mode ? { type: { in: [...CREDENTIAL_TYPES_FOR_MODE[query.mode]] } } : {}) },
+        select: { vendorId: true },
+      }),
+      this.prisma.vendorFee.findMany({ where: { vendorId: { in: vendorIds }, method }, select: { vendorId: true } }),
+    ]);
+    const withCredentials = new Set(credentials.map((c) => c.vendorId));
+    const withFees = new Set(fees.map((f) => f.vendorId));
     for (const { vendor, as } of ordered) {
-      if (vendor.status !== 'ACTIVE') result.skipped.push({ vendorId: vendor.id, name: vendor.name, reason: 'VENDOR_NOT_ACTIVE' });
-      else if (!withCredentials.has(vendor.id)) result.skipped.push({ vendorId: vendor.id, name: vendor.name, reason: 'VENDOR_NO_CREDENTIAL' });
+      const skip = (reason: RouteSkipReason) => result.skipped.push({ vendorId: vendor.id, name: vendor.name, reason });
+      if (vendor.status !== 'ACTIVE') skip('VENDOR_NOT_ACTIVE');
+      else if (!withCredentials.has(vendor.id)) skip('VENDOR_NO_CREDENTIAL');
+      else if (!withFees.has(vendor.id)) skip('VENDOR_NO_FEE');
       else result.candidates.push({ vendorId: vendor.id, name: vendor.name, as });
     }
     return result;

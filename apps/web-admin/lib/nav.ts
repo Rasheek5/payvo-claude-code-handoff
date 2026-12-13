@@ -26,12 +26,12 @@ export const NAV: NavGroup[] = [
   {
     label: 'Management',
     items: [
-      { module: 'merchants', href: '/merchants', icon: '◫', comingInPhase: 6 },
+      { module: 'merchants', href: '/merchants', icon: '◫' },
       { module: 'confirmations', href: '/confirmations', icon: '✓', comingInPhase: 6 },
       { module: 'refunds', href: '/refunds', icon: '↩', comingInPhase: 8 },
       { module: 'settlements', href: '/settlements', icon: '⇄', comingInPhase: 8 },
       { module: 'mandates', href: '/mandates', icon: '▣', comingInPhase: 8 },
-      { module: 'webhooks', href: '/webhooks', icon: '⚡', comingInPhase: 4 },
+      { module: 'webhooks', href: '/webhooks', icon: '⚡' },
       { module: 'subscriptions', href: '/subscriptions', icon: '↻', comingInPhase: 7 },
     ],
   },
@@ -62,5 +62,7 @@ export const NAV_ITEMS = NAV.flatMap((g) => g.items);
 /** The nav item a path belongs to ("/team/x" -> team). */
 export function navItemFor(pathname: string): NavItem | undefined {
   if (pathname === '/') return NAV_ITEMS.find((i) => i.href === '/');
-  return NAV_ITEMS.find((i) => i.href !== '/' && (pathname === i.href || pathname.startsWith(`${i.href}/`)));
+  return NAV_ITEMS.find(
+    (i) => i.href !== '/' && (pathname === i.href || pathname.startsWith(`${i.href}/`)),
+  );
 }

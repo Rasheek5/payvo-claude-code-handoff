@@ -22,7 +22,13 @@ export function Topbar({ user }: { user: ShellUser }) {
         <div className="search-box" aria-disabled="true" title="Search is coming soon">
           <span aria-hidden>🔍</span> Search…<kbd>⌘K</kbd>
         </div>
-        <button type="button" className="t-btn" disabled title="Notifications are coming soon" aria-label="Notifications (coming soon)">
+        <button
+          type="button"
+          className="t-btn"
+          disabled
+          title="Notifications are coming soon"
+          aria-label="Notifications (coming soon)"
+        >
           🔔
         </button>
         <UserMenu user={user} placement="down" avatarTrigger />

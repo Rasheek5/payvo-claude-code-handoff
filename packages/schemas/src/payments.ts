@@ -1,0 +1,135 @@
+import { z } from 'zod';
+import { emailSchema } from './auth.js';
+import { countrySchema, type Country } from './common.js';
+import { currencySchema, type Currency } from './money.js';
+import { isMethodInCountry, paymentMethodSchema, type PaymentMethod } from './payment-methods.js';
+import type { CredentialType } from './vendors.js';
+
+/** Test keys route to vendors' test credentials; live keys move real money. */
+export const paymentModeSchema = z.enum(['test', 'live']);
+export type PaymentMode = z.infer<typeof paymentModeSchema>;
+
+/** Vendor credential types a payment in each mode may use, in order of preference. */
+export const CREDENTIAL_TYPES_FOR_MODE: Record<PaymentMode, readonly CredentialType[]> = {
+  live: ['live'],
+  test: ['test', 'sandbox'],
+};
+
+/**
+ * created: stored, vendor not yet chosen · pending: waiting for the customer at the vendor ·
+ * processing: vendor is settling it · succeeded / failed / canceled: final.
+ */
+export const PAYMENT_STATUSES = ['created', 'pending', 'processing', 'succeeded', 'failed', 'canceled'] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+export const paymentStatusSchema = z.enum(PAYMENT_STATUSES);
+export const FINAL_PAYMENT_STATUSES: readonly PaymentStatus[] = ['succeeded', 'failed', 'canceled'];
+
+/** Allowed status changes. Anything else (e.g. succeeded → pending from a late webhook) is ignored. */
+export const PAYMENT_TRANSITIONS: Record<PaymentStatus, readonly PaymentStatus[]> = {
+  created: ['pending', 'processing', 'succeeded', 'failed'],
+  pending: ['processing', 'succeeded', 'failed', 'canceled'],
+  processing: ['succeeded', 'failed'],
+  succeeded: [],
+  failed: [],
+  canceled: [],
+};
+export const canTransition = (from: PaymentStatus, to: PaymentStatus) => PAYMENT_TRANSITIONS[from].includes(to);
+
+const MAX_METADATA_KEYS = 20;
+
+/** POST /v1/payments. `amount` is in minor units (e.g. 1050 = SGD 10.50). */
+export const createPaymentSchema = z
+  .object({
+    amount: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    currency: currencySchema,
+    country: countrySchema,
+    method: paymentMethodSchema,
+    reference: z.string().trim().min(1).max(100),
+    description: z.string().trim().max(500).optional(),
+    customerEmail: emailSchema.optional(),
+    returnUrl: z.url({ protocol: /^https?$/ }).max(2000).optional(),
+    metadata: z
+      .record(z.string().min(1).max(40), z.string().max(500))
+      .refine((m) => Object.keys(m).length <= MAX_METADATA_KEYS, `At most ${MAX_METADATA_KEYS} keys`)
+      .optional(),
+  })
+  .strict()
+  .refine((p) => isMethodInCountry(p.country, p.method), { message: 'Method is not available in this country', path: ['method'] });
+export type CreatePayment = z.input<typeof createPaymentSchema>;
+
+/** Header `Idempotency-Key`, required on POST /v1/payments. */
+export const idempotencyKeySchema = z.string().trim().min(1).max(255);
+
+export const paymentListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  /** Return payments created before this payment id (newest first). */
+  startingAfter: z.string().max(64).optional(),
+  status: paymentStatusSchema.optional(),
+});
+export type PaymentListQuery = z.infer<typeof paymentListQuerySchema>;
+
+/** Public payment object (merchant API). Vendor costs are internal and never included. */
+export interface PaymentView {
+  id: string;
+  object: 'payment';
+  mode: PaymentMode;
+  amount: number;
+  currency: Currency;
+  country: Country;
+  method: PaymentMethod;
+  status: PaymentStatus;
+  reference: string;
+  description: string | null;
+  customerEmail: string | null;
+  returnUrl: string | null;
+  metadata: Record<string, string>;
+  /** Processor that handled it, e.g. "stripe". Null until routed. */
+  processor: string | null;
+  failure: { code: string; message: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymentList {
+  object: 'list';
+  data: PaymentView[];
+  hasMore: boolean;
+}
+
+export type PaymentAttemptOutcome = 'created' | 'retryable_error' | 'rejected';
+
+export const adminPaymentQuerySchema = z.object({
+  merchantId: z.string().max(64).optional(),
+  mode: paymentModeSchema.optional(),
+  status: paymentStatusSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().max(64).optional(),
+});
+export type AdminPaymentQuery = z.infer<typeof adminPaymentQuerySchema>;
+
+export interface VendorFeeSnapshotView {
+  /** Minor units in `currency` (the payment currency). */
+  amount: number;
+  currency: Currency;
+  /** Percent, e.g. "2.9000". */
+  rate: string;
+  fixed: number;
+  fixedCurrency: Currency;
+}
+
+/** Admin view: adds the merchant, the vendor and the fee captured at processing time. */
+export interface AdminPaymentView extends PaymentView {
+  merchant: { id: string; legalName: string };
+  vendor: { id: string; name: string } | null;
+  vendorReference: string | null;
+  vendorFee: VendorFeeSnapshotView | null;
+}
+
+export interface AdminPaymentDetail extends AdminPaymentView {
+  attempts: { vendorName: string; outcome: PaymentAttemptOutcome; error: string | null; httpStatus: number | null; latencyMs: number | null; createdAt: string }[];
+}
+
+export interface AdminPaymentPage {
+  data: AdminPaymentView[];
+  nextCursor: string | null;
+}

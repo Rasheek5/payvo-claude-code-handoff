@@ -1,16 +1,32 @@
 'use client';
 import { useState, type FormEvent } from 'react';
-import { ADMIN_ROLE_LABELS, adminRoleSchema, type AdminRole, type TeamMember, type TeamMemberUpdate } from '@payvo/schemas';
+import {
+  ADMIN_ROLE_LABELS,
+  adminRoleSchema,
+  type AdminRole,
+  type TeamMember,
+  type TeamMemberUpdate,
+} from '@payvo/schemas';
 import { Alert, Button, Modal, ModalBody, SelectField } from '@payvo/ui';
 import { useApiAction } from '@/lib/use-api-action';
 
 type EditableStatus = 'ACTIVE' | 'SUSPENDED';
 
-export function EditMemberModal({ member, onClose, onSaved }: { member: TeamMember; onClose: () => void; onSaved: () => void }) {
+export function EditMemberModal({
+  member,
+  onClose,
+  onSaved,
+}: {
+  member: TeamMember;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const run = useApiAction();
   const canChangeStatus = member.status !== 'INVITED';
   const [role, setRole] = useState<AdminRole>(member.role);
-  const [status, setStatus] = useState<EditableStatus>(member.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE');
+  const [status, setStatus] = useState<EditableStatus>(
+    member.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE',
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -33,10 +49,19 @@ export function EditMemberModal({ member, onClose, onSaved }: { member: TeamMemb
   }
 
   return (
-    <Modal title="Edit member" subtitle={member.fullName ? `${member.fullName} · ${member.email}` : member.email} onClose={onClose} dismissible={!busy}>
+    <Modal
+      title="Edit member"
+      subtitle={member.fullName ? `${member.fullName} · ${member.email}` : member.email}
+      onClose={onClose}
+      dismissible={!busy}
+    >
       <form onSubmit={(e) => void submit(e)}>
         <ModalBody>
-          <SelectField label="Role" value={role} onChange={(e) => setRole(e.target.value as AdminRole)}>
+          <SelectField
+            label="Role"
+            value={role}
+            onChange={(e) => setRole(e.target.value as AdminRole)}
+          >
             {adminRoleSchema.options.map((r) => (
               <option key={r} value={r}>
                 {ADMIN_ROLE_LABELS[r]}
@@ -49,7 +74,13 @@ export function EditMemberModal({ member, onClose, onSaved }: { member: TeamMemb
               <div className="choice-row two">
                 {(['ACTIVE', 'SUSPENDED'] as const).map((s) => (
                   <label key={s} className="choice">
-                    <input type="radio" name="status" value={s} checked={status === s} onChange={() => setStatus(s)} />
+                    <input
+                      type="radio"
+                      name="status"
+                      value={s}
+                      checked={status === s}
+                      onChange={() => setStatus(s)}
+                    />
                     {s === 'ACTIVE' ? 'Active' : 'Suspended'}
                   </label>
                 ))}
@@ -58,7 +89,8 @@ export function EditMemberModal({ member, onClose, onSaved }: { member: TeamMemb
           )}
           {status === 'SUSPENDED' && member.status !== 'SUSPENDED' && (
             <div className="modal-note">
-              Suspending signs <strong>{member.email}</strong> out everywhere immediately. They can't sign in until reactivated.
+              Suspending signs <strong>{member.email}</strong> out everywhere immediately. They
+              can't sign in until reactivated.
             </div>
           )}
           {error && <Alert tone="err">{error}</Alert>}

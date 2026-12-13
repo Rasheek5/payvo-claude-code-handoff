@@ -15,7 +15,10 @@ export default async function AuditLogPage() {
 
   return (
     <>
-      <PageHeader title="Audit Log" subtitle="Every sign-in and change made by staff, merchants and the system. Entries can't be edited or deleted." />
+      <PageHeader
+        title="Audit Log"
+        subtitle="Every sign-in and change made by staff, merchants and the system. Entries can't be edited or deleted."
+      />
       <AuditTable initial={first} />
     </>
   );

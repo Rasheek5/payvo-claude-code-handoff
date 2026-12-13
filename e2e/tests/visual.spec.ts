@@ -104,3 +104,56 @@ test('@visual vendors, mapper, methods', async ({ page }) => {
   await page.goto(`${ADMIN}/methods`);
   await page.screenshot(shot('app-methods'));
 });
+
+test('@visual merchants, payments, webhooks', async ({ page, request }) => {
+  await page.goto(proto('payvo-admin-v3.html'));
+  await page.locator('.nav-item', { hasText: 'Merchants' }).click();
+  await page.screenshot(shot('proto-merchants'));
+  await page.getByRole('button', { name: 'View →' }).first().click();
+  await page.screenshot(shot('proto-merchant-detail'));
+
+  await adminSignIn(page);
+  const post = async (path: string, data: object, method: 'post' | 'put' | 'patch' = 'post') =>
+    (await page.request[method](`${ADMIN}/api${path}`, { data })).json();
+  const stripe = await post('/admin/vendors', { name: 'Stripe SG', slug: 'stripe-sg-visual', adapter: 'stripe', countries: ['SG'], methods: ['cards'] });
+  await post(`/admin/vendors/${stripe.id}/credentials`, { label: 'Test', type: 'test', keyId: 'pk_test_1', secret: 'sk_test_visual01' });
+  await post(`/admin/vendors/${stripe.id}/fees`, { fees: [{ method: 'cards', percent: '3.4', fixed: '0.50', currency: 'SGD' }] }, 'put');
+  await post(`/admin/vendors/${stripe.id}`, { status: 'ACTIVE' }, 'patch');
+  await post('/admin/routing/rules', { country: 'SG', method: 'cards', currency: 'SGD', primaryVendorId: stripe.id, fallbackVendorId: null });
+  await post('/admin/payment-methods', { country: 'SG', method: 'cards', enabled: true }, 'put');
+  for (const [legalName, email, country] of [
+    ['TechStore Pte Ltd', 'api@techstore.sg', 'SG'],
+    ['StyleHub India', 'ops@stylehub.in', 'IN'],
+    ['FoodCo Sdn Bhd', 'pay@foodco.my', 'MY'],
+  ]) {
+    await post('/admin/merchants/invites', { legalName, email, country });
+  }
+  const merchants = (await (await page.request.get(`${ADMIN}/api/admin/merchants`)).json()) as { id: string; legalName: string }[];
+  const tech = merchants.find((m) => m.legalName.startsWith('TechStore'))!;
+  const { secret } = await post(`/admin/merchants/${tech.id}/api-keys`, { label: 'Backend', mode: 'test' });
+  await post(`/admin/merchants/${tech.id}/webhook-endpoints`, { url: 'http://127.0.0.1:4199/hooks', mode: 'test', events: ['payment.succeeded', 'payment.failed'] });
+  for (const [i, amount] of [12_990, 4_550, 129_900, 2_000].entries()) {
+    await request.post('http://127.0.0.1:4100/v1/payments', {
+      headers: { authorization: `Bearer ${secret}`, 'idempotency-key': `visual-${i}` },
+      data: { amount, currency: 'SGD', country: 'SG', method: 'cards', reference: `ORD-10${i}` },
+    });
+  }
+
+  await page.goto(`${ADMIN}/merchants`);
+  await page.screenshot(shot('app-merchants'));
+  await page.goto(`${ADMIN}/merchants/${tech.id}`);
+  await page.screenshot(shot('app-merchant-overview'));
+  await page.goto(`${ADMIN}/merchants/${tech.id}?tab=payments`);
+  await page.screenshot(shot('app-merchant-payments'));
+  await page.getByRole('button', { name: /^pay_/ }).first().click();
+  await page.screenshot(shot('app-payment-modal'));
+  await page.goto(`${ADMIN}/merchants/${tech.id}?tab=api-keys`);
+  await page.screenshot(shot('app-merchant-keys'));
+  await page.goto(`${ADMIN}/merchants/${tech.id}?tab=webhooks`);
+  await page.screenshot(shot('app-merchant-webhooks'));
+  await page.goto(`${ADMIN}/webhooks`);
+  await page.screenshot(shot('app-webhooks'));
+  await page.goto(`${ADMIN}/merchants`);
+  await page.getByRole('button', { name: '+ Invite Merchant' }).click();
+  await page.screenshot(shot('app-merchant-invite'));
+});

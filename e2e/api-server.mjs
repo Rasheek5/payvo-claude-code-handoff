@@ -14,7 +14,7 @@ import { Test } from '@nestjs/testing';
 
 const API = new URL('../apps/api/dist/', import.meta.url);
 const imp = (p) => import(new URL(p, API).href);
-const [{ AppModule }, { configureApp, createAdapter }, { ENV, loadEnv }, { EmailTransport, MemoryEmailTransport }, { SessionStore, MemorySessionStore }, { PrismaService }, { CryptoService }, { VendorHttp }] =
+const [{ AppModule }, { APP_OPTIONS, configureApp, createAdapter }, { ENV, loadEnv }, { EmailTransport, MemoryEmailTransport }, { SessionStore, MemorySessionStore }, { PrismaService }, { CryptoService }, { VendorHttp }] =
   await Promise.all([
     imp('app.module.js'),
     imp('bootstrap.js'),
@@ -47,20 +47,31 @@ const env = loadEnv({
   COOKIE_SECURE: 'false',
   ADMIN_APP_URL: process.env.ADMIN_APP_URL ?? 'http://localhost:3101',
   MERCHANT_APP_URL: process.env.MERCHANT_APP_URL ?? 'http://localhost:3102',
+  // Deliver merchant webhooks quickly so specs don't wait.
+  WEBHOOK_POLL_MS: '300',
 });
 const email = new MemoryEmailTransport();
 let builder = Test.createTestingModule({ imports: [AppModule] })
   .overrideProvider(ENV).useValue(env)
   .overrideProvider(EmailTransport).useValue(email)
   .overrideProvider(SessionStore).useValue(new MemorySessionStore());
-// E2E_FAKE_VENDORS=1: never call real vendors. Credentials whose secret contains "bad" get a 401.
+// E2E_FAKE_VENDORS=1: never call real vendors. Credentials whose secret contains "bad" get a 401;
+// creating a Stripe PaymentIntent or a Razorpay Order returns a fresh id.
 if (process.env.E2E_FAKE_VENDORS === '1') {
+  let seq = 0;
+  const json = (body) => ({ status: 200, body: JSON.stringify(body) });
   builder = builder.overrideProvider(VendorHttp).useValue({
-    request: async (req) => ({ status: /bad/.test(req.headers.authorization ?? '') ? 401 : 200, body: '{}' }),
+    request: async (req) => {
+      if (/bad/.test(req.headers.authorization ?? '')) return { status: 401, body: '{}' };
+      const id = `e2e_${++seq}`;
+      if (req.method === 'POST' && req.url.endsWith('/v1/payment_intents')) return json({ id: `pi_${id}`, status: 'requires_payment_method', client_secret: `pi_${id}_secret` });
+      if (req.method === 'POST' && req.url.endsWith('/v1/orders')) return json({ id: `order_${id}`, status: 'created' });
+      return json({});
+    },
   });
 }
 const moduleRef = await builder.compile();
-const app = moduleRef.createNestApplication(createAdapter(false), { logger: ['error', 'warn'] });
+const app = moduleRef.createNestApplication(createAdapter(false), { ...APP_OPTIONS, logger: ['error', 'warn'] });
 await configureApp(app);
 await app.listen(API_PORT, '127.0.0.1');
 
@@ -75,11 +86,24 @@ for (const [email, fullName, role] of [
   await prisma.adminUser.create({ data: { email, fullName, role, status: 'ACTIVE', emailVerifiedAt: new Date(), passwordHash } });
 }
 
-// Test-only mailbox: GET /emails?to=addr -> newest-last list.
+// Test-only side server:
+//   GET /emails?to=addr -> sent emails, newest last
+//   POST /hooks         -> a merchant webhook endpoint; GET /hooks lists what it received
+const hooks = [];
 createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
-  const to = url.searchParams.get('to');
   res.setHeader('content-type', 'application/json');
+  if (url.pathname === '/hooks' && req.method === 'POST') {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      hooks.push({ headers: req.headers, body });
+      res.end('{}');
+    });
+    return;
+  }
+  if (url.pathname === '/hooks') return res.end(JSON.stringify(hooks));
+  const to = url.searchParams.get('to');
   res.end(JSON.stringify(email.sent.filter((m) => !to || m.to === to)));
 }).listen(MAIL_PORT, '127.0.0.1');
 

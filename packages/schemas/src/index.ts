@@ -8,3 +8,6 @@ export * from './money.js';
 export * from './payment-methods.js';
 export * from './vendors.js';
 export * from './routing.js';
+export * from './payments.js';
+export * from './merchants.js';
+export * from './webhooks.js';

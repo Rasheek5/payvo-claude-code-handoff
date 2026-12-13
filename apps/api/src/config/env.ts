@@ -26,6 +26,12 @@ export const envSchema = z
      * 32-byte key (base64) for encrypting vendor secrets at rest (AES-256-GCM). Keep it in a secrets
      * manager, separate from the database. Generate: `openssl rand -base64 32`.
      */
+    /** Run background jobs (webhook delivery, vendor health checks) in this process. */
+    BACKGROUND_JOBS: bool.default(true),
+    /** How often the webhook worker polls the outbox when idle. */
+    WEBHOOK_POLL_MS: z.coerce.number().int().min(100).default(2000),
+    /** Each active vendor credential is tested this often. */
+    VENDOR_HEALTH_INTERVAL_MINUTES: z.coerce.number().int().min(1).default(5),
     SECRETS_ENCRYPTION_KEY: z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'SECRETS_ENCRYPTION_KEY must be 32 bytes, base64-encoded'),

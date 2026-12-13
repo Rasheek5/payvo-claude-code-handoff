@@ -17,7 +17,8 @@ export function ComingSoon({ module, phase }: { module: AdminModule; phase: numb
     <>
       <PageHeader title={ADMIN_MODULE_LABELS[module]} />
       <EmptyState icon="◔" title="Coming soon">
-        {ADMIN_MODULE_LABELS[module]} is scheduled for {phase === 'later' ? 'a later phase' : `build phase ${phase}`} (docs/06-build-order.md).
+        {ADMIN_MODULE_LABELS[module]} is scheduled for{' '}
+        {phase === 'later' ? 'a later phase' : `build phase ${phase}`} (docs/06-build-order.md).
       </EmptyState>
     </>
   );

@@ -1,10 +1,26 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { API_KEY_SCOPE_LABELS, type ApiKeyCreated, type ApiKeyStatus, type ApiKeySummary, type ApiKeyType } from '@payvo/schemas';
-import { Button, Card, ConfirmDialog, FilterPills, PageHeader, Toast, formatDate, formatRelative, useToast } from '@payvo/ui';
+import {
+  API_KEY_SCOPE_LABELS,
+  type ApiKeyCreated,
+  type ApiKeyStatus,
+  type ApiKeySummary,
+  type ApiKeyType,
+} from '@payvo/schemas';
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  FilterPills,
+  PageHeader,
+  Toast,
+  formatDate,
+  formatRelative,
+  useToast,
+} from '@payvo/ui';
 import { useApiAction } from '@/lib/use-api-action';
 import { CreateKeyModal } from './CreateKeyModal';
-import { SecretModal } from './SecretModal';
+import { SecretModal } from '@/components/SecretModal';
 
 type Dialog =
   | { kind: 'create' }
@@ -19,7 +35,11 @@ const TYPE_OPTIONS: { value: ApiKeyType | null; label: string }[] = [
   { value: 'sandbox', label: 'Sandbox' },
 ];
 
-const STATUS_BADGE: Record<ApiKeyStatus, string> = { active: 'b-green', expired: 'b-gray', revoked: 'b-red' };
+const STATUS_BADGE: Record<ApiKeyStatus, string> = {
+  active: 'b-green',
+  expired: 'b-gray',
+  revoked: 'b-red',
+};
 
 /** API Keys page body: header action, keys table and its dialogs. */
 export function ApiKeysView({ keys, editable }: { keys: ApiKeySummary[]; editable: boolean }) {
@@ -29,18 +49,29 @@ export function ApiKeysView({ keys, editable }: { keys: ApiKeySummary[]; editabl
   const run = useApiAction();
   const visible = useMemo(() => keys.filter((k) => !type || k.type === type), [keys, type]);
   // A dialog closes only itself: rotate hands over to the secret modal before its own close runs.
-  const close = (kind: NonNullable<Dialog>['kind']) => () => setDialog((d) => (d?.kind === kind ? null : d));
+  const close = (kind: NonNullable<Dialog>['kind']) => () =>
+    setDialog((d) => (d?.kind === kind ? null : d));
 
   return (
     <>
       <PageHeader
         title="API Keys"
         subtitle="Keys for Payvo's internal services and integrations. A secret is shown once, when the key is created or rotated."
-        actions={editable && <Button onClick={() => setDialog({ kind: 'create' })}>+ Create Key</Button>}
+        actions={
+          editable && <Button onClick={() => setDialog({ kind: 'create' })}>+ Create Key</Button>
+        }
       />
-      <Card title="Platform keys" subtitle={`${keys.filter((k) => k.status === 'active').length} active`}>
+      <Card
+        title="Platform keys"
+        subtitle={`${keys.filter((k) => k.status === 'active').length} active`}
+      >
         <div className="filters card-filters">
-          <FilterPills label="Filter by type" options={TYPE_OPTIONS} value={type} onChange={setType} />
+          <FilterPills
+            label="Filter by type"
+            options={TYPE_OPTIONS}
+            value={type}
+            onChange={setType}
+          />
         </div>
         <div className="tbl-wrap">
           <table className="tbl">
@@ -64,26 +95,43 @@ export function ApiKeysView({ keys, editable }: { keys: ApiKeySummary[]; editabl
                     <div className="td-sub">{k.createdBy ?? '—'}</div>
                   </td>
                   <td>
-                    <span className={`mpill${k.type === 'live' ? '' : ' mpill-gray'}`}>{k.maskedKey}</span>
+                    <span className={`mpill${k.type === 'live' ? '' : ' mpill-gray'}`}>
+                      {k.maskedKey}
+                    </span>
                   </td>
-                  <td className="td-sub" title={k.scopes.map((s) => API_KEY_SCOPE_LABELS[s]).join('\n')}>
+                  <td
+                    className="td-sub"
+                    title={k.scopes.map((s) => API_KEY_SCOPE_LABELS[s]).join('\n')}
+                  >
                     {k.scopes.length === 1 ? k.scopes[0] : `${k.scopes.length} scopes`}
                   </td>
                   <td>
-                    <span className={`badge ${STATUS_BADGE[k.status]}`}>{k.status[0]!.toUpperCase() + k.status.slice(1)}</span>
+                    <span className={`badge ${STATUS_BADGE[k.status]}`}>
+                      {k.status[0]!.toUpperCase() + k.status.slice(1)}
+                    </span>
                   </td>
                   <td className="td-mono">{formatDate(k.createdAt)}</td>
                   <td className="td-mono">{k.expiresAt ? formatDate(k.expiresAt) : 'Never'}</td>
-                  <td className="td-mono">{k.lastUsedAt ? formatRelative(k.lastUsedAt) : 'Never'}</td>
+                  <td className="td-mono">
+                    {k.lastUsedAt ? formatRelative(k.lastUsedAt) : 'Never'}
+                  </td>
                   {editable && (
                     <td className="td-actions">
                       {k.status !== 'revoked' && (
-                        <Button size="sm" variant="default" onClick={() => setDialog({ kind: 'rotate', key: k })}>
+                        <Button
+                          size="sm"
+                          variant="default"
+                          onClick={() => setDialog({ kind: 'rotate', key: k })}
+                        >
                           Rotate
                         </Button>
                       )}
                       {k.status === 'active' && (
-                        <Button size="sm" variant="danger-soft" onClick={() => setDialog({ kind: 'revoke', key: k })}>
+                        <Button
+                          size="sm"
+                          variant="danger-soft"
+                          onClick={() => setDialog({ kind: 'revoke', key: k })}
+                        >
                           Revoke
                         </Button>
                       )}
@@ -104,9 +152,20 @@ export function ApiKeysView({ keys, editable }: { keys: ApiKeySummary[]; editabl
       </Card>
 
       {dialog?.kind === 'create' && (
-        <CreateKeyModal onClose={close('create')} onCreated={(created) => setDialog({ kind: 'secret', created, rotated: false })} />
+        <CreateKeyModal
+          onClose={close('create')}
+          onCreated={(created) => setDialog({ kind: 'secret', created, rotated: false })}
+        />
       )}
-      {dialog?.kind === 'secret' && <SecretModal created={dialog.created} rotated={dialog.rotated} onClose={close('secret')} />}
+      {dialog?.kind === 'secret' && (
+        <SecretModal
+          title={dialog.rotated ? 'Key rotated' : 'API key created'}
+          subtitle={dialog.created.key.label}
+          secret={dialog.created.secret}
+          note={dialog.rotated && 'The previous key has been revoked.'}
+          onClose={close('secret')}
+        />
+      )}
       {dialog?.kind === 'revoke' && (
         <ConfirmDialog
           title="Revoke API key?"
@@ -118,8 +177,9 @@ export function ApiKeysView({ keys, editable }: { keys: ApiKeySummary[]; editabl
             showToast('Key revoked');
           }}
         >
-          Requests using <strong>{dialog.key.label}</strong> (<code className="mono">{dialog.key.maskedKey}</code>) will be rejected
-          immediately. This can't be undone.
+          Requests using <strong>{dialog.key.label}</strong> (
+          <code className="mono">{dialog.key.maskedKey}</code>) will be rejected immediately. This
+          can't be undone.
         </ConfirmDialog>
       )}
       {dialog?.kind === 'rotate' && (
@@ -156,8 +216,9 @@ function RotateDialog({
         onRotated(res.data);
       }}
     >
-      A new secret is issued for <strong>{keySummary.label}</strong> with the same scopes and lifetime, and the current key (
-      <code className="mono">{keySummary.maskedKey}</code>) stops working immediately. Update the services using it.
+      A new secret is issued for <strong>{keySummary.label}</strong> with the same scopes and
+      lifetime, and the current key (<code className="mono">{keySummary.maskedKey}</code>) stops
+      working immediately. Update the services using it.
     </ConfirmDialog>
   );
 }

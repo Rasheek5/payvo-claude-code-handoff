@@ -28,6 +28,7 @@ type FeesInput = z.output<typeof vendorFeesUpdateSchema>;
 const ENTITY = 'Vendor';
 const STATS_WINDOW_DAYS = 30;
 const RECENT_CHECKS = 20;
+const MERCHANTS_SHOWN = 50;
 const INCLUDE = { fees: { orderBy: { method: 'asc' } }, credentials: { select: { revokedAt: true } } } as const;
 
 /** Vendors: records, capabilities (countries/methods), status and fee schedule. Credentials live in VendorCredentialsService. */
@@ -51,14 +52,25 @@ export class VendorsService {
 
   async get(id: string): Promise<VendorDetail> {
     const v = await this.findOrThrow(this.prisma, id);
-    const [credentials, checks, rules] = await Promise.all([
+    const [credentials, checks, rules, traffic] = await Promise.all([
       this.prisma.vendorCredential.findMany({ where: { vendorId: id }, orderBy: { createdAt: 'desc' } }),
       this.prisma.vendorHealthCheck.findMany({ where: { vendorId: id, checkedAt: { gte: this.windowStart() } }, orderBy: { checkedAt: 'desc' } }),
       this.prisma.routingRule.findMany({
         where: { OR: [{ primaryVendorId: id }, { fallbackVendorId: id }] },
         orderBy: [{ country: 'asc' }, { method: 'asc' }],
       }),
+      this.prisma.payment.groupBy({
+        by: ['merchantId'],
+        where: { vendorId: id },
+        _count: { _all: true },
+        _max: { createdAt: true },
+        orderBy: { _count: { merchantId: 'desc' } },
+        take: MERCHANTS_SHOWN,
+      }),
     ]);
+    const merchantNames = new Map(
+      (await this.prisma.merchant.findMany({ where: { id: { in: traffic.map((t) => t.merchantId) } }, select: { id: true, legalName: true } })).map((m) => [m.id, m.legalName]),
+    );
     const creators = await this.adminEmails(credentials.map((c) => c.createdById));
     const lastCheckOf = (credentialId: string) => checks.find((c) => c.credentialId === credentialId) ?? null;
 
@@ -76,6 +88,12 @@ export class VendorsService {
         method: r.method as PaymentMethod,
         currency: r.currency as Currency,
         as: r.primaryVendorId === id ? ('primary' as const) : ('fallback' as const),
+      })),
+      merchants: traffic.map((t) => ({
+        id: t.merchantId,
+        legalName: merchantNames.get(t.merchantId) ?? t.merchantId,
+        payments: t._count._all,
+        lastPaymentAt: t._max.createdAt!.toISOString(),
       })),
     };
   }

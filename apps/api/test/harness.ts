@@ -7,14 +7,18 @@ import { Test } from '@nestjs/testing';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { AdminRole } from '@payvo/schemas';
 import { AppModule } from '../src/app.module.js';
-import { configureApp, createAdapter } from '../src/bootstrap.js';
+import { APP_OPTIONS, configureApp, createAdapter } from '../src/bootstrap.js';
 import { Clock } from '../src/common/clock.js';
 import { ENV, loadEnv } from '../src/config/env.js';
 import { CryptoService } from '../src/crypto/crypto.service.js';
 import { EmailTransport, MemoryEmailTransport } from '../src/email/email.transport.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { MemorySessionStore, SessionStore } from '../src/session/session.store.js';
+import type { HttpRequest, HttpResponse } from '../src/common/http-client.js';
 import { VendorHttp, type VendorHttpRequest, type VendorHttpResponse } from '../src/vendors/adapters/vendor-http.js';
+import { HealthCheckScheduler } from '../src/vendors/health-check-scheduler.js';
+import { WebhookDispatcher } from '../src/webhooks/webhook-dispatcher.js';
+import { WebhookHttp } from '../src/webhooks/webhook-http.js';
 
 export class FakeClock extends Clock {
   private t = new Date('2026-12-13T09:00:00Z').getTime();
@@ -31,6 +35,16 @@ export class FakeVendorHttp extends VendorHttp {
   readonly requests: VendorHttpRequest[] = [];
   respond: (req: VendorHttpRequest) => VendorHttpResponse | Promise<VendorHttpResponse> = () => ({ status: 200, body: '{}' });
   async request(req: VendorHttpRequest): Promise<VendorHttpResponse> {
+    this.requests.push(req);
+    return this.respond(req);
+  }
+}
+
+/** Merchant webhook endpoint stub: records sends; `respond` decides the reply (default 200). */
+export class FakeWebhookHttp extends WebhookHttp {
+  readonly requests: HttpRequest[] = [];
+  respond: (req: HttpRequest) => HttpResponse | Promise<HttpResponse> = () => ({ status: 200, body: '' });
+  async request(req: HttpRequest): Promise<HttpResponse> {
     this.requests.push(req);
     return this.respond(req);
   }
@@ -57,10 +71,13 @@ export async function startApp() {
     // PGlite is single-session: one pooled connection avoids cross-connection interleaving.
     DATABASE_POOL_MAX: '1',
     COOKIE_SECURE: 'false',
+    // Tests call the jobs' runOnce() directly instead of the background pollers.
+    BACKGROUND_JOBS: 'false',
   });
   const email = new MemoryEmailTransport();
   const clock = new FakeClock();
   const vendorHttp = new FakeVendorHttp();
+  const webhookHttp = new FakeWebhookHttp();
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ENV)
@@ -73,9 +90,11 @@ export async function startApp() {
     .useValue(clock)
     .overrideProvider(VendorHttp)
     .useValue(vendorHttp)
+    .overrideProvider(WebhookHttp)
+    .useValue(webhookHttp)
     .compile();
 
-  const app = moduleRef.createNestApplication<NestFastifyApplication>(createAdapter(false));
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(createAdapter(false), APP_OPTIONS);
   await configureApp(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
@@ -89,13 +108,22 @@ export async function startApp() {
     clock,
     prisma,
     vendorHttp,
+    webhookHttp,
+    dispatcher: app.get(WebhookDispatcher),
+    healthChecks: app.get(HealthCheckScheduler),
     /** JSON request helper; pass `cookie` to act as a signed-in user. */
-    async req(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: unknown, cookie?: string) {
+    async req(
+      method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+      url: string,
+      body?: unknown,
+      cookie?: string,
+      headers: Record<string, string> = {},
+    ) {
       const res = await app.inject({
         method,
         url,
-        ...(body !== undefined ? { payload: body as object } : {}),
-        headers: cookie ? { cookie } : {},
+        ...(body !== undefined ? { payload: typeof body === 'string' ? body : (body as object) } : {}),
+        headers: { ...(cookie ? { cookie } : {}), ...(typeof body === 'string' ? { 'content-type': 'application/json' } : {}), ...headers },
       });
       const setCookie = res.cookies.map((c) => `${c.name}=${c.value}`).join('; ');
       return { status: res.statusCode, body: res.body ? res.json() : undefined, cookie: setCookie, raw: res };

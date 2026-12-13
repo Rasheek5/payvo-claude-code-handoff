@@ -3,6 +3,9 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import type { INestApplicationContext } from '@nestjs/common';
 import { ENV, type Env } from './config/env.js';
 
+/** rawBody: vendor webhook signatures are computed over the exact bytes received. */
+export const APP_OPTIONS = { rawBody: true } as const;
+
 export function createAdapter(trustProxy: boolean): FastifyAdapter {
   return new FastifyAdapter({ trustProxy, bodyLimit: 1024 * 1024 });
 }

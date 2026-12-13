@@ -11,9 +11,12 @@ export const VENDOR_ADAPTERS = ['stripe', 'razorpay'] as const;
 export type VendorAdapterId = (typeof VENDOR_ADAPTERS)[number];
 export const vendorAdapterSchema = z.enum(VENDOR_ADAPTERS);
 
-export const VENDOR_ADAPTER_INFO: Record<VendorAdapterId, { name: string; baseUrl: string; keyIdLabel: string; secretLabel: string }> = {
-  stripe: { name: 'Stripe', baseUrl: 'https://api.stripe.com', keyIdLabel: 'Publishable key', secretLabel: 'Secret key' },
-  razorpay: { name: 'Razorpay', baseUrl: 'https://api.razorpay.com', keyIdLabel: 'Key ID', secretLabel: 'Key secret' },
+export const VENDOR_ADAPTER_INFO: Record<
+  VendorAdapterId,
+  { name: string; baseUrl: string; keyIdLabel: string; secretLabel: string; methods: readonly PaymentMethod[] }
+> = {
+  stripe: { name: 'Stripe', baseUrl: 'https://api.stripe.com', keyIdLabel: 'Publishable key', secretLabel: 'Secret key', methods: ['cards', 'paynow', 'fpx'] },
+  razorpay: { name: 'Razorpay', baseUrl: 'https://api.razorpay.com', keyIdLabel: 'Key ID', secretLabel: 'Key secret', methods: ['cards', 'upi', 'netbanking', 'nach'] },
 };
 
 /** DRAFT: being set up, never routed to. ACTIVE: routable (needs an active credential). PAUSED: temporarily not routed. */
@@ -144,4 +147,6 @@ export interface VendorDetail extends VendorSummary {
   recentChecks: HealthCheckView[];
   /** Routing rules that use this vendor (as primary or fallback). */
   routes: { id: string; country: Country; method: PaymentMethod; currency: Currency; as: 'primary' | 'fallback' }[];
+  /** Merchants whose payments this vendor accepted, busiest first (top 50). */
+  merchants: { id: string; legalName: string; payments: number; lastPaymentAt: string }[];
 }

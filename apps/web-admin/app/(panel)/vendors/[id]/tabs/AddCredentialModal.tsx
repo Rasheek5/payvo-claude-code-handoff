@@ -1,13 +1,30 @@
 'use client';
 import { useState, type FormEvent } from 'react';
-import { VENDOR_ADAPTER_INFO, credentialTypeSchema, type CredentialType, type VendorDetail } from '@payvo/schemas';
+import {
+  VENDOR_ADAPTER_INFO,
+  credentialTypeSchema,
+  type CredentialType,
+  type VendorDetail,
+} from '@payvo/schemas';
 import { Alert, Button, Modal, ModalBody, PasswordField, TextField } from '@payvo/ui';
 import { fieldErrors } from '@payvo/ui/auth';
 import { useApiAction } from '@/lib/use-api-action';
 
-const TYPE_LABEL: Record<CredentialType, string> = { live: 'Live', test: 'Test', sandbox: 'Sandbox' };
+const TYPE_LABEL: Record<CredentialType, string> = {
+  live: 'Live',
+  test: 'Test',
+  sandbox: 'Sandbox',
+};
 
-export function AddCredentialModal({ vendor, onClose, onSaved }: { vendor: VendorDetail; onClose: () => void; onSaved: () => void }) {
+export function AddCredentialModal({
+  vendor,
+  onClose,
+  onSaved,
+}: {
+  vendor: VendorDetail;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const run = useApiAction();
   const info = VENDOR_ADAPTER_INFO[vendor.adapter];
   const [label, setLabel] = useState('');
@@ -24,7 +41,13 @@ export function AddCredentialModal({ vendor, onClose, onSaved }: { vendor: Vendo
     setBusy(true);
     setErrors({});
     setFormError(null);
-    const res = await run('POST', `/admin/vendors/${vendor.id}/credentials`, { label, type, keyId, secret, webhookSecret });
+    const res = await run('POST', `/admin/vendors/${vendor.id}/credentials`, {
+      label,
+      type,
+      keyId,
+      secret,
+      webhookSecret,
+    });
     setBusy(false);
     if (res.ok) {
       onSaved();
@@ -34,23 +57,54 @@ export function AddCredentialModal({ vendor, onClose, onSaved }: { vendor: Vendo
   }
 
   return (
-    <Modal title={`Add ${info.name} credential`} subtitle="Secrets are encrypted before they're stored and can't be viewed again." onClose={onClose} dismissible={!busy}>
+    <Modal
+      title={`Add ${info.name} credential`}
+      subtitle="Secrets are encrypted before they're stored and can't be viewed again."
+      onClose={onClose}
+      dismissible={!busy}
+    >
       <form onSubmit={(e) => void submit(e)} noValidate autoComplete="off">
         <ModalBody>
-          <TextField label="Label" placeholder="e.g. Production" maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} error={errors.label} />
+          <TextField
+            label="Label"
+            placeholder="e.g. Production"
+            maxLength={80}
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            error={errors.label}
+          />
           <fieldset className="field fieldset">
             <legend className="legend">Environment</legend>
             <div className="choice-row">
               {credentialTypeSchema.options.map((t) => (
                 <label key={t} className="choice">
-                  <input type="radio" name="cred-type" value={t} checked={type === t} onChange={() => setType(t)} />
+                  <input
+                    type="radio"
+                    name="cred-type"
+                    value={t}
+                    checked={type === t}
+                    onChange={() => setType(t)}
+                  />
                   {TYPE_LABEL[t]}
                 </label>
               ))}
             </div>
           </fieldset>
-          <TextField label={info.keyIdLabel} className="mono-input" spellCheck={false} value={keyId} onChange={(e) => setKeyId(e.target.value)} error={errors.keyId} />
-          <PasswordField label={info.secretLabel} autoComplete="new-password" value={secret} onChange={(e) => setSecret(e.target.value)} error={errors.secret} />
+          <TextField
+            label={info.keyIdLabel}
+            className="mono-input"
+            spellCheck={false}
+            value={keyId}
+            onChange={(e) => setKeyId(e.target.value)}
+            error={errors.keyId}
+          />
+          <PasswordField
+            label={info.secretLabel}
+            autoComplete="new-password"
+            value={secret}
+            onChange={(e) => setSecret(e.target.value)}
+            error={errors.secret}
+          />
           <PasswordField
             label="Webhook signing secret (optional)"
             autoComplete="new-password"

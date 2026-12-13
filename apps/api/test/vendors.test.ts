@@ -158,3 +158,21 @@ describe('vendor fees', () => {
     expect(r.body.fees).toEqual([]);
   });
 });
+
+describe('scheduled health checks', () => {
+  it('tests each active credential of active vendors once per interval', async () => {
+    const v = (await t.req('POST', '/admin/vendors', { name: 'Health', slug: 'health', adapter: 'stripe', countries: ['SG'], methods: ['cards'] }, root)).body;
+    await t.req('POST', `/admin/vendors/${v.id}/credentials`, { label: 'k', type: 'test', keyId: 'pk_test_h', secret: 'sk_test_health01' }, root);
+    await t.req('PATCH', `/admin/vendors/${v.id}`, { status: 'ACTIVE' }, root);
+    const before = await t.prisma.vendorHealthCheck.count();
+    const activeCreds = await t.prisma.vendorCredential.count({ where: { revokedAt: null, vendor: { status: 'ACTIVE' } } });
+    expect(activeCreds).toBeGreaterThan(0);
+    t.clock.advance(3600);
+    expect(await t.healthChecks.runOnce()).toBe(activeCreds);
+    expect(await t.prisma.vendorHealthCheck.count()).toBe(before + activeCreds);
+    // Not due again until the interval (5 min) has passed.
+    expect(await t.healthChecks.runOnce()).toBe(0);
+    t.clock.advance(301);
+    expect(await t.healthChecks.runOnce()).toBe(activeCreds);
+  });
+});

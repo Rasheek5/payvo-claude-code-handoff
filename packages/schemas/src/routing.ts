@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { countrySchema, type Country } from './common.js';
 import { currencySchema, type Currency } from './money.js';
 import { isMethodInCountry, paymentMethodSchema, type PaymentMethod } from './payment-methods.js';
+import { paymentModeSchema } from './payments.js';
 
 /** Mapper = routing: (country, method, currency) -> primary vendor, optional fallback. */
 export const routingRuleSchema = z
@@ -17,7 +18,13 @@ export const routingRuleSchema = z
   .refine((r) => r.fallbackVendorId !== r.primaryVendorId, { message: 'Fallback must differ from the primary vendor', path: ['fallbackVendorId'] });
 export type RoutingRuleInput = z.input<typeof routingRuleSchema>;
 
-export const routeQuerySchema = z.object({ country: countrySchema, method: paymentMethodSchema, currency: currencySchema });
+export const routeQuerySchema = z.object({
+  country: countrySchema,
+  method: paymentMethodSchema,
+  currency: currencySchema,
+  /** Only count credentials usable in this mode. Omitted = any active credential. */
+  mode: paymentModeSchema.optional(),
+});
 export type RouteQuery = z.infer<typeof routeQuerySchema>;
 
 export interface RoutingRuleView {
@@ -31,7 +38,14 @@ export interface RoutingRuleView {
   updatedAt: string;
 }
 
-export type RouteSkipReason = 'NO_RULE' | 'RULE_DISABLED' | 'METHOD_DISABLED' | 'VENDOR_NOT_ACTIVE' | 'VENDOR_NO_CREDENTIAL';
+export type RouteSkipReason =
+  | 'NO_RULE'
+  | 'RULE_DISABLED'
+  | 'METHOD_DISABLED'
+  | 'VENDOR_NOT_ACTIVE'
+  | 'VENDOR_NO_CREDENTIAL'
+  /** No fee schedule for the method: Payvo must know a vendor's cost before routing to it. */
+  | 'VENDOR_NO_FEE';
 
 /** Result of resolving a route: vendors to try, in order. Empty = cannot route. */
 export interface RouteResolution {

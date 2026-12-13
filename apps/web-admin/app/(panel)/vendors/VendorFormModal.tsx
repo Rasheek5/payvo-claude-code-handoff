@@ -22,7 +22,13 @@ type Props =
   | { mode: 'create'; vendor?: undefined; onClose: () => void; onSaved: (id: string) => void }
   | { mode: 'edit'; vendor: VendorDetail; onClose: () => void; onSaved: (id: string) => void };
 
-const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+const slugify = (s: string) =>
+  s
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40);
 
 /** Add / edit vendor. Slug and adapter are fixed once created (webhook URLs and credentials depend on them). */
 export function VendorFormModal({ mode, vendor, onClose, onSaved }: Props) {
@@ -39,7 +45,10 @@ export function VendorFormModal({ mode, vendor, onClose, onSaved }: Props) {
   const [busy, setBusy] = useState(false);
 
   // Only offer methods that exist in a selected country; drop ones that no longer fit.
-  const offered = useMemo(() => PAYMENT_METHODS.filter((m) => countries.some((c) => COUNTRY_METHODS[c].includes(m))), [countries]);
+  const offered = useMemo(
+    () => PAYMENT_METHODS.filter((m) => countries.some((c) => COUNTRY_METHODS[c].includes(m))),
+    [countries],
+  );
   const changeCountries = (next: Country[]) => {
     setCountries(next);
     setMethods((cur) => cur.filter((m) => next.some((c) => COUNTRY_METHODS[c].includes(m))));
@@ -67,7 +76,12 @@ export function VendorFormModal({ mode, vendor, onClose, onSaved }: Props) {
   }
 
   return (
-    <Modal title={mode === 'create' ? 'Add vendor' : `Edit ${vendor.name}`} onClose={onClose} dismissible={!busy} wide>
+    <Modal
+      title={mode === 'create' ? 'Add vendor' : `Edit ${vendor.name}`}
+      onClose={onClose}
+      dismissible={!busy}
+      wide
+    >
       <form onSubmit={(e) => void submit(e)} noValidate>
         <ModalBody>
           <div className="field-row">
@@ -109,22 +123,37 @@ export function VendorFormModal({ mode, vendor, onClose, onSaved }: Props) {
           </SelectField>
           <CheckboxGroup
             legend="Countries"
-            options={countrySchema.options.map((c) => ({ value: c, label: `${COUNTRY_FLAGS[c]} ${COUNTRY_NAMES[c]}` }))}
+            options={countrySchema.options.map((c) => ({
+              value: c,
+              label: `${COUNTRY_FLAGS[c]} ${COUNTRY_NAMES[c]}`,
+            }))}
             value={countries}
             onChange={changeCountries}
             error={errors.countries}
           />
           <CheckboxGroup
             legend="Payment methods"
-            options={offered.map((m) => ({ value: m, label: PAYMENT_METHOD_INFO[m].label, hint: PAYMENT_METHOD_INFO[m].kind }))}
+            options={offered.map((m) => ({
+              value: m,
+              label: PAYMENT_METHOD_INFO[m].label,
+              hint: PAYMENT_METHOD_INFO[m].kind,
+            }))}
             value={methods}
             onChange={setMethods}
             error={errors.methods}
           />
-          {countries.length === 0 && <p className="field-hint">Choose countries to see their payment methods.</p>}
+          {countries.length === 0 && (
+            <p className="field-hint">Choose countries to see their payment methods.</p>
+          )}
           <div className="field">
             <label htmlFor="vendor-notes">Notes</label>
-            <textarea id="vendor-notes" rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <textarea
+              id="vendor-notes"
+              rows={3}
+              maxLength={2000}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
           </div>
           {formError && <Alert tone="err">{formError}</Alert>}
         </ModalBody>

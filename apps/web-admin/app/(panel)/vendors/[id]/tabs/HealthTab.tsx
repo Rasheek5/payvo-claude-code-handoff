@@ -2,9 +2,13 @@ import type { VendorDetail } from '@payvo/schemas';
 import { Card, formatDateTime } from '@payvo/ui';
 
 export function HealthTab({ vendor: v }: { vendor: VendorDetail }) {
-  const label = (credentialId: string | null) => v.credentials.find((c) => c.id === credentialId)?.label ?? '—';
+  const label = (credentialId: string | null) =>
+    v.credentials.find((c) => c.id === credentialId)?.label ?? '—';
   return (
-    <Card title="Connection tests" subtitle="Last 30 days, newest first. Scheduled checks arrive with the job queue (Phase 4).">
+    <Card
+      title="Connection tests"
+      subtitle="Last 30 days, newest first. Active credentials are also tested automatically every few minutes."
+    >
       <div className="tbl-wrap">
         <table className="tbl">
           <thead>
@@ -23,7 +27,9 @@ export function HealthTab({ vendor: v }: { vendor: VendorDetail }) {
                 <td className="td-mono">{formatDateTime(c.checkedAt)}</td>
                 <td className="td-bold">{label(c.credentialId)}</td>
                 <td>
-                  <span className={`badge ${c.ok ? 'b-green' : 'b-red'}`}>{c.ok ? 'OK' : 'Failed'}</span>
+                  <span className={`badge ${c.ok ? 'b-green' : 'b-red'}`}>
+                    {c.ok ? 'OK' : 'Failed'}
+                  </span>
                 </td>
                 <td className="td-mono">{c.httpStatus ?? '—'}</td>
                 <td className="td-mono">{c.latencyMs === null ? '—' : `${c.latencyMs} ms`}</td>

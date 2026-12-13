@@ -6,10 +6,26 @@ export function OverviewTab({ vendor: v }: { vendor: VendorDetail }) {
   return (
     <>
       <div className="g4">
-        <Tile label="Uptime (30 days)" value={formatUptime(v.stats.uptime)} sub={`${v.recentChecks.length ? 'From connection tests' : 'No connection tests yet'}`} />
-        <Tile label="Avg response" value={formatLatency(v.stats.avgLatencyMs)} sub="Successful tests only" />
-        <Tile label="Fee from" value={formatPercent(v.stats.lowestPercent)} sub={`${v.fees.length} method${v.fees.length === 1 ? '' : 's'} priced`} />
-        <Tile label="Active credentials" value={String(v.activeCredentials)} sub={v.activeCredentials ? 'Ready to route' : 'Needed to activate'} />
+        <Tile
+          label="Uptime (30 days)"
+          value={formatUptime(v.stats.uptime)}
+          sub={`${v.recentChecks.length ? 'From connection tests' : 'No connection tests yet'}`}
+        />
+        <Tile
+          label="Avg response"
+          value={formatLatency(v.stats.avgLatencyMs)}
+          sub="Successful tests only"
+        />
+        <Tile
+          label="Fee from"
+          value={formatPercent(v.stats.lowestPercent)}
+          sub={`${v.fees.length} method${v.fees.length === 1 ? '' : 's'} priced`}
+        />
+        <Tile
+          label="Active credentials"
+          value={String(v.activeCredentials)}
+          sub={v.activeCredentials ? 'Ready to route' : 'Needed to activate'}
+        />
       </div>
       <Card title="Integration">
         <div className="card-body">
@@ -24,7 +40,10 @@ export function OverviewTab({ vendor: v }: { vendor: VendorDetail }) {
                 <code>{v.webhookUrl}</code>
                 <CopyButton value={v.webhookUrl} />
               </div>
-              <div className="field-hint">Register this in the vendor dashboard, with the webhook signing secret saved on a credential.</div>
+              <div className="field-hint">
+                Register this in the vendor dashboard, with the webhook signing secret saved on a
+                credential.
+              </div>
             </dd>
             <dt>Notes</dt>
             <dd>{v.notes ?? <span className="td-sub">—</span>}</dd>

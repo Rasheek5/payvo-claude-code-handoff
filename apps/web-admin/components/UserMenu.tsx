@@ -10,7 +10,15 @@ export interface ShellUser {
   initials: string;
 }
 
-export function UserMenu({ user, placement, avatarTrigger }: { user: ShellUser; placement: 'up' | 'down'; avatarTrigger?: boolean }) {
+export function UserMenu({
+  user,
+  placement,
+  avatarTrigger,
+}: {
+  user: ShellUser;
+  placement: 'up' | 'down';
+  avatarTrigger?: boolean;
+}) {
   const [signingOut, setSigningOut] = useState(false);
 
   async function signOut() {
@@ -41,7 +49,13 @@ export function UserMenu({ user, placement, avatarTrigger }: { user: ShellUser; 
       }
     >
       {() => (
-        <button type="button" role="menuitem" className="menu-item danger" disabled={signingOut} onClick={() => void signOut()}>
+        <button
+          type="button"
+          role="menuitem"
+          className="menu-item danger"
+          disabled={signingOut}
+          onClick={() => void signOut()}
+        >
           {signingOut ? 'Signing out…' : 'Sign out'}
         </button>
       )}

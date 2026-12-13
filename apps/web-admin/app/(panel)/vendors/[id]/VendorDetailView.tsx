@@ -15,13 +15,24 @@ import { OverviewTab } from './tabs/OverviewTab';
 import { VENDOR_TABS, type VendorTab } from './tabs';
 
 /** Next status offered in the header, per current status. */
-const STATUS_ACTION: Record<VendorStatus, { to: VendorStatus; label: string; variant: 'primary' | 'default' }> = {
+const STATUS_ACTION: Record<
+  VendorStatus,
+  { to: VendorStatus; label: string; variant: 'primary' | 'default' }
+> = {
   DRAFT: { to: 'ACTIVE', label: 'Activate', variant: 'primary' },
   PAUSED: { to: 'ACTIVE', label: 'Resume', variant: 'primary' },
   ACTIVE: { to: 'PAUSED', label: 'Pause', variant: 'default' },
 };
 
-export function VendorDetailView({ vendor, tab, editable }: { vendor: VendorDetail; tab: VendorTab; editable: boolean }) {
+export function VendorDetailView({
+  vendor,
+  tab,
+  editable,
+}: {
+  vendor: VendorDetail;
+  tab: VendorTab;
+  editable: boolean;
+}) {
   const run = useApiAction();
   const [toast, showToast] = useToast(4000);
   const [editing, setEditing] = useState(false);
@@ -33,7 +44,11 @@ export function VendorDetailView({ vendor, tab, editable }: { vendor: VendorDeta
     setBusy(true);
     const res = await run('PATCH', `/admin/vendors/${vendor.id}`, { status: action.to });
     setBusy(false);
-    showToast(res.ok ? `${vendor.name} is now ${VENDOR_STATUS[action.to].label.toLowerCase()}` : res.error.message);
+    showToast(
+      res.ok
+        ? `${vendor.name} is now ${VENDOR_STATUS[action.to].label.toLowerCase()}`
+        : res.error.message,
+    );
   }
 
   const counts: Partial<Record<VendorTab, number>> = {
@@ -50,7 +65,8 @@ export function VendorDetailView({ vendor, tab, editable }: { vendor: VendorDeta
         title={`${vendorFlag(vendor.countries)} ${vendor.name}`}
         subtitle={
           <>
-            <span className={`badge ${status.badge}`}>{status.label}</span> &nbsp;{countriesLabel(vendor.countries)} · <span className="mono">{vendor.slug}</span>
+            <span className={`badge ${status.badge}`}>{status.label}</span> &nbsp;
+            {countriesLabel(vendor.countries)} · <span className="mono">{vendor.slug}</span>
           </>
         }
         actions={
@@ -68,7 +84,14 @@ export function VendorDetailView({ vendor, tab, editable }: { vendor: VendorDeta
       />
       <nav className="tabs" aria-label="Vendor sections">
         {VENDOR_TABS.map((t) => (
-          <Link key={t.id} href={`/vendors/${vendor.id}?tab=${t.id}`} className={`tab${t.id === tab ? ' active' : ''}`} aria-current={t.id === tab ? 'page' : undefined} replace scroll={false}>
+          <Link
+            key={t.id}
+            href={`/vendors/${vendor.id}?tab=${t.id}`}
+            className={`tab${t.id === tab ? ' active' : ''}`}
+            aria-current={t.id === tab ? 'page' : undefined}
+            replace
+            scroll={false}
+          >
             {t.label}
             {counts[t.id] !== undefined && <span className="tab-count">{counts[t.id]}</span>}
           </Link>
@@ -76,13 +99,29 @@ export function VendorDetailView({ vendor, tab, editable }: { vendor: VendorDeta
       </nav>
 
       {tab === 'overview' && <OverviewTab vendor={vendor} />}
-      {tab === 'credentials' && <CredentialsTab vendor={vendor} editable={editable} notify={showToast} />}
-      {tab === 'fees' && <FeesTab key={vendor.fees.map((f) => f.method + f.percent + f.fixed).join()} vendor={vendor} editable={editable} notify={showToast} />}
+      {tab === 'credentials' && (
+        <CredentialsTab vendor={vendor} editable={editable} notify={showToast} />
+      )}
+      {tab === 'fees' && (
+        <FeesTab
+          key={vendor.fees.map((f) => f.method + f.percent + f.fixed).join()}
+          vendor={vendor}
+          editable={editable}
+          notify={showToast}
+        />
+      )}
       {tab === 'coverage' && <CoverageTab vendor={vendor} />}
       {tab === 'health' && <HealthTab vendor={vendor} />}
-      {tab === 'merchants' && <MerchantsTab />}
+      {tab === 'merchants' && <MerchantsTab vendor={vendor} />}
 
-      {editing && <VendorFormModal mode="edit" vendor={vendor} onClose={() => setEditing(false)} onSaved={() => showToast('Vendor updated')} />}
+      {editing && (
+        <VendorFormModal
+          mode="edit"
+          vendor={vendor}
+          onClose={() => setEditing(false)}
+          onSaved={() => showToast('Vendor updated')}
+        />
+      )}
       <Toast message={toast} />
     </>
   );

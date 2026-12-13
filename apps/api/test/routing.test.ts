@@ -25,6 +25,8 @@ async function activate(id: string, keyId = 'pk_test_1', secret = 'sk_test_12345
   await t.req('PATCH', `/admin/vendors/${id}`, { status: 'ACTIVE' }, root);
 }
 
+const setPaynowFee = (id: string) => t.req('PUT', `/admin/vendors/${id}/fees`, { fees: [{ method: 'paynow', percent: '1.5', fixed: '0', currency: 'SGD' }] }, root);
+
 describe('routing rules (Mapper)', () => {
   it('creates a rule and refuses duplicates', async () => {
     const r = await t.req('POST', '/admin/routing/rules', rule(), root);
@@ -69,12 +71,19 @@ describe('route resolution and pay methods', () => {
     expect((await resolve()).body.skipped.map((s: { reason: string }) => s.reason)).toEqual(['VENDOR_NOT_ACTIVE', 'VENDOR_NOT_ACTIVE']);
 
     await activate(backup);
+    expect((await resolve()).body.skipped.map((s: { reason: string }) => s.reason)).toEqual(['VENDOR_NOT_ACTIVE', 'VENDOR_NO_FEE']);
+    await setPaynowFee(backup);
     const r = (await resolve()).body;
     expect(r.candidates).toEqual([{ vendorId: backup, name: 'Stripe Backup', as: 'fallback' }]);
     expect(r.skipped).toEqual([{ vendorId: stripe, name: 'Stripe', reason: 'VENDOR_NOT_ACTIVE' }]);
 
     await activate(stripe);
+    await setPaynowFee(stripe);
     expect((await resolve()).body.candidates.map((c: { as: string }) => c.as)).toEqual(['primary', 'fallback']);
+
+    // Mode-aware: only test credentials exist, so nothing can take live payments.
+    const live = await t.req('GET', '/admin/routing/resolve?country=SG&method=paynow&currency=SGD&mode=live', undefined, root);
+    expect(live.body.skipped.map((s: { reason: string }) => s.reason)).toEqual(['VENDOR_NO_CREDENTIAL', 'VENDOR_NO_CREDENTIAL']);
 
     const none = await t.req('GET', '/admin/routing/resolve?country=MY&method=cards&currency=MYR', undefined, root);
     expect(none.body.skipped[0].reason).toBe('METHOD_DISABLED');

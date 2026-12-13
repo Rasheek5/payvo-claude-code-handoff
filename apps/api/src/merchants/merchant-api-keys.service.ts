@@ -1,0 +1,124 @@
+import { Injectable } from '@nestjs/common';
+import type { MerchantApiKey } from '@payvo/db';
+import type { MerchantApiKeyCreated, MerchantApiKeyView, PaymentMode, merchantApiKeyCreateSchema } from '@payvo/schemas';
+import type { z } from 'zod';
+import { AuditService, type Actor } from '../audit/audit.service.js';
+import { Clock } from '../common/clock.js';
+import { apiError, notFound } from '../common/errors.js';
+import type { RequestMeta } from '../common/request-meta.js';
+import { CryptoService } from '../crypto/crypto.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+type CreateInput = z.output<typeof merchantApiKeyCreateSchema>;
+const ENTITY = 'MerchantApiKey';
+/** Don't write lastUsedAt on every request: once a minute is precise enough. */
+const LAST_USED_RESOLUTION_MS = 60_000;
+
+/** `pvsk_live_…` / `pvsk_test_…`: secret keys for the public /v1 API. */
+const prefixOf = (mode: PaymentMode) => `pvsk_${mode}_`;
+const KEY_PATTERN = /^pvsk_(test|live)_[A-Za-z0-9_-]{43}$/;
+
+export interface MerchantCaller {
+  merchantId: string;
+  mode: PaymentMode;
+  keyId: string;
+}
+
+/**
+ * Merchant API keys. Admin-issued until merchants have a dashboard. Like platform keys, only the
+ * SHA-256 of the 256-bit secret is stored and the plaintext is returned once.
+ */
+@Injectable()
+export class MerchantApiKeysService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly crypto: CryptoService,
+    private readonly audit: AuditService,
+    private readonly clock: Clock,
+  ) {}
+
+  async list(merchantId: string): Promise<MerchantApiKeyView[]> {
+    await this.merchantOrThrow(merchantId);
+    const keys = await this.prisma.merchantApiKey.findMany({ where: { merchantId }, orderBy: { createdAt: 'desc' } });
+    const ids = [...new Set(keys.map((k) => k.createdById))];
+    const admins = await this.prisma.adminUser.findMany({ where: { id: { in: ids } }, select: { id: true, email: true } });
+    const emails = new Map(admins.map((a) => [a.id, a.email]));
+    return keys.map((k) => toView(k, emails.get(k.createdById) ?? null));
+  }
+
+  /** Live keys only for approved merchants (CLAUDE.md: billing and live traffic start after approval). */
+  async create(actor: Actor, merchantId: string, input: CreateInput, meta: RequestMeta): Promise<MerchantApiKeyCreated> {
+    const merchant = await this.merchantOrThrow(merchantId);
+    if (input.mode === 'live' && merchant.status !== 'APPROVED') {
+      throw apiError(409, 'MERCHANT_NOT_APPROVED', 'Live keys can only be issued to approved merchants');
+    }
+    const secret = prefixOf(input.mode) + this.crypto.randomToken();
+    return this.prisma.$transaction(async (tx) => {
+      const row = await tx.merchantApiKey.create({
+        data: {
+          merchantId,
+          label: input.label,
+          mode: input.mode,
+          secretHash: this.crypto.sha256(secret),
+          last4: secret.slice(-4),
+          createdById: actor.id!,
+          createdAt: this.clock.now(),
+        },
+      });
+      await this.audit.record(
+        { actor, action: 'merchant.api_key_created', entityType: ENTITY, entityId: row.id, after: { merchantId, label: input.label, mode: input.mode }, meta },
+        tx,
+      );
+      return { key: toView(row, null), secret };
+    });
+  }
+
+  async revoke(actor: Actor, merchantId: string, id: string, meta: RequestMeta): Promise<MerchantApiKeyView> {
+    return this.prisma.$transaction(async (tx) => {
+      const key = await tx.merchantApiKey.findFirst({ where: { id, merchantId } });
+      if (!key) throw notFound('API key');
+      if (key.revokedAt) throw apiError(409, 'INVALID_STATE', 'This key is already revoked');
+      const row = await tx.merchantApiKey.update({ where: { id }, data: { revokedAt: this.clock.now(), revokedById: actor.id } });
+      await this.audit.record({ actor, action: 'merchant.api_key_revoked', entityType: ENTITY, entityId: id, after: { merchantId, label: key.label }, meta }, tx);
+      return toView(row, null);
+    });
+  }
+
+  /**
+   * Resolves a presented secret to its merchant, or null. Live keys stop working the moment the
+   * merchant is no longer APPROVED.
+   */
+  async authenticate(secret: string): Promise<MerchantCaller | null> {
+    if (!KEY_PATTERN.test(secret)) return null;
+    const key = await this.prisma.merchantApiKey.findUnique({
+      where: { secretHash: this.crypto.sha256(secret) },
+      include: { merchant: { select: { status: true } } },
+    });
+    if (!key || key.revokedAt) return null;
+    if (key.mode === 'live' && key.merchant.status !== 'APPROVED') return null;
+    const now = this.clock.now();
+    if (!key.lastUsedAt || now.getTime() - key.lastUsedAt.getTime() > LAST_USED_RESOLUTION_MS) {
+      await this.prisma.merchantApiKey.update({ where: { id: key.id }, data: { lastUsedAt: now } });
+    }
+    return { merchantId: key.merchantId, mode: key.mode, keyId: key.id };
+  }
+
+  private async merchantOrThrow(id: string) {
+    const merchant = await this.prisma.merchant.findUnique({ where: { id }, select: { id: true, status: true } });
+    if (!merchant) throw notFound('Merchant');
+    return merchant;
+  }
+}
+
+function toView(k: MerchantApiKey, createdBy: string | null): MerchantApiKeyView {
+  return {
+    id: k.id,
+    label: k.label,
+    mode: k.mode,
+    maskedKey: `${prefixOf(k.mode)}…${k.last4}`,
+    status: k.revokedAt ? 'revoked' : 'active',
+    createdAt: k.createdAt.toISOString(),
+    createdBy,
+    lastUsedAt: k.lastUsedAt?.toISOString() ?? null,
+  };
+}

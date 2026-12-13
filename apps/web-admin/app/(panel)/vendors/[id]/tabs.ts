@@ -9,4 +9,5 @@ export const VENDOR_TABS = [
 ] as const;
 export type VendorTab = (typeof VENDOR_TABS)[number]['id'];
 
-export const parseVendorTab = (tab: string | undefined): VendorTab => VENDOR_TABS.find((t) => t.id === tab)?.id ?? 'overview';
+export const parseVendorTab = (tab: string | undefined): VendorTab =>
+  VENDOR_TABS.find((t) => t.id === tab)?.id ?? 'overview';

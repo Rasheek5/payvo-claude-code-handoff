@@ -9,6 +9,7 @@ import { apiError, notFound } from '../common/errors.js';
 import type { RequestMeta } from '../common/request-meta.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SecretBox } from '../secrets/secret-box.service.js';
+import { credentialSecretContext, VendorSecrets } from './vendor-secrets.service.js';
 import { AdapterRegistry } from './adapters/adapter-registry.js';
 import { toCheckView } from './vendor-views.js';
 import { VendorsService } from './vendors.service.js';
@@ -16,8 +17,6 @@ import { VendorsService } from './vendors.service.js';
 type CreateInput = z.output<typeof vendorCredentialCreateSchema>;
 const ENTITY = 'VendorCredential';
 
-/** Encryption context binds each ciphertext to its row and field. */
-const secretContext = (id: string, field: 'secret' | 'webhookSecret') => `${ENTITY}:${id}:${field}`;
 
 /**
  * Vendor API credentials. Secrets are encrypted with SecretBox before they reach the database and
@@ -30,6 +29,7 @@ export class VendorCredentialsService {
     private readonly vendors: VendorsService,
     private readonly adapters: AdapterRegistry,
     private readonly box: SecretBox,
+    private readonly secrets: VendorSecrets,
     private readonly audit: AuditService,
     private readonly clock: Clock,
   ) {}
@@ -48,9 +48,9 @@ export class VendorCredentialsService {
           label: body.label,
           type: body.type,
           keyId: body.keyId,
-          encryptedSecret: this.box.seal(body.secret, secretContext(id, 'secret')),
+          encryptedSecret: this.box.seal(body.secret, credentialSecretContext(id, 'secret')),
           secretLast4: body.secret.slice(-4),
-          encryptedWebhookSecret: body.webhookSecret ? this.box.seal(body.webhookSecret, secretContext(id, 'webhookSecret')) : null,
+          encryptedWebhookSecret: body.webhookSecret ? this.box.seal(body.webhookSecret, credentialSecretContext(id, 'webhookSecret')) : null,
           createdById: actor.id!,
         },
       });
@@ -86,11 +86,7 @@ export class VendorCredentialsService {
     if (!cred) throw notFound('Credential');
     if (cred.revokedAt) throw apiError(409, 'INVALID_STATE', 'This credential is revoked');
 
-    const result = await this.adapters.get(vendor.adapter as VendorAdapterId).checkCredentials({
-      type: cred.type,
-      keyId: cred.keyId,
-      secret: this.box.open(cred.encryptedSecret, secretContext(cred.id, 'secret')),
-    });
+    const result = await this.adapters.get(vendor.adapter as VendorAdapterId).checkCredentials(this.secrets.open(cred));
     const row = await this.prisma.vendorHealthCheck.create({
       data: { vendorId, credentialId, ok: result.ok, latencyMs: result.latencyMs, httpStatus: result.httpStatus, error: result.error, checkedAt: this.clock.now() },
     });

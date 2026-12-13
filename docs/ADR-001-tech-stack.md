@@ -104,4 +104,12 @@ AWS **ap-southeast-1 (Singapore)**: ECS Fargate (or Fly.io to start), RDS Postgr
 - **Mapper = routing** (owner decision). Vendor integrations are code adapters behind one `VendorAdapter` interface; the no-code field mapper from the prototype is deferred. See `docs/api/phase-3-vendors-routing.md`.
 - **Secrets at rest:** vendor API secrets use AES-256-GCM with an app-level key (`SECRETS_ENCRYPTION_KEY`) and row-bound AAD. Production should hold the key in a secrets manager (AWS Secrets Manager / GCP Secret Manager); moving to KMS envelope encryption later only changes `SecretBox`. The key version prefix (`k1`) allows rotation by re-encrypting.
 - **Vendor base URLs are fixed per adapter**, not admin-editable, so a compromised admin account can't redirect stored secrets to another host.
-- **Health:** "Test connection" records checks that feed uptime/latency. Scheduled checks need the job queue (BullMQ), planned with Phase 4.
+- **Health:** "Test connection" records checks that feed uptime/latency. Scheduled checks were added in Phase 4.
+
+## Implementation notes (added during Phase 4, 2026-12-13)
+- **Background jobs: Postgres outbox now, BullMQ later** (owner decision; deviates from the BullMQ + Redis plan above). Payment status changes write an `OutboxEvent` plus one `WebhookDelivery` per subscribed endpoint *in the same transaction*, so no event is lost or sent for a rolled-back change. An in-process worker claims due deliveries with `FOR UPDATE SKIP LOCKED` and a lease, so several API processes can run it. Swapping in BullMQ later only replaces the poller (`WebhookWorker`); the tables stay. Redis is still not needed.
+- **Merchant API keys are admin-issued** (owner decision) until the merchant dashboard exists (Phase 9). Same scheme as platform keys: `pvsk_{test|live}_…`, SHA-256 at rest, shown once. Live keys only for `APPROVED` merchants, and stop working if approval is withdrawn.
+- **Vendor fee immutability is enforced twice:** the app copies the fee once when the vendor accepts a payment, and a Postgres trigger rejects any later change to the fee columns.
+- **Routing now requires a fee schedule** for the method (`VENDOR_NO_FEE`), so every payment's cost is known.
+- **Scheduled vendor health checks** run on the same in-process job runner (`HealthCheckScheduler`, every `VENDOR_HEALTH_INTERVAL_MINUTES`).
+- **Merchants and Webhooks screens:** no prototype exists for the Webhooks screen or for the merchant Payments/Webhooks tabs; they reuse the admin prototype's table, filter-pill and tab patterns. The Merchants list and detail header follow `payvo-admin-v3.html`; columns and tabs that need Phase 6–7 data (plan, volume, KYC, bank accounts) are left out until then.

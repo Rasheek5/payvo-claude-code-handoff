@@ -1,7 +1,23 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { ADMIN_ROLE_LABELS, adminRoleSchema, type AdminRole, type AdminStatus, type TeamMember } from '@payvo/schemas';
-import { Button, Card, ConfirmDialog, FilterPills, PageHeader, Toast, formatDate, formatRelative, useToast } from '@payvo/ui';
+import {
+  ADMIN_ROLE_LABELS,
+  adminRoleSchema,
+  type AdminRole,
+  type AdminStatus,
+  type TeamMember,
+} from '@payvo/schemas';
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  FilterPills,
+  PageHeader,
+  Toast,
+  formatDate,
+  formatRelative,
+  useToast,
+} from '@payvo/ui';
 import { RoleBadge } from '@/components/RoleBadge';
 import { useApiAction } from '@/lib/use-api-action';
 import { EditMemberModal } from './EditMemberModal';
@@ -20,10 +36,21 @@ const STATUS_OPTIONS = [
   { value: 'SUSPENDED', label: 'Suspended' },
 ] as const;
 
-const ROLE_OPTIONS = [{ value: null, label: 'All roles' }, ...adminRoleSchema.options.map((r) => ({ value: r, label: ADMIN_ROLE_LABELS[r] }))];
+const ROLE_OPTIONS = [
+  { value: null, label: 'All roles' },
+  ...adminRoleSchema.options.map((r) => ({ value: r, label: ADMIN_ROLE_LABELS[r] })),
+];
 
 /** Team & Roles page body: header action, members table and its dialogs. */
-export function TeamView({ members, meId, editable }: { members: TeamMember[]; meId: string; editable: boolean }) {
+export function TeamView({
+  members,
+  meId,
+  editable,
+}: {
+  members: TeamMember[];
+  meId: string;
+  editable: boolean;
+}) {
   const [status, setStatus] = useState<AdminStatus | null>(null);
   const [role, setRole] = useState<AdminRole | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -49,13 +76,28 @@ export function TeamView({ members, meId, editable }: { members: TeamMember[]; m
       <PageHeader
         title="Team & Roles"
         subtitle="Manage admin users and access permissions."
-        actions={editable && <Button onClick={() => setDialog({ kind: 'invite' })}>+ Invite Admin</Button>}
+        actions={
+          editable && <Button onClick={() => setDialog({ kind: 'invite' })}>+ Invite Admin</Button>
+        }
       />
-      <Card title="Admin users" subtitle={`${members.length} ${members.length === 1 ? 'member' : 'members'}`}>
+      <Card
+        title="Admin users"
+        subtitle={`${members.length} ${members.length === 1 ? 'member' : 'members'}`}
+      >
         <div className="filters card-filters">
-          <FilterPills label="Filter by status" options={[...STATUS_OPTIONS]} value={status} onChange={setStatus} />
+          <FilterPills
+            label="Filter by status"
+            options={[...STATUS_OPTIONS]}
+            value={status}
+            onChange={setStatus}
+          />
           <span className="filters-sep" aria-hidden />
-          <FilterPills label="Filter by role" options={ROLE_OPTIONS} value={role} onChange={setRole} />
+          <FilterPills
+            label="Filter by role"
+            options={ROLE_OPTIONS}
+            value={role}
+            onChange={setRole}
+          />
         </div>
         <div className="tbl-wrap">
           <table className="tbl">
@@ -85,25 +127,44 @@ export function TeamView({ members, meId, editable }: { members: TeamMember[]; m
                   <td>
                     <StatusBadge member={m} />
                   </td>
-                  <td className="td-mono">{m.lastLoginAt ? formatRelative(m.lastLoginAt) : 'Never'}</td>
+                  <td className="td-mono">
+                    {m.lastLoginAt ? formatRelative(m.lastLoginAt) : 'Never'}
+                  </td>
                   <td className="td-mono">{formatDate(m.createdAt)}</td>
                   {editable && (
                     <td className="td-actions">
                       {m.id !== meId && m.status === 'INVITED' && (
                         <>
-                          <Button size="sm" variant="ghost" loading={resending === m.id} onClick={() => void resend(m)}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            loading={resending === m.id}
+                            onClick={() => void resend(m)}
+                          >
                             Resend
                           </Button>
-                          <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'edit', member: m })}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setDialog({ kind: 'edit', member: m })}
+                          >
                             Edit
                           </Button>
-                          <Button size="sm" variant="danger-soft" onClick={() => setDialog({ kind: 'revoke', member: m })}>
+                          <Button
+                            size="sm"
+                            variant="danger-soft"
+                            onClick={() => setDialog({ kind: 'revoke', member: m })}
+                          >
                             Revoke
                           </Button>
                         </>
                       )}
                       {m.id !== meId && m.status !== 'INVITED' && (
-                        <Button size="sm" variant="default" onClick={() => setDialog({ kind: 'edit', member: m })}>
+                        <Button
+                          size="sm"
+                          variant="default"
+                          onClick={() => setDialog({ kind: 'edit', member: m })}
+                        >
                           Edit
                         </Button>
                       )}
@@ -124,10 +185,17 @@ export function TeamView({ members, meId, editable }: { members: TeamMember[]; m
       </Card>
 
       {dialog?.kind === 'invite' && (
-        <InviteModal onClose={() => setDialog(null)} onInvited={(email) => showToast(`Invite sent to ${email}`)} />
+        <InviteModal
+          onClose={() => setDialog(null)}
+          onInvited={(email) => showToast(`Invite sent to ${email}`)}
+        />
       )}
       {dialog?.kind === 'edit' && (
-        <EditMemberModal member={dialog.member} onClose={() => setDialog(null)} onSaved={() => showToast('Member updated')} />
+        <EditMemberModal
+          member={dialog.member}
+          onClose={() => setDialog(null)}
+          onSaved={() => showToast('Member updated')}
+        />
       )}
       {dialog?.kind === 'revoke' && (
         <ConfirmDialog
@@ -140,8 +208,8 @@ export function TeamView({ members, meId, editable }: { members: TeamMember[]; m
             showToast('Invite revoked');
           }}
         >
-          The invite link sent to <strong>{dialog.member.email}</strong> will stop working, and they will be removed from the
-          team. You can invite them again later.
+          The invite link sent to <strong>{dialog.member.email}</strong> will stop working, and they
+          will be removed from the team. You can invite them again later.
         </ConfirmDialog>
       )}
       <Toast message={toast} />
@@ -158,7 +226,14 @@ function StatusBadge({ member }: { member: TeamMember }) {
     case 'INVITED': {
       const expired = !member.inviteExpiresAt || new Date(member.inviteExpiresAt) <= new Date();
       return (
-        <span className={`badge ${expired ? 'b-gray' : 'b-amber'}`} title={member.inviteExpiresAt ? `Link expires ${formatDate(member.inviteExpiresAt)}` : undefined}>
+        <span
+          className={`badge ${expired ? 'b-gray' : 'b-amber'}`}
+          title={
+            member.inviteExpiresAt
+              ? `Link expires ${formatDate(member.inviteExpiresAt)}`
+              : undefined
+          }
+        >
           {expired ? 'Invite expired' : 'Invited'}
         </span>
       );

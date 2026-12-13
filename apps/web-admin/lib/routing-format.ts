@@ -14,10 +14,13 @@ export const SKIP_REASON: Record<RouteSkipReason, string> = {
   METHOD_DISABLED: 'This method is switched off for the country (Pay Methods)',
   VENDOR_NOT_ACTIVE: 'Vendor is not active',
   VENDOR_NO_CREDENTIAL: 'Vendor has no active credential',
+  VENDOR_NO_FEE: 'Vendor has no fee schedule for this method',
 };
 
 /** Currencies a rule may use in a country: the local one, plus USD. */
-export const currenciesFor = (country: Country): Currency[] => [...new Set<Currency>([COUNTRY_CURRENCY[country], 'USD'])];
+export const currenciesFor = (country: Country): Currency[] => [
+  ...new Set<Currency>([COUNTRY_CURRENCY[country], 'USD']),
+];
 
 export const methodsFor = (country: Country): readonly PaymentMethod[] => COUNTRY_METHODS[country];
 

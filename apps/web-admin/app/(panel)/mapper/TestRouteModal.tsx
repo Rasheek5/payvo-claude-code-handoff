@@ -15,7 +15,13 @@ import { api } from '@payvo/ui/auth';
 import { SKIP_REASON, currenciesFor, methodsFor } from '@/lib/routing-format';
 
 /** Asks the API which vendors a payment would be sent to right now, and why others were skipped. */
-export function TestRouteModal({ defaultCountry, onClose }: { defaultCountry: Country | null; onClose: () => void }) {
+export function TestRouteModal({
+  defaultCountry,
+  onClose,
+}: {
+  defaultCountry: Country | null;
+  onClose: () => void;
+}) {
   const [country, setCountry] = useState<Country>(defaultCountry ?? 'SG');
   const [method, setMethod] = useState<PaymentMethod>(methodsFor(country)[0]!);
   const [currency, setCurrency] = useState<Currency>(currenciesFor(country)[0]!);
@@ -38,7 +44,10 @@ export function TestRouteModal({ defaultCountry, onClose }: { defaultCountry: Co
   async function test() {
     setBusy(true);
     setError(null);
-    const res = await api<RouteResolution>('GET', `/admin/routing/resolve?${new URLSearchParams({ country, method, currency })}`);
+    const res = await api<RouteResolution>(
+      'GET',
+      `/admin/routing/resolve?${new URLSearchParams({ country, method, currency })}`,
+    );
     setBusy(false);
     if (res.ok) setResult(res.data);
     else setError(res.error.message);
@@ -61,7 +70,11 @@ export function TestRouteModal({ defaultCountry, onClose }: { defaultCountry: Co
       }
     >
       <ModalBody>
-        <SelectField label="Country" value={country} onChange={(e) => changeCountry(e.target.value as Country)}>
+        <SelectField
+          label="Country"
+          value={country}
+          onChange={(e) => changeCountry(e.target.value as Country)}
+        >
           {countrySchema.options.map((c) => (
             <option key={c} value={c}>
               {COUNTRY_FLAGS[c]} {COUNTRY_NAMES[c]}
@@ -69,14 +82,22 @@ export function TestRouteModal({ defaultCountry, onClose }: { defaultCountry: Co
           ))}
         </SelectField>
         <div className="field-row">
-          <SelectField label="Method" value={method} onChange={(e) => update(() => setMethod(e.target.value as PaymentMethod))}>
+          <SelectField
+            label="Method"
+            value={method}
+            onChange={(e) => update(() => setMethod(e.target.value as PaymentMethod))}
+          >
             {methodsFor(country).map((m) => (
               <option key={m} value={m}>
                 {PAYMENT_METHOD_INFO[m].label}
               </option>
             ))}
           </SelectField>
-          <SelectField label="Currency" value={currency} onChange={(e) => update(() => setCurrency(e.target.value as Currency))}>
+          <SelectField
+            label="Currency"
+            value={currency}
+            onChange={(e) => update(() => setCurrency(e.target.value as Currency))}
+          >
             {currenciesFor(country).map((c) => (
               <option key={c}>{c}</option>
             ))}

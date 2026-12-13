@@ -1,0 +1,74 @@
+import type { Prisma } from '@payvo/db';
+import type {
+  AdminPaymentDetail,
+  AdminPaymentView,
+  Country,
+  Currency,
+  PaymentMethod,
+  PaymentView,
+  VendorAdapterId,
+} from '@payvo/schemas';
+
+export const ADMIN_INCLUDE = {
+  merchant: { select: { id: true, legalName: true } },
+  vendor: { select: { id: true, name: true, adapter: true } },
+} as const;
+export type PaymentRow = Prisma.PaymentGetPayload<{ include: { vendor: { select: { adapter: true } } } }>;
+export type AdminPaymentRow = Prisma.PaymentGetPayload<{ include: typeof ADMIN_INCLUDE }>;
+type AttemptRow = Prisma.PaymentAttemptGetPayload<object>;
+
+/** Public payment object. Vendor costs, credentials and client secrets never appear here. */
+export function toPaymentView(p: PaymentRow): PaymentView {
+  return {
+    id: p.id,
+    object: 'payment',
+    mode: p.mode,
+    amount: Number(p.amount),
+    currency: p.currency as Currency,
+    country: p.country as Country,
+    method: p.method as PaymentMethod,
+    status: p.status,
+    reference: p.reference,
+    description: p.description,
+    customerEmail: p.customerEmail,
+    returnUrl: p.returnUrl,
+    metadata: p.metadata as Record<string, string>,
+    processor: (p.vendor?.adapter as VendorAdapterId | undefined) ?? null,
+    failure: p.failureCode ? { code: p.failureCode, message: p.failureMessage ?? '' } : null,
+    createdAt: p.createdAt.toISOString(),
+    updatedAt: p.updatedAt.toISOString(),
+  };
+}
+
+export function toAdminPaymentView(p: AdminPaymentRow): AdminPaymentView {
+  return {
+    ...toPaymentView(p),
+    merchant: p.merchant,
+    vendor: p.vendor ? { id: p.vendor.id, name: p.vendor.name } : null,
+    vendorReference: p.vendorReference,
+    vendorFee:
+      p.vendorFee !== null
+        ? {
+            amount: Number(p.vendorFee),
+            currency: p.vendorFeeCurrency as Currency,
+            rate: p.vendorFeeRate!.toFixed(4),
+            fixed: Number(p.vendorFeeFixed),
+            fixedCurrency: p.vendorFeeFixedCurrency as Currency,
+          }
+        : null,
+  };
+}
+
+export function toAdminPaymentDetail(p: AdminPaymentRow, attempts: AttemptRow[], vendorNames: Map<string, string>): AdminPaymentDetail {
+  return {
+    ...toAdminPaymentView(p),
+    attempts: attempts.map((a) => ({
+      vendorName: vendorNames.get(a.vendorId) ?? a.vendorId,
+      outcome: a.outcome,
+      error: a.error,
+      httpStatus: a.httpStatus,
+      latencyMs: a.latencyMs,
+      createdAt: a.createdAt.toISOString(),
+    })),
+  };
+}

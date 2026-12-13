@@ -84,3 +84,46 @@ describe('RazorpayAdapter', () => {
     expect(a.verifyWebhookSignature({ rawBody: body, headers: { 'x-razorpay-signature': 'zz' }, secret: 'wh', now })).toBe(false);
   });
 });
+
+describe('payments via adapters', () => {
+  const cred = { type: 'test' as const, keyId: 'rzp_test_key', secret: 'rzp_secret' };
+  const payment = { paymentId: 'pay_abc', amount: 50_000, currency: 'INR' as const, method: 'upi' as const, reference: 'ord-9', description: null, customerEmail: null };
+
+  it('Razorpay creates an Order with basic auth and classifies errors', async () => {
+    const http = new StubHttp(() => Promise.resolve({ status: 200, body: JSON.stringify({ id: 'order_1', status: 'created' }) }));
+    const a = new RazorpayAdapter(http);
+    expect(await a.createPayment(cred, payment)).toMatchObject({ kind: 'created', vendorReference: 'order_1', status: 'pending', clientSecret: null });
+    expect(http.last).toMatchObject({ method: 'POST', url: 'https://api.razorpay.com/v1/orders' });
+    expect(JSON.parse(http.last!.body!)).toEqual({ amount: 50_000, currency: 'INR', receipt: 'pay_abc', notes: { payvo_payment_id: 'pay_abc', payvo_reference: 'ord-9' } });
+
+    const rejected = new RazorpayAdapter(new StubHttp(() => Promise.resolve({ status: 400, body: JSON.stringify({ error: { description: 'Amount too low' } }) })));
+    expect(await rejected.createPayment(cred, payment)).toMatchObject({ kind: 'rejected', error: 'Amount too low', httpStatus: 400 });
+    const down = new RazorpayAdapter(new StubHttp(() => Promise.resolve({ status: 502, body: '<html>' })));
+    expect(await down.createPayment(cred, payment)).toMatchObject({ kind: 'retryable_error', error: 'Vendor error (502)' });
+    const garbled = new RazorpayAdapter(new StubHttp(() => Promise.resolve({ status: 200, body: 'not json' })));
+    expect(await garbled.createPayment(cred, payment)).toMatchObject({ kind: 'retryable_error', error: 'Unexpected response from the vendor' });
+  });
+
+  it('Stripe refuses methods it does not offer without calling out', async () => {
+    const http = new StubHttp(ok);
+    const r = await new StripeAdapter(http).createPayment({ type: 'test', keyId: 'pk_test_1', secret: 'sk_test_1' }, payment);
+    expect(r).toMatchObject({ kind: 'retryable_error', error: 'Stripe does not support upi' });
+    expect(http.last).toBeUndefined();
+  });
+
+  it('Razorpay parses payment and order events by order id', () => {
+    const a = new RazorpayAdapter(new StubHttp(ok));
+    const captured = JSON.stringify({ event: 'payment.captured', payload: { payment: { entity: { id: 'pay_x', order_id: 'order_1' } } } });
+    expect(a.parseWebhook(captured, { 'x-razorpay-event-id': 'ev1' })).toEqual({
+      eventId: 'ev1',
+      type: 'payment.captured',
+      vendorReference: 'order_1',
+      status: 'succeeded',
+      failure: null,
+    });
+    const failed = JSON.stringify({ event: 'payment.failed', payload: { payment: { entity: { order_id: 'order_1', error_code: 'BAD_REQUEST_ERROR', error_description: 'UPI declined' } } } });
+    expect(a.parseWebhook(failed, { 'x-razorpay-event-id': 'ev2' })).toMatchObject({ status: null, failure: { code: 'BAD_REQUEST_ERROR', message: 'UPI declined' } });
+    expect(a.parseWebhook(JSON.stringify({ event: 'refund.created' }), { 'x-razorpay-event-id': 'ev3' })).toBeNull();
+    expect(a.parseWebhook(captured, {})).toBeNull();
+  });
+});

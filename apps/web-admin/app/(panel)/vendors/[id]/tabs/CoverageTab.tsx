@@ -1,5 +1,11 @@
 import Link from 'next/link';
-import { COUNTRY_FLAGS, COUNTRY_METHODS, COUNTRY_NAMES, PAYMENT_METHOD_INFO, type VendorDetail } from '@payvo/schemas';
+import {
+  COUNTRY_FLAGS,
+  COUNTRY_METHODS,
+  COUNTRY_NAMES,
+  PAYMENT_METHOD_INFO,
+  type VendorDetail,
+} from '@payvo/schemas';
 import { Card } from '@payvo/ui';
 
 export function CoverageTab({ vendor: v }: { vendor: VendorDetail }) {
@@ -48,14 +54,19 @@ export function CoverageTab({ vendor: v }: { vendor: VendorDetail }) {
                   <td>{PAYMENT_METHOD_INFO[r.method].label}</td>
                   <td className="td-mono">{r.currency}</td>
                   <td>
-                    <span className={`mpill${r.as === 'primary' ? '' : ' mpill-gray'}`}>{r.as}</span>
+                    <span className={`mpill${r.as === 'primary' ? '' : ' mpill-gray'}`}>
+                      {r.as}
+                    </span>
                   </td>
                 </tr>
               ))}
               {v.routes.length === 0 && (
                 <tr>
                   <td colSpan={4} className="tbl-empty">
-                    Not used by any rule. <Link href="/mapper" className="txt-link">Open Mapper</Link>
+                    Not used by any rule.{' '}
+                    <Link href="/mapper" className="txt-link">
+                      Open Mapper
+                    </Link>
                   </td>
                 </tr>
               )}

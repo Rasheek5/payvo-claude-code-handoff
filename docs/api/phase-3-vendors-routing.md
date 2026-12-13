@@ -26,7 +26,7 @@ Rules:
 - `slug` and `adapter` are fixed after creation. The adapter fixes the API base URL (`https://api.stripe.com`, `https://api.razorpay.com`), so stored secrets are only ever sent to the real vendor (no admin-editable URLs → no SSRF/exfiltration).
 - Going `ACTIVE` needs an active credential; an `ACTIVE` vendor's last credential can't be revoked (pause first) — 409 `INVALID_STATE`.
 - Removing a country/method still used by a routing rule → 409 `VENDOR_IN_USE`. Fees for removed methods are dropped.
-- Fee edits only affect future transactions: each transaction will copy `vendorFee`, `vendorFeeCurrency`, `vendorFeeRate` at processing time (Phase 4).
+- Fee edits only affect future payments: each payment copies its vendor fee when the vendor accepts it (see phase-4-payments.md).
 
 ### Credentials and encryption
 - `secret` and `webhookSecret` are encrypted with **AES-256-GCM** (`SecretBox`) using `SECRETS_ENCRYPTION_KEY` (32 bytes, base64; keep it in a secrets manager, never in the DB). Ciphertext format `k1.<iv>.<tag>.<ct>`; the row id + field name is bound as AAD, so ciphertexts can't be swapped between rows/fields. `k1` is the key version for future rotation.

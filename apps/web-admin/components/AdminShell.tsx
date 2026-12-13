@@ -11,11 +11,18 @@ import { UserMenu } from './UserMenu';
 export function AdminShell({ me, children }: { me: Me; children: ReactNode }) {
   const groups: VisibleGroup[] = NAV.map((g) => ({
     label: g.label,
-    items: g.items.filter((i) => canView(me, i.module)).map(({ module, href, icon }) => ({ module, href, icon })),
+    items: g.items
+      .filter((i) => canView(me, i.module))
+      .map(({ module, href, icon }) => ({ module, href, icon })),
   })).filter((g) => g.items.length > 0);
 
   const name = me.user.fullName ?? me.user.email;
-  const user = { name, email: me.user.email, role: ADMIN_ROLE_LABELS[me.user.role], initials: initials(name) };
+  const user = {
+    name,
+    email: me.user.email,
+    role: ADMIN_ROLE_LABELS[me.user.role],
+    initials: initials(name),
+  };
 
   return (
     <div className="admin-shell">

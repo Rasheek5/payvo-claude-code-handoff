@@ -61,8 +61,17 @@ export function RuleModal({
     setBusy(true);
     setErrors({});
     setFormError(null);
-    const body = { country, method, currency, primaryVendorId: primary, fallbackVendorId: fallback || null, enabled };
-    const res = editing ? await run('PUT', `/admin/routing/rules/${rule.id}`, body) : await run('POST', '/admin/routing/rules', body);
+    const body = {
+      country,
+      method,
+      currency,
+      primaryVendorId: primary,
+      fallbackVendorId: fallback || null,
+      enabled,
+    };
+    const res = editing
+      ? await run('PUT', `/admin/routing/rules/${rule.id}`, body)
+      : await run('POST', '/admin/routing/rules', body);
     setBusy(false);
     if (res.ok) {
       onSaved(editing ? 'Rule updated' : 'Rule added');
@@ -79,10 +88,20 @@ export function RuleModal({
   );
 
   return (
-    <Modal title={editing ? 'Edit routing rule' : 'Add routing rule'} onClose={onClose} dismissible={!busy}>
+    <Modal
+      title={editing ? 'Edit routing rule' : 'Add routing rule'}
+      onClose={onClose}
+      dismissible={!busy}
+    >
       <form onSubmit={(e) => void submit(e)} noValidate>
         <ModalBody>
-          <SelectField label="Country" value={country} disabled={editing} onChange={(e) => changeCountry(e.target.value as Country)} error={errors.country}>
+          <SelectField
+            label="Country"
+            value={country}
+            disabled={editing}
+            onChange={(e) => changeCountry(e.target.value as Country)}
+            error={errors.country}
+          >
             {countrySchema.options.map((c) => (
               <option key={c} value={c}>
                 {COUNTRY_FLAGS[c]} {COUNTRY_NAMES[c]}
@@ -90,14 +109,26 @@ export function RuleModal({
             ))}
           </SelectField>
           <div className="field-row">
-            <SelectField label="Method" value={method} disabled={editing} onChange={(e) => changeMethod(e.target.value as PaymentMethod)} error={errors.method}>
+            <SelectField
+              label="Method"
+              value={method}
+              disabled={editing}
+              onChange={(e) => changeMethod(e.target.value as PaymentMethod)}
+              error={errors.method}
+            >
               {methodsFor(country).map((m) => (
                 <option key={m} value={m}>
                   {PAYMENT_METHOD_INFO[m].label}
                 </option>
               ))}
             </SelectField>
-            <SelectField label="Currency" value={currency} disabled={editing} onChange={(e) => setCurrency(e.target.value as Currency)} error={errors.currency}>
+            <SelectField
+              label="Currency"
+              value={currency}
+              disabled={editing}
+              onChange={(e) => setCurrency(e.target.value as Currency)}
+              error={errors.currency}
+            >
               {currenciesFor(country).map((c) => (
                 <option key={c}>{c}</option>
               ))}
@@ -111,14 +142,24 @@ export function RuleModal({
               if (e.target.value === fallback) setFallback('');
             }}
             error={errors.primaryVendorId}
-            hint={eligible.length ? undefined : 'No vendor supports this method in this country yet. Add it on the vendor first.'}
+            hint={
+              eligible.length
+                ? undefined
+                : 'No vendor supports this method in this country yet. Add it on the vendor first.'
+            }
           >
             <option value="" disabled>
               Choose a vendor…
             </option>
             {eligible.map(vendorOption)}
           </SelectField>
-          <SelectField label="Fallback vendor" value={fallback} onChange={(e) => setFallback(e.target.value)} error={errors.fallbackVendorId} hint="Tried when the primary is paused or unavailable.">
+          <SelectField
+            label="Fallback vendor"
+            value={fallback}
+            onChange={(e) => setFallback(e.target.value)}
+            error={errors.fallbackVendorId}
+            hint="Tried when the primary is paused or unavailable."
+          >
             <option value="">No fallback</option>
             {eligible.filter((v) => v.id !== primary).map(vendorOption)}
           </SelectField>

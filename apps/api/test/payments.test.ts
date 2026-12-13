@@ -1,0 +1,334 @@
+import { createHmac } from 'node:crypto';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { VendorHttpRequest } from '../src/vendors/adapters/vendor-http.js';
+import { login, startApp, type TestApp } from './harness.js';
+
+let t: TestApp;
+let root: string;
+let support: string;
+let merchantId: string;
+let otherMerchantId: string;
+let testKey: string;
+let stripeA: string;
+let stripeB: string;
+
+const STRIPE_WEBHOOK_SECRET = 'whsec_stripe_test_secret';
+
+const intent = (id: string, status = 'requires_payment_method') => ({
+  status: 200,
+  body: JSON.stringify({ id, status, client_secret: `${id}_secret_abc` }),
+});
+
+/** Who the fake vendor HTTP was called for, by bearer secret. */
+const calledWith = (r: VendorHttpRequest) => r.headers.authorization;
+
+const pay = (body: object, key = testKey, idem = `idem-${Math.random()}`) =>
+  t.req('POST', '/v1/payments', body, undefined, { authorization: `Bearer ${key}`, 'idempotency-key': idem });
+
+const sgCards = { amount: 10_000, currency: 'SGD', country: 'SG', method: 'cards', reference: 'order-1' };
+
+function stripeEvent(type: string, object: object, id = `evt_${Math.random().toString(36).slice(2)}`) {
+  const body = JSON.stringify({ id, type, data: { object } });
+  const ts = Math.floor(t.clock.now().getTime() / 1000);
+  const sig = createHmac('sha256', STRIPE_WEBHOOK_SECRET).update(`${ts}.${body}`).digest('hex');
+  return { body, headers: { 'stripe-signature': `t=${ts},v1=${sig}` } };
+}
+const sendStripe = (slug: string, e: { body: string; headers: Record<string, string> }) => t.req('POST', `/webhooks/vendors/${slug}`, e.body, undefined, e.headers);
+
+beforeAll(async () => {
+  t = await startApp();
+  await t.createActiveAdmin('root@payvo.io', 'SUPER_ADMIN');
+  await t.createActiveAdmin('support@payvo.io', 'SUPPORT');
+  root = await login(t, 'admin', 'root@payvo.io');
+  support = await login(t, 'admin', 'support@payvo.io');
+
+  merchantId = (await t.prisma.merchant.create({ data: { legalName: 'Acme SG Pte Ltd', country: 'SG', status: 'IN_PROGRESS' } })).id;
+  otherMerchantId = (await t.prisma.merchant.create({ data: { legalName: 'Other Co', country: 'SG', status: 'APPROVED' } })).id;
+
+  const vendor = async (name: string, slug: string, secret: string) => {
+    const id = (await t.req('POST', '/admin/vendors', { name, slug, adapter: 'stripe', countries: ['SG'], methods: ['cards', 'paynow'] }, root)).body.id as string;
+    await t.req('POST', `/admin/vendors/${id}/credentials`, { label: 'test', type: 'test', keyId: 'pk_test_1', secret, webhookSecret: STRIPE_WEBHOOK_SECRET }, root);
+    await t.req('PUT', `/admin/vendors/${id}/fees`, { fees: [{ method: 'cards', percent: '2.9', fixed: '0.30', currency: 'SGD' }] }, root);
+    await t.req('PATCH', `/admin/vendors/${id}`, { status: 'ACTIVE' }, root);
+    return id;
+  };
+  stripeA = await vendor('Stripe A', 'stripe-a', 'sk_test_AAAAAAAA');
+  stripeB = await vendor('Stripe B', 'stripe-b', 'sk_test_BBBBBBBB');
+  await t.req('POST', '/admin/routing/rules', { country: 'SG', method: 'cards', currency: 'SGD', primaryVendorId: stripeA, fallbackVendorId: stripeB }, root);
+  await t.req('PUT', '/admin/payment-methods', { country: 'SG', method: 'cards', enabled: true }, root);
+
+  testKey = (await t.req('POST', `/admin/merchants/${merchantId}/api-keys`, { label: 'Server', mode: 'test' }, root)).body.secret;
+});
+afterAll(() => t?.close());
+
+beforeEach(() => {
+  t.vendorHttp.requests.length = 0;
+  t.vendorHttp.respond = () => intent(`pi_${Math.random().toString(36).slice(2)}`);
+  t.webhookHttp.requests.length = 0;
+  t.webhookHttp.respond = () => ({ status: 200, body: '' });
+});
+
+describe('merchant API keys (admin-issued)', () => {
+  it('shows the secret once and stores only a hash', async () => {
+    expect(testKey).toMatch(/^pvsk_test_[A-Za-z0-9_-]{43}$/);
+    const list = (await t.req('GET', `/admin/merchants/${merchantId}/api-keys`, undefined, root)).body;
+    expect(list).toEqual([expect.objectContaining({ label: 'Server', mode: 'test', status: 'active', maskedKey: `pvsk_test_…${testKey.slice(-4)}` })]);
+    expect(JSON.stringify(list)).not.toContain(testKey);
+    const row = await t.prisma.merchantApiKey.findFirstOrThrow({ where: { merchantId } });
+    expect(row.secretHash).not.toContain(testKey.slice(10));
+  });
+
+  it('refuses live keys until the merchant is approved, and checks permissions', async () => {
+    const live = await t.req('POST', `/admin/merchants/${merchantId}/api-keys`, { label: 'Live', mode: 'live' }, root);
+    expect(live).toMatchObject({ status: 409, body: { code: 'MERCHANT_NOT_APPROVED' } });
+    expect((await t.req('GET', `/admin/merchants/${merchantId}/api-keys`, undefined, support)).status).toBe(403);
+  });
+
+  it('rejects missing, malformed and revoked keys', async () => {
+    expect((await t.req('GET', '/v1/payments')).body.code).toBe('INVALID_API_KEY');
+    expect((await t.req('GET', '/v1/payments', undefined, undefined, { authorization: 'Bearer pvsk_test_nope' })).status).toBe(401);
+    // A session cookie is no substitute for a key.
+    expect((await t.req('GET', '/v1/payments', undefined, root)).status).toBe(401);
+
+    const extra = (await t.req('POST', `/admin/merchants/${merchantId}/api-keys`, { label: 'Temp', mode: 'test' }, root)).body;
+    expect((await t.req('GET', '/v1/payments', undefined, undefined, { authorization: `Bearer ${extra.secret}` })).status).toBe(200);
+    await t.req('DELETE', `/admin/merchants/${merchantId}/api-keys/${extra.key.id}`, undefined, root);
+    expect((await t.req('GET', '/v1/payments', undefined, undefined, { authorization: `Bearer ${extra.secret}` })).status).toBe(401);
+  });
+});
+
+describe('POST /v1/payments', () => {
+  it('creates a PaymentIntent on the primary vendor and stores the vendor fee once', async () => {
+    t.vendorHttp.respond = () => intent('pi_happy');
+    const r = await pay({ ...sgCards, metadata: { orderId: '42' } }, testKey, 'happy-1');
+    expect(r.status).toBe(201);
+    expect(r.raw.headers['idempotent-replayed']).toBe('false');
+    expect(r.body).toMatchObject({ object: 'payment', mode: 'test', amount: 10_000, status: 'pending', processor: 'stripe', metadata: { orderId: '42' } });
+    expect(r.body.id).toMatch(/^pay_/);
+    // Vendor cost and secrets never reach the merchant.
+    expect(JSON.stringify(r.body)).not.toMatch(/vendorFee|pi_happy_secret|Stripe A/);
+
+    const [req] = t.vendorHttp.requests;
+    expect(req).toMatchObject({ method: 'POST', url: 'https://api.stripe.com/v1/payment_intents' });
+    expect(req!.headers).toMatchObject({ authorization: 'Bearer sk_test_AAAAAAAA', 'idempotency-key': r.body.id });
+    expect(Object.fromEntries(new URLSearchParams(req!.body))).toEqual({
+      amount: '10000',
+      currency: 'sgd',
+      'payment_method_types[]': 'card',
+      'metadata[payvo_payment_id]': r.body.id,
+      'metadata[payvo_reference]': 'order-1',
+    });
+
+    const admin = (await t.req('GET', `/admin/payments/${r.body.id}`, undefined, root)).body;
+    // 2.9% of 100.00 + 0.30 = 3.20
+    expect(admin).toMatchObject({
+      vendor: { name: 'Stripe A' },
+      vendorReference: 'pi_happy',
+      vendorFee: { amount: 320, currency: 'SGD', rate: '2.9000', fixed: 30, fixedCurrency: 'SGD' },
+      attempts: [{ vendorName: 'Stripe A', outcome: 'created' }],
+    });
+    const stored = await t.prisma.payment.findUniqueOrThrow({ where: { id: r.body.id } });
+    expect(stored.encryptedClientSecret).toMatch(/^k1\./);
+  });
+
+  it('never recalculates the fee: fee schedule changes do not touch old payments, and the DB refuses edits', async () => {
+    const r = await pay(sgCards);
+    await t.req('PUT', `/admin/vendors/${stripeA}/fees`, { fees: [{ method: 'cards', percent: '5', fixed: '0', currency: 'SGD' }] }, root);
+    expect((await t.req('GET', `/admin/payments/${r.body.id}`, undefined, root)).body.vendorFee.amount).toBe(320);
+    await expect(t.prisma.payment.update({ where: { id: r.body.id }, data: { vendorFee: 1n } })).rejects.toThrow(/immutable/);
+    await t.req('PUT', `/admin/vendors/${stripeA}/fees`, { fees: [{ method: 'cards', percent: '2.9', fixed: '0.30', currency: 'SGD' }] }, root);
+  });
+
+  it('is idempotent per key: same body replays, different body is refused', async () => {
+    const first = await pay(sgCards, testKey, 'idem-same');
+    const again = await pay(sgCards, testKey, 'idem-same');
+    expect(again.status).toBe(200);
+    expect(again.raw.headers['idempotent-replayed']).toBe('true');
+    expect(again.body.id).toBe(first.body.id);
+    expect(t.vendorHttp.requests).toHaveLength(1);
+    expect((await pay({ ...sgCards, amount: 1 }, testKey, 'idem-same')).body.code).toBe('IDEMPOTENCY_MISMATCH');
+  });
+
+  it('validates input and requires an Idempotency-Key', async () => {
+    const noKey = await t.req('POST', '/v1/payments', sgCards, undefined, { authorization: `Bearer ${testKey}` });
+    expect(noKey).toMatchObject({ status: 400, body: { code: 'VALIDATION_FAILED' } });
+    expect((await pay({ ...sgCards, cardNumber: '4242424242424242' })).status).toBe(400);
+    expect((await pay({ ...sgCards, method: 'upi' })).status).toBe(400);
+  });
+
+  it('reports routes that cannot take payments', async () => {
+    const r = await pay({ ...sgCards, method: 'paynow' });
+    expect(r).toMatchObject({ status: 422, body: { code: 'ROUTE_UNAVAILABLE' } });
+    expect(await t.prisma.payment.count({ where: { method: 'paynow' } })).toBe(0);
+  });
+
+  it('falls back when the primary vendor is down, but not when it rejects the payment', async () => {
+    t.vendorHttp.respond = (req) => (calledWith(req)!.includes('AAAA') ? { status: 503, body: '' } : intent('pi_fallback'));
+    const ok = await pay(sgCards);
+    expect(ok.body).toMatchObject({ status: 'pending' });
+    expect(t.vendorHttp.requests.map(calledWith)).toEqual(['Bearer sk_test_AAAAAAAA', 'Bearer sk_test_BBBBBBBB']);
+    const detail = (await t.req('GET', `/admin/payments/${ok.body.id}`, undefined, root)).body;
+    expect(detail.vendor.name).toBe('Stripe B');
+    expect(detail.attempts).toMatchObject([
+      { vendorName: 'Stripe A', outcome: 'retryable_error', httpStatus: 503 },
+      { vendorName: 'Stripe B', outcome: 'created' },
+    ]);
+
+    t.vendorHttp.requests.length = 0;
+    t.vendorHttp.respond = () => ({ status: 400, body: JSON.stringify({ error: { message: 'Amount must be at least S$0.50' } }) });
+    const declined = await pay({ ...sgCards, amount: 10 });
+    expect(declined.body).toMatchObject({ status: 'failed', failure: { code: 'processor_declined', message: 'Amount must be at least S$0.50' } });
+    expect(t.vendorHttp.requests).toHaveLength(1);
+
+    t.vendorHttp.respond = () => {
+      throw Object.assign(new Error('timeout'), { name: 'TimeoutError' });
+    };
+    const down = await pay(sgCards);
+    expect(down.body).toMatchObject({ status: 'failed', failure: { code: 'processor_unavailable' } });
+  });
+
+  it('keeps merchants and modes apart', async () => {
+    const mine = (await pay(sgCards)).body.id;
+    await t.prisma.merchant.update({ where: { id: otherMerchantId }, data: { status: 'APPROVED' } });
+    const other = (await t.req('POST', `/admin/merchants/${otherMerchantId}/api-keys`, { label: 'Live', mode: 'live' }, root)).body.secret as string;
+    expect(other).toMatch(/^pvsk_live_/);
+    const asOther = await t.req('GET', `/v1/payments/${mine}`, undefined, undefined, { authorization: `Bearer ${other}` });
+    expect(asOther.status).toBe(404);
+    const list = await t.req('GET', '/v1/payments?limit=2', undefined, undefined, { authorization: `Bearer ${testKey}` });
+    expect(list.body).toMatchObject({ object: 'list', hasMore: true });
+    expect(list.body.data).toHaveLength(2);
+    // Live has no live vendor credentials, so it cannot route.
+    expect((await pay(sgCards, other)).body.code).toBe('ROUTE_UNAVAILABLE');
+    // Suspending approval switches live keys off immediately.
+    await t.prisma.merchant.update({ where: { id: otherMerchantId }, data: { status: 'REJECTED' } });
+    expect((await t.req('GET', '/v1/payments', undefined, undefined, { authorization: `Bearer ${other}` })).status).toBe(401);
+  });
+});
+
+describe('vendor webhooks -> payment status -> merchant webhooks', () => {
+  let endpointSecret: string;
+
+  beforeAll(async () => {
+    const ep = await t.req('POST', `/admin/merchants/${merchantId}/webhook-endpoints`, { url: 'https://acme.example/hooks', mode: 'test', events: ['payment.succeeded', 'payment.failed'] }, root);
+    expect(ep.status).toBe(201);
+    endpointSecret = ep.body.secret;
+    expect(endpointSecret).toMatch(/^whsec_/);
+    expect(ep.body.endpoint.maskedSecret).toBe(`whsec_…${endpointSecret.slice(-4)}`);
+    // Anything older is not for this endpoint.
+    await t.prisma.webhookDelivery.deleteMany({});
+  });
+
+  it('verifies the signature, moves the payment forward and delivers a signed event', async () => {
+    t.vendorHttp.respond = () => intent('pi_hook');
+    const p = (await pay(sgCards)).body;
+
+    const event = stripeEvent('payment_intent.succeeded', { id: 'pi_hook', status: 'succeeded' }, 'evt_1');
+    expect((await sendStripe('stripe-a', event)).body).toEqual({ received: true, result: 'applied' });
+    expect((await t.req('GET', `/v1/payments/${p.id}`, undefined, undefined, { authorization: `Bearer ${testKey}` })).body.status).toBe('succeeded');
+
+    // Retried by the vendor: acknowledged, not applied twice.
+    expect((await sendStripe('stripe-a', event)).body.result).toBe('duplicate');
+
+    expect(await t.dispatcher.runOnce()).toBe(1);
+    const [sent] = t.webhookHttp.requests;
+    expect(sent).toMatchObject({ method: 'POST', url: 'https://acme.example/hooks' });
+    const payload = JSON.parse(sent!.body!);
+    expect(payload).toMatchObject({ object: 'event', type: 'payment.succeeded', mode: 'test', data: { id: p.id, status: 'succeeded' } });
+    expect(sent!.headers['payvo-event-id']).toBe(payload.id);
+    const [, ts, sig] = /^t=(\d+),v1=([a-f0-9]{64})$/.exec(sent!.headers['payvo-signature']!)!;
+    expect(sig).toBe(createHmac('sha256', endpointSecret).update(`${ts}.${sent!.body}`).digest('hex'));
+    expect(JSON.stringify(payload)).not.toMatch(/vendorFee|secret/);
+
+    const deliveries = (await t.req('GET', `/admin/webhooks/deliveries?merchantId=${merchantId}`, undefined, root)).body;
+    expect(deliveries.data[0]).toMatchObject({ eventType: 'payment.succeeded', status: 'delivered', attempts: 1, lastStatusCode: 200 });
+    expect(await t.dispatcher.runOnce()).toBe(0);
+  });
+
+  it('rejects bad signatures and ignores events that would move a payment backwards', async () => {
+    const forged = stripeEvent('payment_intent.succeeded', { id: 'pi_hook', status: 'succeeded' });
+    // Flip the first hex digit of the signature (always a real change).
+    forged.headers['stripe-signature'] = forged.headers['stripe-signature']!.replace(/v1=(.)/, (_, c: string) => `v1=${c === '0' ? '1' : '0'}`);
+    expect((await sendStripe('stripe-a', forged)).body.code).toBe('WEBHOOK_SIGNATURE_INVALID');
+
+    const stale = stripeEvent('payment_intent.processing', { id: 'pi_hook', status: 'processing' });
+    expect((await sendStripe('stripe-a', stale)).body.result).toBe('ignored_transition');
+    const unknown = stripeEvent('payment_intent.succeeded', { id: 'pi_unknown', status: 'succeeded' });
+    expect((await sendStripe('stripe-a', unknown)).body.result).toBe('unknown_payment');
+    expect((await sendStripe('nope', unknown)).status).toBe(404);
+  });
+
+  it('records a failed attempt without ending the payment', async () => {
+    t.vendorHttp.respond = () => intent('pi_retry');
+    const p = (await pay(sgCards)).body;
+    const e = stripeEvent('payment_intent.payment_failed', { id: 'pi_retry', status: 'requires_payment_method', last_payment_error: { code: 'card_declined', message: 'Your card was declined.' } });
+    expect((await sendStripe('stripe-a', e)).body.result).toBe('failure_recorded');
+    expect((await t.req('GET', `/v1/payments/${p.id}`, undefined, undefined, { authorization: `Bearer ${testKey}` })).body).toMatchObject({
+      status: 'pending',
+      failure: { code: 'card_declined' },
+    });
+  });
+
+  it('retries failed deliveries on the schedule, gives up, and can be retried by an admin', async () => {
+    await t.prisma.webhookDelivery.deleteMany({});
+    t.webhookHttp.respond = () => ({ status: 500, body: 'oops' });
+    t.vendorHttp.respond = () => intent('pi_retries');
+    await pay(sgCards);
+    await sendStripe('stripe-a', stripeEvent('payment_intent.succeeded', { id: 'pi_retries', status: 'succeeded' }));
+
+    await t.dispatcher.runOnce();
+    let d = await t.prisma.webhookDelivery.findFirstOrThrow();
+    expect(d).toMatchObject({ status: 'pending', attempts: 1, lastStatusCode: 500, lastError: 'Endpoint responded 500' });
+    expect(d.nextAttemptAt!.getTime() - t.clock.now().getTime()).toBe(60_000);
+    expect(await t.dispatcher.runOnce()).toBe(0); // not due yet
+
+    for (const delay of [60, 300, 1800, 7200, 21600, 43200, 86400]) {
+      t.clock.advance(delay);
+      expect(await t.dispatcher.runOnce()).toBe(1);
+    }
+    d = await t.prisma.webhookDelivery.findFirstOrThrow();
+    expect(d).toMatchObject({ status: 'failed', attempts: 8, nextAttemptAt: null });
+
+    expect((await t.req('POST', `/admin/webhooks/deliveries/${d.id}/retry`, undefined, support)).status).toBe(403);
+    t.webhookHttp.respond = () => ({ status: 204, body: '' });
+    const retried = await t.req('POST', `/admin/webhooks/deliveries/${d.id}/retry`, undefined, root);
+    expect(retried.body).toMatchObject({ status: 'pending', attempts: 0 });
+    await t.dispatcher.runOnce();
+    expect(await t.prisma.webhookDelivery.findFirstOrThrow()).toMatchObject({ status: 'delivered', attempts: 1 });
+    expect((await t.req('POST', `/admin/webhooks/deliveries/${d.id}/retry`, undefined, root)).status).toBe(409);
+  });
+
+  it('manages endpoints: disable stops new deliveries; delete removes them', async () => {
+    const list = (await t.req('GET', `/admin/merchants/${merchantId}/webhook-endpoints`, undefined, support)).body;
+    expect(list).toHaveLength(1);
+    expect(JSON.stringify(list)).not.toContain(endpointSecret);
+    const id = list[0].id;
+    expect((await t.req('PATCH', `/admin/merchants/${merchantId}/webhook-endpoints/${id}`, { enabled: false }, root)).body.enabled).toBe(false);
+
+    await t.prisma.webhookDelivery.deleteMany({});
+    t.vendorHttp.respond = () => intent('pi_off');
+    await pay(sgCards);
+    await sendStripe('stripe-a', stripeEvent('payment_intent.succeeded', { id: 'pi_off', status: 'succeeded' }));
+    expect(await t.prisma.webhookDelivery.count()).toBe(0);
+    expect(await t.prisma.outboxEvent.count({ where: { type: 'payment.succeeded' } })).toBeGreaterThan(0);
+
+    expect((await t.req('DELETE', `/admin/merchants/${merchantId}/webhook-endpoints/${id}`, undefined, root)).status).toBe(204);
+    expect((await t.req('GET', `/admin/merchants/${merchantId}/webhook-endpoints`, undefined, root)).body).toEqual([]);
+  });
+});
+
+describe('admin merchant + payment views', () => {
+  it('lists merchants and payments with vendor costs for staff', async () => {
+    const merchants = (await t.req('GET', '/admin/merchants', undefined, support)).body;
+    expect(merchants.map((m: { legalName: string }) => m.legalName)).toEqual(expect.arrayContaining(['Acme SG Pte Ltd', 'Other Co']));
+    const detail = (await t.req('GET', `/admin/merchants/${merchantId}`, undefined, support)).body;
+    expect(detail.stats.payments).toBeGreaterThan(5);
+    const page = (await t.req('GET', `/admin/payments?merchantId=${merchantId}&limit=3`, undefined, support)).body;
+    expect(page.data).toHaveLength(3);
+    expect(page.nextCursor).toBe(page.data[2].id);
+    const next = (await t.req('GET', `/admin/payments?merchantId=${merchantId}&limit=3&cursor=${page.nextCursor}`, undefined, support)).body;
+    expect(next.data[0].id).not.toBe(page.data[2].id);
+
+    const vendor = (await t.req('GET', `/admin/vendors/${stripeA}`, undefined, support)).body;
+    expect(vendor.merchants).toEqual([expect.objectContaining({ id: merchantId, legalName: 'Acme SG Pte Ltd', payments: expect.any(Number) })]);
+  });
+});

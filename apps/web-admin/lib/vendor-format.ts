@@ -7,11 +7,14 @@ export const VENDOR_STATUS: Record<VendorStatus, { label: string; badge: string;
 };
 
 /** "Singapore · Malaysia" */
-export const countriesLabel = (countries: Country[]) => countries.map((c) => COUNTRY_NAMES[c]).join(' · ');
+export const countriesLabel = (countries: Country[]) =>
+  countries.map((c) => COUNTRY_NAMES[c]).join(' · ');
 
 /** Flag of the vendor's first (primary) country. */
-export const vendorFlag = (countries: Country[]) => (countries[0] ? COUNTRY_FLAGS[countries[0]] : '🌐');
+export const vendorFlag = (countries: Country[]) =>
+  countries[0] ? COUNTRY_FLAGS[countries[0]] : '🌐';
 
-export const formatUptime = (u: number | null) => (u === null ? '—' : `${(u * 100).toFixed(u === 1 ? 0 : 1)}%`);
+export const formatUptime = (u: number | null) =>
+  u === null ? '—' : `${(u * 100).toFixed(u === 1 ? 0 : 1)}%`;
 export const formatLatency = (ms: number | null) => (ms === null ? '—' : `${ms}ms`);
 export const formatPercent = (p: string | null) => (p === null ? '—' : `${p}%`);

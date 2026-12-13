@@ -42,7 +42,12 @@ export function AuditTable({ initial }: { initial: AuditPage }) {
   return (
     <Card title="Events" subtitle="Newest first">
       <div className="filters card-filters">
-        <FilterPills label="Filter by area" options={[...CATEGORIES]} value={category} onChange={changeCategory} />
+        <FilterPills
+          label="Filter by area"
+          options={[...CATEGORIES]}
+          value={category}
+          onChange={changeCategory}
+        />
       </div>
       <div className="tbl-wrap">
         <table className="tbl">
@@ -64,7 +69,9 @@ export function AuditTable({ initial }: { initial: AuditPage }) {
                 <td>
                   <span className="mpill">{e.action}</span>
                 </td>
-                <td className="td-mono">{e.entityType ? `${e.entityType} ${shortId(e.entityId)}` : '—'}</td>
+                <td className="td-mono">
+                  {e.entityType ? `${e.entityType} ${shortId(e.entityId)}` : '—'}
+                </td>
                 <td className="td-mono">{e.ip ?? '—'}</td>
                 <td>
                   <Diff before={e.before} after={e.after} />
@@ -88,7 +95,12 @@ export function AuditTable({ initial }: { initial: AuditPage }) {
       )}
       {cursor && (
         <div className="load-more">
-          <Button size="sm" variant="default" loading={loading} onClick={() => void load(category, cursor)}>
+          <Button
+            size="sm"
+            variant="default"
+            loading={loading}
+            onClick={() => void load(category, cursor)}
+          >
             Load more
           </Button>
         </div>

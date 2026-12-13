@@ -26,7 +26,12 @@ export type ErrorCode =
   | 'RULE_EXISTS'
   | 'VENDOR_UNSUPPORTED'
   | 'VENDOR_IN_USE'
-  | 'CREDENTIAL_FORMAT';
+  | 'CREDENTIAL_FORMAT'
+  | 'INVALID_API_KEY'
+  | 'MERCHANT_NOT_APPROVED'
+  | 'IDEMPOTENCY_MISMATCH'
+  | 'ROUTE_UNAVAILABLE'
+  | 'WEBHOOK_SIGNATURE_INVALID';
 
 export function apiError(
   status: number,

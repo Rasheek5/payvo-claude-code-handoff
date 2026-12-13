@@ -20,7 +20,11 @@ export function SidebarNav({ groups }: { groups: VisibleGroup[] }) {
           </li>
           {g.items.map((i) => (
             <li key={i.module}>
-              <Link href={i.href} className={`nav-item${active === i.module ? ' active' : ''}`} aria-current={active === i.module ? 'page' : undefined}>
+              <Link
+                href={i.href}
+                className={`nav-item${active === i.module ? ' active' : ''}`}
+                aria-current={active === i.module ? 'page' : undefined}
+              >
                 <span className="nav-icon" aria-hidden>
                   {i.icon}
                 </span>

@@ -83,17 +83,20 @@ model AdminUser {
 }
 
 model Merchant {
-  id                    String         @id @default(cuid())
+  id                    String            @id @default(cuid())
   legalName             String
-  country               String         @db.Char(2) // ISO 3166-1 alpha-2
-  status                MerchantStatus @default(INVITED)
-  onboardingStep        Int            @default(1)
+  country               String            @db.Char(2) // ISO 3166-1 alpha-2
+  status                MerchantStatus    @default(INVITED)
+  onboardingStep        Int               @default(1)
   /// From the setup profile step. Values: MONTHLY_VOLUMES / REFERRAL_SOURCES in @payvo/schemas.
   expectedMonthlyVolume String?
   referralSource        String?
-  createdAt             DateTime       @default(now())
-  updatedAt             DateTime       @updatedAt
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
   users                 MerchantUser[]
+  apiKeys               MerchantApiKey[]
+  payments              Payment[]
+  webhookEndpoints      WebhookEndpoint[]
 }
 
 model MerchantUser {
@@ -218,6 +221,7 @@ model Vendor {
   checks      VendorHealthCheck[]
   primaryFor  RoutingRule[]       @relation("primaryVendor")
   fallbackFor RoutingRule[]       @relation("fallbackVendor")
+  payments    Payment[]
 }
 
 /// API credentials for a vendor. Secrets are AES-256-GCM encrypted (SecretBox) and never returned.
@@ -298,4 +302,173 @@ model MethodSetting {
   updatedAt   DateTime @updatedAt
 
   @@id([country, method])
+}
+
+// ─── Phase 4: payments core ───
+
+enum PaymentMode {
+  test
+  live
+}
+
+enum PaymentStatus {
+  created
+  pending
+  processing
+  succeeded
+  failed
+  canceled
+}
+
+enum PaymentAttemptOutcome {
+  created
+  retryable_error
+  rejected
+}
+
+enum DeliveryStatus {
+  pending
+  delivered
+  failed
+}
+
+/// Merchant secret API key for /v1. Only a SHA-256 is stored; shown once.
+model MerchantApiKey {
+  id          String      @id @default(cuid())
+  merchantId  String
+  merchant    Merchant    @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  label       String
+  mode        PaymentMode
+  secretHash  String      @unique
+  last4       String      @db.Char(4)
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  revokedById String?
+  createdById String
+  createdAt   DateTime    @default(now())
+
+  @@index([merchantId, createdAt])
+}
+
+/// A payment. Vendor fee fields are copied from the fee schedule when the vendor accepts the
+/// payment and are never recalculated (CLAUDE.md hard rule). No card data is ever stored.
+model Payment {
+  id                     String           @id
+  merchantId             String
+  merchant               Merchant         @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  mode                   PaymentMode
+  amount                 BigInt
+  currency               String           @db.Char(3)
+  country                String           @db.Char(2)
+  method                 String
+  status                 PaymentStatus    @default(created)
+  reference              String
+  description            String?
+  customerEmail          String?
+  returnUrl              String?
+  metadata               Json             @default("{}")
+  idempotencyKey         String
+  requestHash            String
+  vendorId               String?
+  vendor                 Vendor?          @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  vendorCredentialId     String?
+  vendorReference        String?
+  /// Encrypted (SecretBox). Lets hosted checkout complete the payment at the vendor.
+  encryptedClientSecret  String?
+  vendorFee              BigInt?
+  vendorFeeCurrency      String?          @db.Char(3)
+  /// Percent, e.g. 2.9000.
+  vendorFeeRate          Decimal?         @db.Decimal(7, 4)
+  vendorFeeFixed         BigInt?
+  vendorFeeFixedCurrency String?          @db.Char(3)
+  failureCode            String?
+  failureMessage         String?
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+  attempts               PaymentAttempt[]
+
+  @@unique([merchantId, mode, idempotencyKey])
+  @@unique([vendorId, vendorReference])
+  @@index([merchantId, mode, createdAt])
+}
+
+/// One routing attempt at one vendor (primary, then fallback).
+model PaymentAttempt {
+  id         String                @id @default(cuid())
+  paymentId  String
+  payment    Payment               @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  vendorId   String
+  outcome    PaymentAttemptOutcome
+  httpStatus Int?
+  error      String?
+  latencyMs  Int?
+  createdAt  DateTime              @default(now())
+
+  @@index([paymentId])
+}
+
+/// Inbound vendor webhook, stored once per vendor event id (dedupe).
+model VendorWebhookEvent {
+  id         String   @id @default(cuid())
+  vendorId   String
+  eventId    String
+  type       String
+  paymentId  String?
+  /// What we did with it: applied | ignored_transition | unknown_payment | no_change.
+  result     String
+  receivedAt DateTime @default(now())
+
+  @@unique([vendorId, eventId])
+}
+
+model WebhookEndpoint {
+  id              String            @id @default(cuid())
+  merchantId      String
+  mode            PaymentMode
+  url             String
+  events          String[]
+  description     String?
+  encryptedSecret String
+  secretLast4     String            @db.Char(4)
+  enabled         Boolean           @default(true)
+  createdById     String
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  deliveries      WebhookDelivery[]
+  merchant        Merchant          @relation(fields: [merchantId], references: [id])
+
+  @@index([merchantId])
+}
+
+/// Outbox: written in the same transaction as the change it describes.
+model OutboxEvent {
+  id         String            @id
+  merchantId String
+  mode       PaymentMode
+  type       String
+  payload    Json
+  createdAt  DateTime          @default(now())
+  deliveries WebhookDelivery[]
+
+  @@index([merchantId, createdAt])
+}
+
+model WebhookDelivery {
+  id             String          @id @default(cuid())
+  eventId        String
+  event          OutboxEvent     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  endpointId     String
+  endpoint       WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  merchantId     String
+  status         DeliveryStatus  @default(pending)
+  attempts       Int             @default(0)
+  nextAttemptAt  DateTime?
+  lastAttemptAt  DateTime?
+  lastStatusCode Int?
+  lastError      String?
+  deliveredAt    DateTime?
+  createdAt      DateTime        @default(now())
+
+  @@index([status, nextAttemptAt])
+  @@index([merchantId, createdAt])
 }
