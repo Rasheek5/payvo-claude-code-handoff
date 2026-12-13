@@ -65,3 +65,42 @@ test('@visual admin shell', async ({ page }) => {
   await page.goto(`${ADMIN}/vendors`);
   await page.screenshot(shot('admin-app-soon'));
 });
+
+test('@visual vendors, mapper, methods', async ({ page }) => {
+  await page.goto(proto('payvo-admin-v3.html'));
+  for (const [nav, name] of [['Vendors', 'vendors'], ['Mapper', 'mapper'], ['Pay Methods', 'methods']] as const) {
+    await page.locator('.nav-item', { hasText: nav }).click();
+    await page.screenshot(shot(`proto-${name}`));
+  }
+
+  await adminSignIn(page);
+  const post = (path: string, data: object, method: 'post' | 'put' | 'patch' = 'post') => page.request[method](`${ADMIN}/api${path}`, { data });
+  const mk = async (data: object) => (await (await post('/admin/vendors', data)).json()) as { id: string };
+  const stripe = await mk({ name: 'Stripe', slug: 'stripe', adapter: 'stripe', countries: ['SG'], methods: ['cards', 'paynow', 'egiro'] });
+  const rzp = await mk({ name: 'Razorpay', slug: 'razorpay', adapter: 'razorpay', countries: ['IN'], methods: ['cards', 'upi', 'nach', 'netbanking'] });
+  await post(`/admin/vendors/${stripe.id}/credentials`, { label: 'Production', type: 'test', keyId: 'pk_test_51Visual', secret: 'sk_test_51VisualKey99' });
+  await post(`/admin/vendors/${rzp.id}/credentials`, { label: 'Production', type: 'test', keyId: 'rzp_test_Visual', secret: 'rzpsecretVisual1' });
+  await post(`/admin/vendors/${stripe.id}`, { status: 'ACTIVE' }, 'patch');
+  await post(`/admin/vendors/${stripe.id}/fees`, { fees: [{ method: 'cards', percent: '3.4', fixed: '0.50', currency: 'SGD' }, { method: 'paynow', percent: '0.25', fixed: '0', currency: 'SGD' }] }, 'put');
+  await post('/admin/routing/rules', { country: 'SG', method: 'paynow', currency: 'SGD', primaryVendorId: stripe.id, fallbackVendorId: null });
+  await post('/admin/routing/rules', { country: 'IN', method: 'upi', currency: 'INR', primaryVendorId: rzp.id, fallbackVendorId: null });
+  await post('/admin/payment-methods', { country: 'SG', method: 'paynow', enabled: true }, 'put');
+
+  await page.goto(`${ADMIN}/vendors`);
+  await page.screenshot(shot('app-vendors'));
+  await page.goto(`${ADMIN}/vendors/${stripe.id}`);
+  await page.screenshot(shot('app-vendor-overview'));
+  await page.goto(`${ADMIN}/vendors/${stripe.id}?tab=credentials`);
+  await page.screenshot(shot('app-vendor-credentials'));
+  await page.goto(`${ADMIN}/vendors/${stripe.id}?tab=fees`);
+  await page.screenshot(shot('app-vendor-fees'));
+  await page.goto(`${ADMIN}/vendors`);
+  await page.getByRole('button', { name: '+ Add Vendor' }).click();
+  await page.screenshot(shot('app-vendor-form'));
+  await page.goto(`${ADMIN}/mapper`);
+  await page.screenshot(shot('app-mapper'));
+  await page.getByRole('button', { name: '+ Add Rule' }).click();
+  await page.screenshot(shot('app-mapper-rule'));
+  await page.goto(`${ADMIN}/methods`);
+  await page.screenshot(shot('app-methods'));
+});

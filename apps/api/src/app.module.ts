@@ -5,10 +5,12 @@ import { AuthModule } from './auth/auth.module.js';
 import { CoreModule } from './core/core.module.js';
 import { HealthController } from './health.controller.js';
 import { MerchantsModule } from './merchants/merchants.module.js';
+import { RoutingModule } from './routing/routing.module.js';
 import { TeamModule } from './team/team.module.js';
+import { VendorsModule } from './vendors/vendors.module.js';
 
 @Module({
-  imports: [CoreModule, AuthModule, TeamModule, MerchantsModule, ApiKeysModule, AuditModule],
+  imports: [CoreModule, AuthModule, TeamModule, MerchantsModule, ApiKeysModule, AuditModule, VendorsModule, RoutingModule],
   controllers: [HealthController],
 })
 export class AppModule {}

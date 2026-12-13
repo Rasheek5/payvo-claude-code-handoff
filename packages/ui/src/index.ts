@@ -1,6 +1,8 @@
 export * from './components/Alert';
 export * from './components/Button';
+export * from './components/CheckboxGroup';
 export * from './components/ConfirmDialog';
+export * from './components/CopyButton';
 export * from './components/Field';
 export * from './components/FilterPills';
 export * from './components/Menu';
@@ -9,5 +11,6 @@ export * from './components/OtpInput';
 export * from './components/Page';
 export * from './components/PasswordStrength';
 export * from './components/Toast';
+export * from './components/Toggle';
 export * from './components/format';
 export * from './components/hooks';

@@ -29,11 +29,11 @@
 .field{margin-bottom:1rem}
 .field-row{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:1rem}
 .field label,.field-label{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text-4);margin-bottom:5px}
-.field input,.field select{width:100%;font-size:13px;border:1.5px solid var(--border);border-radius:var(--radius);padding:.55rem .75rem;background:var(--surface2);color:var(--text-2);outline:none;transition:border-color .12s,box-shadow .12s}
-.field input:focus,.field select:focus{border-color:var(--violet);background:var(--surface);box-shadow:0 0 0 3px rgba(108,71,255,.08)}
-.field input.err,.field select.err{border-color:var(--coral);box-shadow:0 0 0 3px rgba(220,38,38,.08)}
+.field input:not([type=checkbox]):not([type=radio]),.field select,.field textarea{width:100%;font-size:13px;border:1.5px solid var(--border);border-radius:var(--radius);padding:.55rem .75rem;background:var(--surface2);color:var(--text-2);outline:none;transition:border-color .12s,box-shadow .12s}
+.field input:not([type=checkbox]):not([type=radio]):focus,.field select:focus,.field textarea:focus{border-color:var(--violet);background:var(--surface);box-shadow:0 0 0 3px rgba(108,71,255,.08)}
+.field input.err,.field select.err,.field textarea.err{border-color:var(--coral);box-shadow:0 0 0 3px rgba(220,38,38,.08)}
 .field input[readonly]{background:var(--violet-soft);border-color:var(--violet-mid);color:var(--violet);cursor:default}
-.field input::placeholder{color:var(--text-4)}
+.field input::placeholder,.field textarea::placeholder{color:var(--text-4)}
 .field-wrap{position:relative}
 .field-icon{position:absolute;right:.55rem;top:50%;transform:translateY(-50%);font-size:14px;color:var(--text-4);cursor:pointer;background:none;border:none;padding:2px 4px;line-height:1}
 .field-icon:hover{color:var(--text-3)}
@@ -71,3 +71,6 @@
 /* ─── Toast ─── */
 .pv-toast{position:fixed;bottom:24px;right:24px;background:var(--text);color:#fff;font-size:13px;font-weight:500;padding:.65rem 1.1rem;border-radius:var(--radius);z-index:9999;max-width:320px;animation:pv-fade .2s ease}
 @keyframes pv-fade{from{opacity:0}to{opacity:1}}
+
+.field textarea{resize:vertical;min-height:72px;font-family:inherit;line-height:1.5}
+.field input:disabled,.field select:disabled{opacity:.7;cursor:not-allowed}

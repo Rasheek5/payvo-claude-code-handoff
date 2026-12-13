@@ -14,7 +14,7 @@ export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; 
 
 const NETWORK_ERROR: ApiError = { code: 'NETWORK', message: 'Could not reach Payvo. Check your connection and try again.' };
 
-export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export async function api<T>(method: HttpMethod, path: string, body?: unknown): Promise<ApiResult<T>> {
   let res: Response;

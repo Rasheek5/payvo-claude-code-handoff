@@ -38,9 +38,9 @@ export const NAV: NavGroup[] = [
   {
     label: 'Infrastructure',
     items: [
-      { module: 'vendors', href: '/vendors', icon: '⬡', comingInPhase: 3 },
-      { module: 'mapper', href: '/mapper', icon: '⇌', comingInPhase: 3 },
-      { module: 'methods', href: '/methods', icon: '◈', comingInPhase: 3 },
+      { module: 'vendors', href: '/vendors', icon: '⬡' },
+      { module: 'mapper', href: '/mapper', icon: '⇌' },
+      { module: 'methods', href: '/methods', icon: '◈' },
       { module: 'risk', href: '/risk', icon: '⚑', comingInPhase: 8 },
       { module: 'reports', href: '/reports', icon: '▤', comingInPhase: 8 },
       { module: 'sandbox', href: '/sandbox', icon: '⌘', comingInPhase: 9 },

@@ -99,3 +99,9 @@ AWS **ap-southeast-1 (Singapore)**: ECS Fargate (or Fly.io to start), RDS Postgr
 - **Forms and data:** pages are React Server Components that fetch with the forwarded session cookie (`lib/server-api.ts`); mutations go through the same-origin proxy and then `router.refresh()` (`lib/use-api-action.ts`). That covers the current screens without React Hook Form or TanStack Query; both stay options for the larger merchant dashboard forms and live views.
 - **Radix:** not added yet. `Modal` (focus trap, Esc, focus return) and `Menu` are small in-house components; revisit if we need comboboxes or popovers with complex positioning.
 - **Permissions in the UI** are for navigation only (hidden nav items, "no access" pages); the API enforces every route.
+
+## Implementation notes (added during Phase 3, 2026-12-13)
+- **Mapper = routing** (owner decision). Vendor integrations are code adapters behind one `VendorAdapter` interface; the no-code field mapper from the prototype is deferred. See `docs/api/phase-3-vendors-routing.md`.
+- **Secrets at rest:** vendor API secrets use AES-256-GCM with an app-level key (`SECRETS_ENCRYPTION_KEY`) and row-bound AAD. Production should hold the key in a secrets manager (AWS Secrets Manager / GCP Secret Manager); moving to KMS envelope encryption later only changes `SecretBox`. The key version prefix (`k1`) allows rotation by re-encrypting.
+- **Vendor base URLs are fixed per adapter**, not admin-editable, so a compromised admin account can't redirect stored secrets to another host.
+- **Health:** "Test connection" records checks that feed uptime/latency. Scheduled checks need the job queue (BullMQ), planned with Phase 4.

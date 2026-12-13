@@ -11,11 +11,11 @@ test('shell: grouped navigation, breadcrumb, and coming-soon sections', async ({
   for (const group of ['Overview', 'Management', 'Infrastructure', 'System']) {
     await expect(nav.getByRole('list', { name: group })).toBeVisible();
   }
-  await nav.getByRole('link', { name: 'Vendors' }).click();
-  await expect(page).toHaveURL(`${ADMIN}/vendors`);
-  await expect(page.getByRole('link', { name: 'Vendors' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('list', { name: 'Breadcrumb' })).toContainText('Vendors');
-  await expect(page.getByText('build phase 3')).toBeVisible();
+  await nav.getByRole('link', { name: 'Risk Rules' }).click();
+  await expect(page).toHaveURL(`${ADMIN}/risk`);
+  await expect(page.getByRole('link', { name: 'Risk Rules' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('list', { name: 'Breadcrumb' })).toContainText('Risk Rules');
+  await expect(page.getByText('build phase 8')).toBeVisible();
 
   await page.goto(`${ADMIN}/no-such-page`);
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();

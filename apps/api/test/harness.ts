@@ -14,6 +14,7 @@ import { CryptoService } from '../src/crypto/crypto.service.js';
 import { EmailTransport, MemoryEmailTransport } from '../src/email/email.transport.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { MemorySessionStore, SessionStore } from '../src/session/session.store.js';
+import { VendorHttp, type VendorHttpRequest, type VendorHttpResponse } from '../src/vendors/adapters/vendor-http.js';
 
 export class FakeClock extends Clock {
   private t = new Date('2026-12-13T09:00:00Z').getTime();
@@ -22,6 +23,16 @@ export class FakeClock extends Clock {
   }
   advance(seconds: number): void {
     this.t += seconds * 1000;
+  }
+}
+
+/** Vendor HTTP stub: records requests; `respond` decides the reply (default 200). Tests never reach real vendors. */
+export class FakeVendorHttp extends VendorHttp {
+  readonly requests: VendorHttpRequest[] = [];
+  respond: (req: VendorHttpRequest) => VendorHttpResponse | Promise<VendorHttpResponse> = () => ({ status: 200, body: '{}' });
+  async request(req: VendorHttpRequest): Promise<VendorHttpResponse> {
+    this.requests.push(req);
+    return this.respond(req);
   }
 }
 
@@ -42,12 +53,14 @@ export async function startApp() {
     NODE_ENV: 'test',
     DATABASE_URL: `postgresql://postgres:postgres@${server.getServerConn()}/postgres?sslmode=disable`,
     APP_SECRET: 'test-secret-test-secret-test-secret-123',
+    SECRETS_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
     // PGlite is single-session: one pooled connection avoids cross-connection interleaving.
     DATABASE_POOL_MAX: '1',
     COOKIE_SECURE: 'false',
   });
   const email = new MemoryEmailTransport();
   const clock = new FakeClock();
+  const vendorHttp = new FakeVendorHttp();
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ENV)
@@ -58,6 +71,8 @@ export async function startApp() {
     .useValue(new MemorySessionStore())
     .overrideProvider(Clock)
     .useValue(clock)
+    .overrideProvider(VendorHttp)
+    .useValue(vendorHttp)
     .compile();
 
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createAdapter(false));
@@ -73,8 +88,9 @@ export async function startApp() {
     email,
     clock,
     prisma,
+    vendorHttp,
     /** JSON request helper; pass `cookie` to act as a signed-in user. */
-    async req(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, body?: unknown, cookie?: string) {
+    async req(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: unknown, cookie?: string) {
       const res = await app.inject({
         method,
         url,

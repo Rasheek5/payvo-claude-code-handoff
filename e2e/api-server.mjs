@@ -14,7 +14,7 @@ import { Test } from '@nestjs/testing';
 
 const API = new URL('../apps/api/dist/', import.meta.url);
 const imp = (p) => import(new URL(p, API).href);
-const [{ AppModule }, { configureApp, createAdapter }, { ENV, loadEnv }, { EmailTransport, MemoryEmailTransport }, { SessionStore, MemorySessionStore }, { PrismaService }, { CryptoService }] =
+const [{ AppModule }, { configureApp, createAdapter }, { ENV, loadEnv }, { EmailTransport, MemoryEmailTransport }, { SessionStore, MemorySessionStore }, { PrismaService }, { CryptoService }, { VendorHttp }] =
   await Promise.all([
     imp('app.module.js'),
     imp('bootstrap.js'),
@@ -23,6 +23,7 @@ const [{ AppModule }, { configureApp, createAdapter }, { ENV, loadEnv }, { Email
     imp('session/session.store.js'),
     imp('prisma/prisma.service.js'),
     imp('crypto/crypto.service.js'),
+    imp('vendors/adapters/vendor-http.js'),
   ]);
 
 const API_PORT = Number(process.env.E2E_API_PORT ?? 4100);
@@ -40,6 +41,7 @@ const env = loadEnv({
   NODE_ENV: 'test',
   DATABASE_URL: `postgresql://postgres:postgres@${db.getServerConn()}/postgres?sslmode=disable`,
   APP_SECRET: 'e2e-secret-e2e-secret-e2e-secret-e2e',
+  SECRETS_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
   // PGlite is single-session: one pooled connection avoids cross-connection interleaving.
   DATABASE_POOL_MAX: '1',
   COOKIE_SECURE: 'false',
@@ -47,11 +49,17 @@ const env = loadEnv({
   MERCHANT_APP_URL: process.env.MERCHANT_APP_URL ?? 'http://localhost:3102',
 });
 const email = new MemoryEmailTransport();
-const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+let builder = Test.createTestingModule({ imports: [AppModule] })
   .overrideProvider(ENV).useValue(env)
   .overrideProvider(EmailTransport).useValue(email)
-  .overrideProvider(SessionStore).useValue(new MemorySessionStore())
-  .compile();
+  .overrideProvider(SessionStore).useValue(new MemorySessionStore());
+// E2E_FAKE_VENDORS=1: never call real vendors. Credentials whose secret contains "bad" get a 401.
+if (process.env.E2E_FAKE_VENDORS === '1') {
+  builder = builder.overrideProvider(VendorHttp).useValue({
+    request: async (req) => ({ status: /bad/.test(req.headers.authorization ?? '') ? 401 : 200, body: '{}' }),
+  });
+}
+const moduleRef = await builder.compile();
 const app = moduleRef.createNestApplication(createAdapter(false), { logger: ['error', 'warn'] });
 await configureApp(app);
 await app.listen(API_PORT, '127.0.0.1');

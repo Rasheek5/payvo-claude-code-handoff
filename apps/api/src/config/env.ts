@@ -20,6 +20,15 @@ export const envSchema = z
     /** Server secret used to HMAC OTP codes. At least 32 chars; rotate = invalidates live OTPs only. */
     APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 characters'),
     SESSION_TTL_HOURS: z.coerce.number().positive().default(12),
+    /** Public base URL of this API (vendor webhook URLs are built from it). */
+    API_PUBLIC_URL: z.url().default('http://localhost:4000'),
+    /**
+     * 32-byte key (base64) for encrypting vendor secrets at rest (AES-256-GCM). Keep it in a secrets
+     * manager, separate from the database. Generate: `openssl rand -base64 32`.
+     */
+    SECRETS_ENCRYPTION_KEY: z
+      .string()
+      .refine((v) => Buffer.from(v, 'base64').length === 32, 'SECRETS_ENCRYPTION_KEY must be 32 bytes, base64-encoded'),
   })
   .refine((e) => e.NODE_ENV !== 'production' || e.COOKIE_SECURE, {
     message: 'COOKIE_SECURE must be true in production',

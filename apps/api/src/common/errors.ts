@@ -21,7 +21,12 @@ export type ErrorCode =
   | 'NOT_FOUND'
   | 'SELF_CHANGE_FORBIDDEN'
   | 'LAST_SUPER_ADMIN'
-  | 'INVALID_STATE';
+  | 'INVALID_STATE'
+  | 'SLUG_TAKEN'
+  | 'RULE_EXISTS'
+  | 'VENDOR_UNSUPPORTED'
+  | 'VENDOR_IN_USE'
+  | 'CREDENTIAL_FORMAT';
 
 export function apiError(
   status: number,

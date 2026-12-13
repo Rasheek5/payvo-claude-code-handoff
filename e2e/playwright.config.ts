@@ -12,7 +12,7 @@ export default defineConfig({
   use: { trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 } } }],
   webServer: [
-    { command: 'node api-server.mjs', url: `${API}/health`, reuseExistingServer: false, stdout: 'pipe' },
+    { command: 'node api-server.mjs', url: `${API}/health`, env: { E2E_FAKE_VENDORS: '1' }, reuseExistingServer: false, stdout: 'pipe' },
     {
       command: 'pnpm --filter @payvo/web-admin exec next start -p 3101',
       url: 'http://localhost:3101/login',

@@ -4,3 +4,7 @@ export * from './rbac.js';
 export * from './admin.js';
 export * from './team.js';
 export * from './api-keys.js';
+export * from './money.js';
+export * from './payment-methods.js';
+export * from './vendors.js';
+export * from './routing.js';

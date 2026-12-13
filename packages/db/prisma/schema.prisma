@@ -1,4 +1,4 @@
-// Payvo — Phase 1 schema (auth, RBAC, audit). See docs/04-data-model-and-api.md.
+// Payvo schema. See docs/04-data-model-and-api.md.
 // Conventions: ids are cuid strings; money (later phases) is BIGINT minor units + ISO currency.
 
 generator client {
@@ -189,4 +189,113 @@ model ApiKey {
   createdAt     DateTime   @default(now())
 
   @@index([type, createdAt])
+}
+
+// ─── Phase 3: vendors, routing, payment methods ───
+// Country codes are ISO-3166 alpha-2 and method codes are validated by @payvo/schemas.
+
+enum VendorStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+}
+
+/// A payment processor (Stripe, Razorpay…). `adapter` names the code adapter that talks to it.
+model Vendor {
+  id          String              @id @default(cuid())
+  slug        String              @unique
+  name        String
+  adapter     String
+  countries   String[]
+  methods     String[]
+  status      VendorStatus        @default(DRAFT)
+  notes       String?
+  createdById String
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  credentials VendorCredential[]
+  fees        VendorFee[]
+  checks      VendorHealthCheck[]
+  primaryFor  RoutingRule[]       @relation("primaryVendor")
+  fallbackFor RoutingRule[]       @relation("fallbackVendor")
+}
+
+/// API credentials for a vendor. Secrets are AES-256-GCM encrypted (SecretBox) and never returned.
+model VendorCredential {
+  id                     String              @id @default(cuid())
+  vendorId               String
+  vendor                 Vendor              @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  label                  String
+  type                   ApiKeyType
+  /// Public identifier (Stripe publishable key, Razorpay key_id).
+  keyId                  String
+  encryptedSecret        String
+  secretLast4            String              @db.Char(4)
+  encryptedWebhookSecret String?
+  revokedAt              DateTime?
+  revokedById            String?
+  createdById            String
+  createdAt              DateTime            @default(now())
+  checks                 VendorHealthCheck[]
+
+  @@index([vendorId, createdAt])
+}
+
+/// Current fee schedule. Transactions copy the fee at processing time, so edits never change history.
+model VendorFee {
+  id         String   @id @default(cuid())
+  vendorId   String
+  vendor     Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  method     String
+  /// Percentage, e.g. 2.9000 = 2.9 %.
+  percent    Decimal  @db.Decimal(7, 4)
+  fixedMinor BigInt
+  currency   String   @db.Char(3)
+  updatedAt  DateTime @updatedAt
+
+  @@unique([vendorId, method])
+}
+
+model VendorHealthCheck {
+  id           String            @id @default(cuid())
+  vendorId     String
+  vendor       Vendor            @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  credentialId String?
+  credential   VendorCredential? @relation(fields: [credentialId], references: [id], onDelete: SetNull)
+  ok           Boolean
+  latencyMs    Int?
+  httpStatus   Int?
+  error        String?
+  checkedAt    DateTime          @default(now())
+
+  @@index([vendorId, checkedAt])
+}
+
+/// Mapper: (country, method, currency) -> primary vendor with optional fallback.
+model RoutingRule {
+  id               String   @id @default(cuid())
+  country          String   @db.Char(2)
+  method           String
+  currency         String   @db.Char(3)
+  primaryVendorId  String
+  primaryVendor    Vendor   @relation("primaryVendor", fields: [primaryVendorId], references: [id], onDelete: Restrict)
+  fallbackVendorId String?
+  fallbackVendor   Vendor?  @relation("fallbackVendor", fields: [fallbackVendorId], references: [id], onDelete: Restrict)
+  enabled          Boolean  @default(true)
+  updatedById      String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([country, method, currency])
+}
+
+/// Pay Methods: a method is offered in a country only when a row exists with enabled = true.
+model MethodSetting {
+  country     String   @db.Char(2)
+  method      String
+  enabled     Boolean
+  updatedById String
+  updatedAt   DateTime @updatedAt
+
+  @@id([country, method])
 }

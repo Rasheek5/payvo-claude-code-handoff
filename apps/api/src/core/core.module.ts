@@ -7,6 +7,7 @@ import { CryptoService } from '../crypto/crypto.service.js';
 import { EmailService } from '../email/email.service.js';
 import { EmailTransport, SmtpEmailTransport } from '../email/email.transport.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SecretBox } from '../secrets/secret-box.service.js';
 import { SessionService } from '../session/session.service.js';
 import { RedisSessionStore, SessionStore } from '../session/session.store.js';
 import { UsersService } from '../users/users.service.js';
@@ -34,6 +35,7 @@ const providers = [
   SessionService,
   UsersService,
   AuditService,
+  SecretBox,
 ];
 
 @Global()
