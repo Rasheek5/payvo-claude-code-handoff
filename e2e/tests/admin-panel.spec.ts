@@ -15,7 +15,11 @@ test('shell: grouped navigation, breadcrumb, and coming-soon sections', async ({
   await expect(page).toHaveURL(`${ADMIN}/risk`);
   await expect(page.getByRole('link', { name: 'Risk Rules' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('list', { name: 'Breadcrumb' })).toContainText('Risk Rules');
-  await expect(page.getByText('build phase 8')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Risk Rules' })).toBeVisible();
+
+  await nav.getByRole('link', { name: 'Dev Sandbox' }).click();
+  await expect(page).toHaveURL(`${ADMIN}/sandbox`);
+  await expect(page.getByText('build phase 9')).toBeVisible();
 
   await page.goto(`${ADMIN}/no-such-page`);
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();

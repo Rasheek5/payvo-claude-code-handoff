@@ -19,7 +19,10 @@ import { VendorHttp, type VendorHttpRequest, type VendorHttpResponse } from '../
 import { HealthCheckScheduler } from '../src/vendors/health-check-scheduler.js';
 import { BillingJobs } from '../src/billing/billing-jobs.js';
 import { CheckoutService } from '../src/checkout/checkout.service.js';
+import { MandatesService } from '../src/mandates/mandates.service.js';
 import { WebsiteFetchError, WebsiteFetcher, type FetchedPage } from '../src/onboarding/website-fetcher.js';
+import { RefundsService } from '../src/refunds/refunds.service.js';
+import { SettlementJobs } from '../src/settlements/settlement-jobs.js';
 import { FileStorage } from '../src/storage/file-storage.js';
 import { WebhookDispatcher } from '../src/webhooks/webhook-dispatcher.js';
 import { WebhookHttp } from '../src/webhooks/webhook-http.js';
@@ -149,6 +152,9 @@ export async function startApp() {
     healthChecks: app.get(HealthCheckScheduler),
     checkout: app.get(CheckoutService),
     billing: app.get(BillingJobs),
+    refunds: app.get(RefundsService),
+    settlements: app.get(SettlementJobs),
+    mandates: app.get(MandatesService),
     storage,
     websites,
     /** JSON request helper; pass `cookie` to act as a signed-in user. */

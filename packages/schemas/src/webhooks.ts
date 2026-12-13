@@ -3,12 +3,21 @@ import { paymentModeSchema, type PaymentMode } from './payments.js';
 
 /** Events Payvo sends to merchant webhook endpoints. */
 export const WEBHOOK_EVENT_TYPES = [
+  'payment.in_review',
   'payment.processing',
   'payment.succeeded',
   'payment.failed',
   'payment.canceled',
   'checkout.session.completed',
   'checkout.session.expired',
+  'refund.created',
+  'refund.succeeded',
+  'refund.failed',
+  'mandate.active',
+  'mandate.failed',
+  'mandate.canceled',
+  'mandate.expired',
+  'settlement.paid',
 ] as const;
 export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];
 

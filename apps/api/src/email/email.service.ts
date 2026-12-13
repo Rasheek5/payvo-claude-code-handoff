@@ -72,6 +72,10 @@ export class EmailService {
     return this.deliver(to, 'invoice-paid', t.invoicePaidEmail(invoice, paidOn));
   }
 
+  sendSettlementPaid(to: string, settlement: t.SettlementEmail) {
+    return this.deliver(to, 'settlement-paid', t.settlementPaidEmail(settlement));
+  }
+
   private async deliver(to: string, template: string, r: t.Rendered): Promise<void> {
     try {
       await this.transport.send({ to, template, ...r });

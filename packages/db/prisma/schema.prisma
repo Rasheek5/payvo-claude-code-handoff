@@ -105,6 +105,9 @@ model Merchant {
   reviews               MerchantReview[]
   subscription          Subscription?
   invoices              Invoice[]
+  refunds               Refund[]
+  settlements           Settlement[]
+  mandates              Mandate[]
 }
 
 model MerchantUser {
@@ -230,6 +233,8 @@ model Vendor {
   primaryFor  RoutingRule[]       @relation("primaryVendor")
   fallbackFor RoutingRule[]       @relation("fallbackVendor")
   payments    Payment[]
+  refunds     Refund[]
+  mandates    Mandate[]
 }
 
 /// API credentials for a vendor. Secrets are AES-256-GCM encrypted (SecretBox) and never returned.
@@ -321,6 +326,7 @@ enum PaymentMode {
 
 enum PaymentStatus {
   created
+  in_review
   pending
   processing
   succeeded
@@ -395,14 +401,41 @@ model Payment {
   checkoutSession        CheckoutSession? @relation(fields: [checkoutSessionId], references: [id], onDelete: Restrict)
   /// Last status refresh from the vendor (throttles checkout "sync" calls).
   vendorSyncedAt         DateTime?
+  /// Set with status succeeded; settlement cut-offs use it.
+  succeededAt            DateTime?
+  /// Minor units of pending + succeeded refunds (guarded by a row lock when refunding).
+  amountRefunded         BigInt           @default(0)
+  mandateId              String?
+  mandate                Mandate?         @relation(fields: [mandateId], references: [id], onDelete: Restrict)
+  settlementId           String?
+  settlement             Settlement?      @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+  /// Risk rules that matched at creation (sum of scores, capped at 100).
+  riskScore              Int?
+  riskAction             RiskAction?
+  riskRuleIds            String[]         @default([])
+  /// Rule names when they matched (rules can be renamed or deleted later).
+  riskRuleNames          String[]         @default([])
+  riskNewCustomer        Boolean          @default(false)
+  reviewStatus           RiskReviewStatus?
+  reviewedById           String?
+  reviewedByName         String?
+  reviewedAt             DateTime?
+  reviewNote             String?
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
   attempts               PaymentAttempt[]
+  refunds                Refund[]
 
   @@unique([merchantId, mode, idempotencyKey])
   @@unique([vendorId, vendorReference])
   @@index([merchantId, mode, createdAt])
   @@index([checkoutSessionId])
+  @@index([mode, createdAt])
+  @@index([customerEmail, createdAt])
+  @@index([reviewStatus])
+  @@index([merchantId, mode, currency, status, succeededAt])
+  @@index([mandateId])
+  @@index([settlementId])
 }
 
 /// One routing attempt at one vendor (primary, then fallback).
@@ -704,4 +737,171 @@ model Invoice {
   @@unique([subscriptionId, periodStart])
   @@index([merchantId, issuedAt])
   @@index([status, dueAt])
+}
+
+// ─── Phase 8: risk, refunds, settlements, mandates ───
+
+enum RiskAction {
+  review
+  block
+}
+
+enum RiskReviewStatus {
+  pending
+  approved
+  declined
+}
+
+/// Matches a new payment when all `conditions` (RiskCondition[] in @payvo/schemas) match.
+model RiskRule {
+  id          String     @id
+  name        String
+  action      RiskAction
+  score       Int
+  conditions  Json
+  active      Boolean    @default(true)
+  createdById String
+  updatedById String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+enum RefundStatus {
+  pending
+  succeeded
+  failed
+}
+
+model Refund {
+  id                 String       @id
+  merchantId         String
+  merchant           Merchant     @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  mode               PaymentMode
+  paymentId          String
+  payment            Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  amount             BigInt
+  currency           String       @db.Char(3)
+  status             RefundStatus @default(pending)
+  reason             String
+  note               String?
+  metadata           Json         @default("{}")
+  vendorId           String?
+  vendor             Vendor?      @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  vendorCredentialId String?
+  vendorReference    String?
+  failureCode        String?
+  failureMessage     String?
+  /// Merchant API refunds only.
+  idempotencyKey     String?
+  requestHash        String?
+  createdByKeyId     String?
+  createdByAdminId   String?
+  /// Vendor calls that failed temporarily; retried until MAX_REFUND_ATTEMPTS.
+  attempts           Int          @default(0)
+  nextAttemptAt      DateTime?
+  succeededAt        DateTime?
+  settlementId       String?
+  settlement         Settlement?  @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@unique([merchantId, mode, idempotencyKey])
+  @@unique([vendorId, vendorReference])
+  @@index([paymentId])
+  @@index([status, nextAttemptAt])
+  @@index([merchantId, mode, currency, status, succeededAt])
+  @@index([createdAt])
+}
+
+enum SettlementStatus {
+  pending
+  paid
+  failed
+}
+
+/// One daily payout per merchant, mode and currency (T+2, net of refunds and vendor fees).
+model Settlement {
+  id            String           @id
+  merchantId    String
+  merchant      Merchant         @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  mode          PaymentMode
+  currency      String           @db.Char(3)
+  status        SettlementStatus @default(pending)
+  /// Payments that succeeded before this UTC day are included.
+  cutoffDate    DateTime         @db.Date
+  gross         BigInt
+  refunds       BigInt
+  fees          BigInt
+  net           BigInt
+  paymentCount  Int
+  refundCount   Int
+  /// Encrypted (SecretBox) copy of the bank account paid, taken when the settlement was made.
+  bankSealed    String?
+  bankName      String?
+  bankHolder    String?
+  bankLast4     String?
+  paidAt        DateTime?
+  paidReference String?
+  paidById      String?
+  failedAt      DateTime?
+  failureReason String?
+  /// Claimed by the job that emails the merchant once paid.
+  paidEmailAt   DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  payments      Payment[]
+  refundLines   Refund[]
+
+  @@unique([merchantId, mode, currency, cutoffDate])
+  @@index([status, createdAt])
+}
+
+enum MandateStatus {
+  pending
+  active
+  failed
+  canceled
+  expired
+}
+
+/// eGIRO / NACH direct debit authorisation. The id is the capability for the hosted page.
+model Mandate {
+  id                 String        @id
+  merchantId         String
+  merchant           Merchant      @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  mode               PaymentMode
+  method             String
+  status             MandateStatus @default(pending)
+  currency           String        @db.Char(3)
+  maxAmount          BigInt
+  frequency          String
+  reference          String
+  description        String?
+  customerEmail      String
+  customerName       String?
+  validUntil         DateTime?     @db.Date
+  returnUrl          String?
+  metadata           Json          @default("{}")
+  vendorId           String?
+  vendor             Vendor?       @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  vendorCredentialId String?
+  vendorReference    String?
+  bank               String?
+  failureCode        String?
+  failureMessage     String?
+  idempotencyKey     String
+  requestHash        String
+  /// The customer must authorise before this, or the mandate fails.
+  authoriseBy        DateTime
+  activatedAt        DateTime?
+  canceledAt         DateTime?
+  cancelReason       String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  payments           Payment[]
+
+  @@unique([merchantId, mode, idempotencyKey])
+  @@unique([vendorId, vendorReference])
+  @@index([status, authoriseBy])
+  @@index([createdAt])
 }

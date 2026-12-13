@@ -12,5 +12,7 @@ import { HttpWebsiteFetcher, WebsiteFetcher } from './website-fetcher.js';
   imports: [BillingModule],
   controllers: [MerchantOnboardingController, ApplicationsController],
   providers: [OnboardingService, ApplicationsService, KycFilesService, OnboardingData, WebsiteChecker, { provide: WebsiteFetcher, useClass: HttpWebsiteFetcher }],
+  // Settlements pay the bank account the merchant gave in onboarding.
+  exports: [OnboardingData],
 })
 export class OnboardingModule {}

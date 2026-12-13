@@ -5,6 +5,7 @@ import type {
   Country,
   Currency,
   PaymentMethod,
+  PaymentRiskView,
   PaymentView,
   VendorAdapterId,
 } from '@payvo/schemas';
@@ -36,6 +37,8 @@ export function toPaymentView(p: PaymentRow): PaymentView {
     processor: (p.vendor?.adapter as VendorAdapterId | undefined) ?? null,
     failure: p.failureCode ? { code: p.failureCode, message: p.failureMessage ?? '' } : null,
     checkoutSessionId: p.checkoutSessionId,
+    mandateId: p.mandateId,
+    amountRefunded: Number(p.amountRefunded),
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
   };
@@ -57,6 +60,21 @@ export function toAdminPaymentView(p: AdminPaymentRow): AdminPaymentView {
             fixedCurrency: p.vendorFeeFixedCurrency as Currency,
           }
         : null,
+    risk: riskView(p),
+    settlementId: p.settlementId,
+  };
+}
+
+function riskView(p: PaymentRow): PaymentRiskView | null {
+  if (p.riskScore === null || !p.riskAction) return null;
+  return {
+    score: p.riskScore,
+    action: p.riskAction,
+    rules: p.riskRuleIds.map((id, i) => ({ id, name: p.riskRuleNames[i] ?? id })),
+    newCustomer: p.riskNewCustomer,
+    review: p.reviewStatus
+      ? { status: p.reviewStatus, by: p.reviewedByName, at: p.reviewedAt?.toISOString() ?? null, note: p.reviewNote }
+      : null,
   };
 }
 

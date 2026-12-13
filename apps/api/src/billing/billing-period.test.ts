@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { nextPeriodStart, startOfUtcDay, utcDay } from './billing-period.js';
+import { startOfUtcDay, utcDay } from '../common/dates.js';
+import { nextPeriodStart } from './billing-period.js';
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 

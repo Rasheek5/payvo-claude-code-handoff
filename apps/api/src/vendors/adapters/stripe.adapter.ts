@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { VENDOR_ADAPTER_INFO, type CheckoutAction, type PaymentMethod, type PaymentStatus } from '@payvo/schemas';
-import { callJson, createPaymentCall, parseJson, str, timedCheck } from './check.js';
+import { VENDOR_ADAPTER_INFO, type CheckoutAction, type PaymentMethod, type PaymentStatus, type RefundStatus } from '@payvo/schemas';
+import { callJson, createCall, parseJson, str, timedCheck, unsupported } from './check.js';
 import { hmacSha256Hex, safeEqualHex } from '../../common/hmac.js';
 import type {
   AdapterCredential,
@@ -9,6 +9,8 @@ import type {
   VendorAdapter,
   VendorEvent,
   VendorPaymentRequest,
+  VendorRefundRequest,
+  VendorRefundStatusResult,
   VendorStatusResult,
   WebhookSignatureInput,
 } from './vendor-adapter.js';
@@ -57,6 +59,22 @@ function intentStatus(s: string | undefined): PaymentStatus | null {
   }
 }
 
+/** Refund status -> Payvo status. requires_action (e.g. bank details needed) stays pending. */
+function refundStatus(s: string | undefined): RefundStatus | null {
+  switch (s) {
+    case 'pending':
+    case 'requires_action':
+      return 'pending';
+    case 'succeeded':
+      return 'succeeded';
+    case 'failed':
+    case 'canceled':
+      return 'failed';
+    default:
+      return null;
+  }
+}
+
 /** Stripe API wants application/x-www-form-urlencoded with bracketed keys. */
 function form(fields: Record<string, string | number | null | undefined>): string {
   const params = new URLSearchParams();
@@ -87,7 +105,7 @@ export class StripeAdapter implements VendorAdapter {
 
   async createPayment(cred: AdapterCredential, p: VendorPaymentRequest) {
     const type = STRIPE_METHOD[p.method];
-    if (!type) return { kind: 'retryable_error' as const, error: `Stripe does not support ${p.method}`, httpStatus: null, latencyMs: null };
+    if (!type || p.mandateReference) return unsupported(`Stripe does not support ${p.method}`);
     const body = form({
       amount: p.amount,
       currency: p.currency.toLowerCase(),
@@ -97,7 +115,7 @@ export class StripeAdapter implements VendorAdapter {
       'metadata[payvo_payment_id]': p.paymentId,
       'metadata[payvo_reference]': p.reference,
     });
-    return createPaymentCall(
+    return createCall(
       () =>
         this.http.request({
           method: 'POST',
@@ -114,7 +132,7 @@ export class StripeAdapter implements VendorAdapter {
         const id = str(json, 'id');
         const status = intentStatus(str(json, 'status'));
         if (!id || (status !== 'pending' && status !== 'processing' && status !== 'succeeded')) throw new Error('bad body');
-        return { kind: 'created', vendorReference: id, clientSecret: str(json, 'client_secret') ?? null, status };
+        return { kind: 'created' as const, vendorReference: id, clientSecret: str(json, 'client_secret') ?? null, status };
       },
       (json) => str(json, 'error', 'message'),
     );
@@ -171,6 +189,54 @@ export class StripeAdapter implements VendorAdapter {
     };
   }
 
+  /** Refunds the PaymentIntent's charge. The Payvo refund id is the idempotency key. */
+  refund(cred: AdapterCredential, r: VendorRefundRequest) {
+    // Stripe's reasons match Payvo's except "other", which it doesn't take.
+    const reason = r.reason === 'other' ? undefined : r.reason;
+    return createCall(
+      () =>
+        this.http.request({
+          method: 'POST',
+          url: `${this.base}/v1/refunds`,
+          headers: { ...this.auth(cred), 'content-type': 'application/x-www-form-urlencoded', 'idempotency-key': r.refundId },
+          body: form({ payment_intent: r.paymentReference, amount: r.amount, reason, 'metadata[payvo_refund_id]': r.refundId }),
+        }),
+      (json) => {
+        const id = str(json, 'id');
+        const status = refundStatus(str(json, 'status'));
+        if (!id || !status) throw new Error('bad body');
+        if (status === 'failed') throw new Error('failed at creation');
+        return { kind: 'created' as const, vendorReference: id, status };
+      },
+      (json) => str(json, 'error', 'message'),
+    );
+  }
+
+  async getRefundStatus(cred: AdapterCredential, vendorReference: string): Promise<VendorRefundStatusResult> {
+    const r = await callJson(() => this.http.request({ method: 'GET', url: `${this.base}/v1/refunds/${encodeURIComponent(vendorReference)}`, headers: this.auth(cred) }));
+    if (!r.ok) return { ok: false, error: r.error };
+    const status = refundStatus(str(r.json, 'status'));
+    const reason = str(r.json, 'failure_reason');
+    return { ok: true, status, failure: status === 'failed' ? { code: reason ?? 'refund_failed', message: 'The processor could not complete the refund' } : null };
+  }
+
+  /** Stripe has no eGIRO / NACH. */
+  createMandate() {
+    return Promise.resolve(unsupported('Stripe does not support eGIRO or NACH mandates'));
+  }
+
+  mandateAction() {
+    return Promise.resolve({ ok: false as const, error: 'Stripe does not support mandates', rejected: true });
+  }
+
+  getMandateStatus() {
+    return Promise.resolve({ ok: false as const, error: 'Stripe does not support mandates' });
+  }
+
+  cancelMandate() {
+    return Promise.resolve({ ok: false, error: 'Stripe does not support mandates' });
+  }
+
   /** `Stripe-Signature: t=<unix>,v1=<hex hmac of "t.body">[,v1=…]`. */
   verifyWebhookSignature({ rawBody, headers, secret, now }: WebhookSignatureInput): boolean {
     const header = headers['stripe-signature'];
@@ -184,13 +250,24 @@ export class StripeAdapter implements VendorAdapter {
     return signatures.some((s) => safeEqualHex(s, expected));
   }
 
-  /** payment_intent.* events. A failed attempt leaves the intent open for another try, so it's not final. */
+  /**
+   * payment_intent.* and refund events. A failed attempt leaves the intent open for another
+   * try, so it's not final.
+   */
   parseWebhook(rawBody: string): VendorEvent | null {
     const event = parseJson(rawBody);
     const eventId = str(event, 'id');
     const type = str(event, 'type');
-    const intentId = str(event, 'data', 'object', 'id');
-    if (!eventId || !type?.startsWith('payment_intent.') || !intentId) return null;
+    const objectId = str(event, 'data', 'object', 'id');
+    if (!eventId || !type || !objectId) return null;
+    if (type.startsWith('refund.') || type.startsWith('charge.refund.')) {
+      const status = refundStatus(str(event, 'data', 'object', 'status'));
+      const reason = str(event, 'data', 'object', 'failure_reason');
+      const failure = status === 'failed' ? { code: reason ?? 'refund_failed', message: 'The processor could not complete the refund' } : null;
+      return { object: 'refund', eventId, type, vendorReference: objectId, status, failure };
+    }
+    if (!type.startsWith('payment_intent.')) return null;
+    const intentId = objectId;
     const failure =
       type === 'payment_intent.payment_failed'
         ? {
@@ -199,7 +276,7 @@ export class StripeAdapter implements VendorAdapter {
           }
         : null;
     const status = failure ? null : intentStatus(str(event, 'data', 'object', 'status'));
-    return { eventId, type, vendorReference: intentId, status, failure };
+    return { object: 'payment', eventId, type, vendorReference: intentId, status, failure };
   }
 
   private auth(cred: AdapterCredential) {

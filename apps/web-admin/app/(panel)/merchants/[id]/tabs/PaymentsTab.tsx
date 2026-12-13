@@ -10,7 +10,7 @@ import {
 import { Card, formatDateTime } from '@payvo/ui';
 import { PAYMENT_STATUS, formatMoney } from '@/lib/payments-format';
 import type { PaymentFilters } from '../MerchantDetailView';
-import { PaymentModal } from './PaymentModal';
+import { PaymentModal, type RefundAccess } from '@/components/PaymentModal';
 
 const MODES = [
   { value: undefined, label: 'All' },
@@ -23,10 +23,12 @@ export function PaymentsTab({
   merchantId,
   page,
   filters,
+  refunds,
 }: {
   merchantId: string;
   page: AdminPaymentPage;
   filters: PaymentFilters;
+  refunds: RefundAccess;
 }) {
   const [open, setOpen] = useState<AdminPaymentView | null>(null);
   const href = (f: PaymentFilters) => {
@@ -141,7 +143,7 @@ export function PaymentsTab({
           )}
         </div>
       )}
-      {open && <PaymentModal payment={open} onClose={() => setOpen(null)} />}
+      {open && <PaymentModal payment={open} refunds={refunds} onClose={() => setOpen(null)} />}
     </Card>
   );
 }

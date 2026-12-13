@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { InvoiceSettlement } from '../billing/invoice-settlement.js';
+import { RefundTransitions } from '../refunds/refund-transitions.js';
+import { RiskEngine } from '../risk/risk-engine.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { RoutingModule } from '../routing/routing.module.js';
 import { VendorsModule } from '../vendors/vendors.module.js';
@@ -14,8 +16,9 @@ import { VendorWebhooksService } from './vendor-webhooks.service.js';
 @Module({
   imports: [MerchantsModule, RoutingModule, VendorsModule, WebhooksModule],
   controllers: [PublicPaymentsController, AdminPaymentsController, VendorWebhooksController],
-  // InvoiceSettlement lives here because payment transitions settle invoices (see billing/).
-  providers: [PaymentsService, PaymentProcessor, PaymentTransitions, VendorWebhooksService, MerchantKeyGuard, InvoiceSettlement],
-  exports: [PaymentsService, PaymentTransitions, MerchantKeyGuard, InvoiceSettlement],
+  // Provided here because payments need them and their own modules need payments: payment
+  // transitions settle invoices, vendor webhooks finish refunds, new payments meet risk rules.
+  providers: [PaymentsService, PaymentProcessor, PaymentTransitions, VendorWebhooksService, MerchantKeyGuard, InvoiceSettlement, RefundTransitions, RiskEngine],
+  exports: [PaymentsService, PaymentTransitions, MerchantKeyGuard, InvoiceSettlement, RefundTransitions],
 })
 export class PaymentsModule {}

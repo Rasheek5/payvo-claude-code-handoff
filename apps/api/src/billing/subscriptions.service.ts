@@ -22,7 +22,7 @@ import { apiError, notFound } from '../common/errors.js';
 import type { RequestMeta } from '../common/request-meta.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BillingJobs } from './billing-jobs.js';
-import { addDays, startOfUtcDay, utcDay } from './billing-period.js';
+import { addDays, startOfUtcDay, utcDay } from '../common/dates.js';
 import { toSubscriptionView, type SubscriptionRow } from './billing-views.js';
 import { BILLING_STATUSES, PlansService } from './plans.service.js';
 

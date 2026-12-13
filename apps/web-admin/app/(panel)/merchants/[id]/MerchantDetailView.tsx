@@ -10,6 +10,7 @@ import type {
 } from '@payvo/schemas';
 import { Toast, initials, useToast } from '@payvo/ui';
 import { MerchantStatusPill } from '@/components/MerchantStatusPill';
+import type { RefundAccess } from '@/components/PaymentModal';
 import { ApiKeysTab } from './tabs/ApiKeysTab';
 import { OverviewTab } from './tabs/OverviewTab';
 import { PaymentsTab } from './tabs/PaymentsTab';
@@ -21,7 +22,7 @@ export type PaymentFilters = { mode?: PaymentMode; status?: PaymentStatus; curso
 /** What the server page loaded for the active tab. */
 export type TabData =
   | { tab: 'overview' }
-  | { tab: 'payments'; filters: PaymentFilters; page: AdminPaymentPage }
+  | { tab: 'payments'; filters: PaymentFilters; page: AdminPaymentPage; refunds: RefundAccess }
   | { tab: 'api-keys'; keys: MerchantApiKeyView[]; editable: boolean }
   | { tab: 'webhooks'; endpoints: WebhookEndpointView[]; editable: boolean };
 
@@ -72,7 +73,12 @@ export function MerchantDetailView({
 
       {data.tab === 'overview' && <OverviewTab merchant={m} />}
       {data.tab === 'payments' && (
-        <PaymentsTab merchantId={m.id} page={data.page} filters={data.filters} />
+        <PaymentsTab
+          merchantId={m.id}
+          page={data.page}
+          filters={data.filters}
+          refunds={data.refunds}
+        />
       )}
       {data.tab === 'api-keys' && (
         <ApiKeysTab merchant={m} keys={data.keys} editable={data.editable} notify={showToast} />

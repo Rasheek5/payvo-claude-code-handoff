@@ -3,13 +3,16 @@ import Link from 'next/link';
 import {
   applicationListQuerySchema,
   type ApplicationList,
+  riskQueueQuerySchema,
   type ApplicationStatus,
+  type RiskQueue,
 } from '@payvo/schemas';
-import { EmptyState, PageHeader } from '@payvo/ui';
+import { PageHeader } from '@payvo/ui';
 import { NoAccess } from '@/components/States';
 import { serverGet } from '@/lib/server-api';
-import { canView, requireSession } from '@/lib/session';
+import { canEdit, canView, requireSession } from '@/lib/session';
 import { ApplicationCard } from './ApplicationCard';
+import { PaymentReviews } from './PaymentReviews';
 
 export const metadata: Metadata = { title: 'Confirmations' };
 
@@ -19,11 +22,11 @@ const FILTERS: { status: ApplicationStatus; label: string }[] = [
   { status: 'APPROVED', label: '✓ Approved' },
 ];
 
-type Search = Promise<{ tab?: string; status?: string }>;
+type Search = Promise<{ tab?: string; status?: string; filter?: string }>;
 
 /**
  * Confirmations (payvo-admin-v3 #panel-confirmations). Two tabs (owner decision 2026-12-13):
- * merchant Applications now; flagged Payments arrive with Risk Rules in Phase 8.
+ * merchant Applications and Payments held by a risk rule (Phase 8).
  */
 export default async function ConfirmationsPage({ searchParams }: { searchParams: Search }) {
   const me = await requireSession();
@@ -54,10 +57,7 @@ export default async function ConfirmationsPage({ searchParams }: { searchParams
         </Link>
       </nav>
       {tab === 'payments' ? (
-        <EmptyState icon="◔" title="Coming soon">
-          Flagged payment confirmations arrive with Risk Rules in build phase 8
-          (docs/06-build-order.md).
-        </EmptyState>
+        <Payments filter={params.filter} editable={canEdit(me, 'confirmations')} />
       ) : (
         <Applications status={params.status} />
       )}
@@ -119,4 +119,12 @@ async function Applications({ status: raw }: { status?: string }) {
       )}
     </>
   );
+}
+
+async function Payments({ filter: raw, editable }: { filter?: string; editable: boolean }) {
+  const { filter } = riskQueueQuerySchema.parse({
+    filter: riskQueueQuerySchema.shape.filter.safeParse(raw).data,
+  });
+  const queue = await serverGet<RiskQueue>(`/admin/risk-reviews?filter=${filter}`);
+  return <PaymentReviews queue={queue} filter={filter} editable={editable} />;
 }

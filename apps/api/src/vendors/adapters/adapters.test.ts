@@ -89,7 +89,7 @@ describe('RazorpayAdapter', () => {
 
 describe('payments via adapters', () => {
   const cred = { type: 'test' as const, keyId: 'rzp_test_key', secret: 'rzp_secret' };
-  const payment = { paymentId: 'pay_abc', amount: 50_000, currency: 'INR' as const, method: 'upi' as const, reference: 'ord-9', description: null, customerEmail: null };
+  const payment = { paymentId: 'pay_abc', amount: 50_000, currency: 'INR' as const, method: 'upi' as const, reference: 'ord-9', description: null, customerEmail: null, mandateReference: null };
 
   it('Razorpay creates an Order with basic auth and classifies errors', async () => {
     const http = new StubHttp(() => Promise.resolve({ status: 200, body: JSON.stringify({ id: 'order_1', status: 'created' }) }));
@@ -117,6 +117,7 @@ describe('payments via adapters', () => {
     const a = new RazorpayAdapter(new StubHttp(ok));
     const captured = JSON.stringify({ event: 'payment.captured', payload: { payment: { entity: { id: 'pay_x', order_id: 'order_1' } } } });
     expect(a.parseWebhook(captured, { 'x-razorpay-event-id': 'ev1' })).toEqual({
+      object: 'payment',
       eventId: 'ev1',
       type: 'payment.captured',
       vendorReference: 'order_1',
@@ -127,6 +128,65 @@ describe('payments via adapters', () => {
     expect(a.parseWebhook(failed, { 'x-razorpay-event-id': 'ev2' })).toMatchObject({ status: null, failure: { code: 'BAD_REQUEST_ERROR', message: 'UPI declined' } });
     expect(a.parseWebhook(JSON.stringify({ event: 'refund.created' }), { 'x-razorpay-event-id': 'ev3' })).toBeNull();
     expect(a.parseWebhook(captured, {})).toBeNull();
+  });
+});
+
+describe('refunds via adapters', () => {
+  const refund = { refundId: 're_abc', paymentReference: 'order_1', amount: 2_500, currency: 'INR' as const, reason: 'duplicate' as const };
+
+  it('Stripe refunds the intent with the refund id as idempotency key', async () => {
+    const http = new StubHttp(() => Promise.resolve({ status: 200, body: JSON.stringify({ id: 're_s1', status: 'succeeded' }) }));
+    const r = await new StripeAdapter(http).refund({ type: 'test', keyId: 'pk_test_1', secret: 'sk_test_1' }, { ...refund, paymentReference: 'pi_1', currency: 'SGD' });
+    expect(r).toMatchObject({ kind: 'created', vendorReference: 're_s1', status: 'succeeded' });
+    expect(http.last).toMatchObject({ method: 'POST', url: 'https://api.stripe.com/v1/refunds', headers: { 'idempotency-key': 're_abc' } });
+    expect(Object.fromEntries(new URLSearchParams(http.last!.body as string))).toEqual({
+      payment_intent: 'pi_1',
+      amount: '2500',
+      reason: 'duplicate',
+      'metadata[payvo_refund_id]': 're_abc',
+    });
+    const rejected = new StripeAdapter(new StubHttp(() => Promise.resolve({ status: 400, body: JSON.stringify({ error: { message: 'Charge already refunded' } }) })));
+    expect(await rejected.refund({ type: 'test', keyId: 'pk', secret: 'sk' }, refund)).toMatchObject({ kind: 'rejected', error: 'Charge already refunded' });
+  });
+
+  it('Razorpay refunds the order\'s captured payment', async () => {
+    const http = new StubHttp((req) =>
+      Promise.resolve(
+        req.method === 'GET'
+          ? { status: 200, body: JSON.stringify({ items: [{ id: 'pay_failed', status: 'failed' }, { id: 'pay_ok', status: 'captured' }] }) }
+          : { status: 200, body: JSON.stringify({ id: 'rfnd_1', status: 'pending' }) },
+      ),
+    );
+    const r = await new RazorpayAdapter(http).refund({ type: 'test', keyId: 'rzp_test_1', secret: 's' }, refund);
+    expect(r).toMatchObject({ kind: 'created', vendorReference: 'rfnd_1', status: 'pending' });
+    expect(http.requests[1]).toMatchObject({ method: 'POST', url: 'https://api.razorpay.com/v1/payments/pay_ok/refund' });
+    expect(JSON.parse(http.requests[1]!.body!)).toMatchObject({ amount: 2_500, speed: 'normal', receipt: 're_abc' });
+
+    const none = new RazorpayAdapter(new StubHttp(() => Promise.resolve({ status: 200, body: JSON.stringify({ items: [] }) })));
+    expect(await none.refund({ type: 'test', keyId: 'rzp_test_1', secret: 's' }, refund)).toMatchObject({ kind: 'rejected' });
+  });
+
+  it('parses refund webhooks from both vendors', () => {
+    const stripe = new StripeAdapter(new StubHttp(ok));
+    const updated = JSON.stringify({ id: 'evt_9', type: 'refund.updated', data: { object: { id: 're_s1', status: 'failed', failure_reason: 'expired_or_canceled_card' } } });
+    expect(stripe.parseWebhook(updated)).toEqual({
+      object: 'refund',
+      eventId: 'evt_9',
+      type: 'refund.updated',
+      vendorReference: 're_s1',
+      status: 'failed',
+      failure: { code: 'expired_or_canceled_card', message: 'The processor could not complete the refund' },
+    });
+    const razorpay = new RazorpayAdapter(new StubHttp(ok));
+    const processed = JSON.stringify({ event: 'refund.processed', payload: { refund: { entity: { id: 'rfnd_1', status: 'processed' } } } });
+    expect(razorpay.parseWebhook(processed, { 'x-razorpay-event-id': 'ev9' })).toMatchObject({ object: 'refund', vendorReference: 'rfnd_1', status: 'succeeded', failure: null });
+  });
+
+  it('vendors without mandates step aside for routing', async () => {
+    const http = new StubHttp(ok);
+    expect(await new RazorpayAdapter(http).createMandate()).toMatchObject({ kind: 'retryable_error' });
+    expect(await new StripeAdapter(http).createMandate()).toMatchObject({ kind: 'retryable_error' });
+    expect(http.last).toBeUndefined();
   });
 });
 

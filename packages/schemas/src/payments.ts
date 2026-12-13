@@ -16,17 +16,20 @@ export const CREDENTIAL_TYPES_FOR_MODE: Record<PaymentMode, readonly CredentialT
 };
 
 /**
- * created: stored, vendor not yet chosen · pending: waiting for the customer at the vendor ·
+ * created: stored, vendor not yet chosen · in_review: held by a risk rule until staff approve
+ * or decline it (not sent to a vendor yet) · pending: waiting for the customer at the vendor ·
  * processing: vendor is settling it · succeeded / failed / canceled: final.
  */
-export const PAYMENT_STATUSES = ['created', 'pending', 'processing', 'succeeded', 'failed', 'canceled'] as const;
+export const PAYMENT_STATUSES = ['created', 'in_review', 'pending', 'processing', 'succeeded', 'failed', 'canceled'] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export const paymentStatusSchema = z.enum(PAYMENT_STATUSES);
 export const FINAL_PAYMENT_STATUSES: readonly PaymentStatus[] = ['succeeded', 'failed', 'canceled'];
 
 /** Allowed status changes. Anything else (e.g. succeeded → pending from a late webhook) is ignored. */
 export const PAYMENT_TRANSITIONS: Record<PaymentStatus, readonly PaymentStatus[]> = {
-  created: ['pending', 'processing', 'succeeded', 'failed'],
+  created: ['in_review', 'pending', 'processing', 'succeeded', 'failed'],
+  // Approved: routed like a new payment. Declined: failed.
+  in_review: ['pending', 'processing', 'succeeded', 'failed'],
   pending: ['processing', 'succeeded', 'failed', 'canceled'],
   processing: ['succeeded', 'failed'],
   succeeded: [],
@@ -36,6 +39,11 @@ export const PAYMENT_TRANSITIONS: Record<PaymentStatus, readonly PaymentStatus[]
 export const canTransition = (from: PaymentStatus, to: PaymentStatus) => PAYMENT_TRANSITIONS[from].includes(to);
 
 const MAX_METADATA_KEYS = 20;
+
+/** Recurring methods are charged against an active mandate (`mandateId`); other methods never take one. */
+export const MANDATE_METHODS = ['egiro', 'nach'] as const satisfies readonly PaymentMethod[];
+export type MandateMethod = (typeof MANDATE_METHODS)[number];
+export const isMandateMethod = (m: PaymentMethod): m is MandateMethod => (MANDATE_METHODS as readonly string[]).includes(m);
 
 /** POST /v1/payments. `amount` is in minor units (e.g. 1050 = SGD 10.50). */
 export const createPaymentSchema = z
@@ -52,9 +60,15 @@ export const createPaymentSchema = z
       .record(z.string().min(1).max(40), z.string().max(500))
       .refine((m) => Object.keys(m).length <= MAX_METADATA_KEYS, `At most ${MAX_METADATA_KEYS} keys`)
       .optional(),
+    /** Charge an active eGIRO / NACH mandate (method must be the mandate's). */
+    mandateId: z.string().max(64).optional(),
   })
   .strict()
-  .refine((p) => isMethodInCountry(p.country, p.method), { message: 'Method is not available in this country', path: ['method'] });
+  .refine((p) => isMethodInCountry(p.country, p.method), { message: 'Method is not available in this country', path: ['method'] })
+  .refine((p) => isMandateMethod(p.method) === (p.mandateId !== undefined), {
+    message: 'eGIRO and NACH payments need a mandateId; other methods take none',
+    path: ['mandateId'],
+  });
 export type CreatePayment = z.input<typeof createPaymentSchema>;
 
 /** Header `Idempotency-Key`, required on POST /v1/payments. */
@@ -88,6 +102,10 @@ export interface PaymentView {
   failure: { code: string; message: string } | null;
   /** Set when the payment was made in a hosted checkout session. */
   checkoutSessionId: string | null;
+  /** Set for eGIRO / NACH charges. */
+  mandateId: string | null;
+  /** Minor units refunded so far (pending and succeeded refunds). */
+  amountRefunded: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -125,6 +143,21 @@ export interface AdminPaymentView extends PaymentView {
   vendor: { id: string; name: string } | null;
   vendorReference: string | null;
   vendorFee: VendorFeeSnapshotView | null;
+  /** Risk rules that matched when the payment was created; null when none did. */
+  risk: PaymentRiskView | null;
+  settlementId: string | null;
+}
+
+export type RiskReviewStatus = 'pending' | 'approved' | 'declined';
+
+export interface PaymentRiskView {
+  /** 0–100: the matched rules' scores added up. */
+  score: number;
+  action: 'review' | 'block';
+  rules: { id: string; name: string }[];
+  /** No earlier successful payment from this customer email at this merchant. */
+  newCustomer: boolean;
+  review: { status: RiskReviewStatus; by: string | null; at: string | null; note: string | null } | null;
 }
 
 export interface AdminPaymentDetail extends AdminPaymentView {

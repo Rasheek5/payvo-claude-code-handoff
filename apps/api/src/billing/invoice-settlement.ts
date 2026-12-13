@@ -5,7 +5,7 @@ import { AuditService, SYSTEM, type Actor } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import type { RequestMeta } from '../common/request-meta.js';
 import type { Db } from '../prisma/prisma.service.js';
-import { addDays } from './billing-period.js';
+import { addDays } from '../common/dates.js';
 
 export interface InvoicePayment {
   via: InvoicePaidVia;

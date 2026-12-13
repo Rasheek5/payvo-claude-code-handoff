@@ -42,7 +42,12 @@ export default async function MerchantPage({
     };
     const qs = new URLSearchParams({ merchantId: id, limit: '25' });
     for (const [k, v] of Object.entries(filters)) if (v) qs.set(k, v);
-    data = { tab, filters, page: await serverGet<AdminPaymentPage>(`/admin/payments?${qs}`) };
+    data = {
+      tab,
+      filters,
+      page: await serverGet<AdminPaymentPage>(`/admin/payments?${qs}`),
+      refunds: canEdit(me, 'refunds') ? 'edit' : canView(me, 'refunds') ? 'view' : 'none',
+    };
   } else if (tab === 'api-keys') {
     data = {
       tab,

@@ -1,0 +1,348 @@
+import { createHmac } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { OnboardingData } from '../src/onboarding/onboarding-data.js';
+import { login, startApp, type TestApp } from './harness.js';
+
+let t: TestApp;
+let root: string;
+let finance: string;
+let compliance: string;
+let support: string;
+let merchantId: string;
+let key: string;
+let simId: string;
+
+const DAY = 86_400;
+const STRIPE_WEBHOOK_SECRET = 'whsec_phase8';
+const api = (method: 'GET' | 'POST', url: string, body?: object, idem?: string) =>
+  t.req(method, url, body, undefined, { authorization: `Bearer ${key}`, ...(idem ? { 'idempotency-key': idem } : {}) });
+const events = (type: string) => t.prisma.outboxEvent.findMany({ where: { merchantId, type }, orderBy: { createdAt: 'asc' } });
+let seq = 0;
+
+/** A succeeded SG card payment through hosted checkout and the test processor. */
+async function paidPayment(amount: number, extra: object = {}): Promise<string> {
+  const session = await api('POST', '/v1/checkout/sessions', { amount, currency: 'SGD', country: 'SG', reference: `order-${++seq}`, successUrl: 'https://shop.example/ok', cancelUrl: 'https://shop.example/no', ...extra }, `cs-${seq}`);
+  expect(session.status).toBe(201);
+  const started = await t.req('POST', `/checkout/sessions/${session.body.id}/payments`, { method: 'cards', attemptKey: `attempt-${seq}-abcdef` });
+  const paymentId = started.body.session.payment.id as string;
+  if (started.body.session.payment.status === 'pending') {
+    await t.req('POST', `/checkout/sessions/${session.body.id}/payments/${paymentId}/simulate`, { outcome: 'succeed' });
+  }
+  return paymentId;
+}
+const payment = async (id: string) => (await t.req('GET', `/admin/payments/${id}`, undefined, root)).body;
+
+beforeAll(async () => {
+  t = await startApp();
+  for (const [email, role] of [['root@payvo.io', 'SUPER_ADMIN'], ['finance@payvo.io', 'FINANCE'], ['compliance@payvo.io', 'COMPLIANCE'], ['support@payvo.io', 'SUPPORT']] as const) {
+    await t.createActiveAdmin(email, role);
+  }
+  root = await login(t, 'admin', 'root@payvo.io');
+  finance = await login(t, 'admin', 'finance@payvo.io');
+  compliance = await login(t, 'admin', 'compliance@payvo.io');
+  support = await login(t, 'admin', 'support@payvo.io');
+
+  const merchant = await t.createActiveMerchant('owner@lumen.sg', 'Lumen Goods Pte Ltd');
+  merchantId = merchant.id;
+  await t.prisma.merchant.update({ where: { id: merchantId }, data: { status: 'APPROVED' } });
+  // The settlement account from onboarding (stored encrypted, as the onboarding flow does).
+  const bank = { accounts: [{ id: 'acct_1', holderName: 'Lumen Goods Pte Ltd', bankName: 'DBS Bank', currency: 'SGD', accountNumber: '012-345678-9', swift: 'DBSSSGSG', primary: true }] };
+  await t.prisma.merchantOnboarding.create({ data: { merchantId, ...t.app.get(OnboardingData).dataFor(merchantId, 'bank', bank) } });
+  key = (await t.req('POST', `/admin/merchants/${merchantId}/api-keys`, { label: 'Server', mode: 'test' }, root)).body.secret;
+
+  simId = (await t.req('POST', '/admin/vendors', { name: 'Test Processor', slug: 'payvo-test', adapter: 'simulator', countries: ['SG'], methods: ['cards', 'egiro'] }, root)).body.id;
+  await t.req('POST', `/admin/vendors/${simId}/credentials`, { label: 'test', type: 'test', keyId: 'sim_key', secret: 'sim_secret_value' }, root);
+  await t.req('PUT', `/admin/vendors/${simId}/fees`, { fees: [{ method: 'cards', currency: 'SGD', percent: '1.0', fixed: '0' }, { method: 'egiro', currency: 'SGD', percent: '0.5', fixed: '0.20' }] }, root);
+  await t.req('PATCH', `/admin/vendors/${simId}`, { status: 'ACTIVE' }, root);
+  for (const method of ['cards', 'egiro']) {
+    await t.req('PUT', '/admin/payment-methods', { country: 'SG', method, enabled: true }, root);
+    await t.req('POST', '/admin/routing/rules', { country: 'SG', method, currency: 'SGD', primaryVendorId: simId }, root);
+  }
+});
+afterAll(() => t?.close());
+
+describe('risk rules', () => {
+  let reviewRule: string;
+
+  it('Compliance manages rules (audited); Support cannot see them', async () => {
+    const res = await t.req('POST', '/admin/risk-rules', { name: 'High value SGD', action: 'review', score: 60, conditions: [{ type: 'amount_at_least', currency: 'SGD', amount: 500_000 }] }, compliance);
+    expect(res.status).toBe(201);
+    reviewRule = res.body.id;
+    expect(res.body).toMatchObject({ id: expect.stringMatching(/^rr_/), active: true, matches30d: 0 });
+    const bad = await t.req('POST', '/admin/risk-rules', { name: 'Twice', action: 'block', score: 10, conditions: [{ type: 'new_customer' }, { type: 'new_customer' }] }, compliance);
+    expect(bad.status).toBe(400);
+    expect((await t.req('GET', '/admin/risk-rules', undefined, support)).status).toBe(403);
+    expect((await t.req('POST', '/admin/risk-rules', { name: 'x', action: 'block', score: 1, conditions: [{ type: 'new_customer' }] }, finance)).status).toBe(403);
+    const audit = await t.prisma.auditLog.findFirst({ where: { entityType: 'RiskRule', entityId: reviewRule } });
+    expect(audit?.action).toBe('risk_rule.created');
+  });
+
+  it('holds a matching payment before it reaches a vendor; approving sends it on', async () => {
+    const id = await paidPayment(600_000, { customerEmail: 'big@buyer.sg' });
+    const held = await payment(id);
+    expect(held).toMatchObject({ status: 'in_review', vendor: null, risk: { score: 60, action: 'review', rules: [{ id: reviewRule, name: 'High value SGD' }], newCustomer: true, review: { status: 'pending' } } });
+    expect((await events('payment.in_review')).map((e) => (e.payload as { data: { id: string } }).data.id)).toContain(id);
+
+    const queue = (await t.req('GET', '/admin/risk-reviews', undefined, support)).body;
+    expect(queue.stats).toMatchObject({ pending: 1, highRisk: 0 });
+    expect(queue.data.map((p: { id: string }) => p.id)).toEqual([id]);
+    expect((await t.req('POST', `/admin/risk-reviews/${id}`, { decision: 'approve' }, support)).status).toBe(403);
+
+    const approved = await t.req('POST', `/admin/risk-reviews/${id}`, { decision: 'approve', note: 'Known corporate buyer' }, compliance);
+    expect(approved.status).toBe(200);
+    expect(approved.body).toMatchObject({ status: 'pending', vendor: { id: simId }, risk: { review: { status: 'approved', note: 'Known corporate buyer' } } });
+    expect((await t.req('POST', `/admin/risk-reviews/${id}`, { decision: 'decline' }, compliance)).status).toBe(409);
+    expect((await t.req('GET', '/admin/risk-reviews', undefined, compliance)).body.stats).toMatchObject({ pending: 0, approvedToday: 1 });
+  });
+
+  it('declining fails a held payment; block rules fail at once', async () => {
+    const held = await paidPayment(700_000);
+    const declined = await t.req('POST', `/admin/risk-reviews/${held}`, { decision: 'decline' }, compliance);
+    expect(declined.body).toMatchObject({ status: 'failed', failure: { code: 'risk_declined' } });
+
+    await t.req('POST', '/admin/risk-rules', { name: 'Disposable email', action: 'block', score: 90, conditions: [{ type: 'email_domain_in', domains: ['mailinator.com'] }] }, compliance);
+    const blocked = await api('POST', '/v1/payments', { amount: 1_000, currency: 'SGD', country: 'SG', method: 'cards', reference: 'o-b', customerEmail: 'x@MAILINATOR.com' }, 'blocked-1');
+    expect(blocked.body).toMatchObject({ status: 'failed', failure: { code: 'risk_blocked', message: 'This payment was declined.' } });
+    expect((await payment(blocked.body.id)).risk).toMatchObject({ action: 'block', score: 90, review: null });
+  });
+
+  it('velocity counts this customer\'s payments in the window, including this one', async () => {
+    const rule = (await t.req('POST', '/admin/risk-rules', { name: 'Card testing', action: 'review', score: 80, conditions: [{ type: 'velocity', count: 3, minutes: 10 }] }, compliance)).body;
+    const pay = (n: number) => api('POST', '/v1/payments', { amount: 100, currency: 'SGD', country: 'SG', method: 'cards', reference: `v-${n}`, customerEmail: 'fast@cards.sg' }, `velocity-${n}`);
+    expect((await pay(1)).body.status).toBe('pending');
+    expect((await pay(2)).body.status).toBe('pending');
+    expect((await pay(3)).body.status).toBe('in_review');
+    expect((await t.req('GET', '/admin/risk-reviews?filter=high_risk', undefined, compliance)).body.stats.highRisk).toBe(1);
+    await t.req('PUT', `/admin/risk-rules/${rule.id}`, { name: rule.name, action: rule.action, score: rule.score, conditions: rule.conditions, active: false }, compliance).then((r) => expect(r.status).toBe(200));
+    expect((await pay(4)).body.status).toBe('pending');
+  });
+});
+
+describe('refunds', () => {
+  it('merchant API: partial refund, idempotent, never more than is left', async () => {
+    const id = await paidPayment(5_000);
+    const first = await api('POST', '/v1/refunds', { paymentId: id, amount: 1_000, reason: 'requested_by_customer' }, 'refund-1');
+    expect(first.status).toBe(201);
+    expect(first.body).toMatchObject({ object: 'refund', paymentId: id, amount: 1_000, currency: 'SGD', status: 'succeeded' });
+    expect(first.body.id).toMatch(/^re_/);
+    const again = await api('POST', '/v1/refunds', { paymentId: id, amount: 1_000, reason: 'requested_by_customer' }, 'refund-1');
+    expect(again.status).toBe(200);
+    expect(again.body.id).toBe(first.body.id);
+    expect((await api('POST', '/v1/refunds', { paymentId: id, amount: 2_000 }, 'refund-1')).body.code).toBe('IDEMPOTENCY_MISMATCH');
+
+    const tooMuch = await api('POST', '/v1/refunds', { paymentId: id, amount: 4_001 }, 'refund-2');
+    expect(tooMuch).toMatchObject({ status: 422, body: { code: 'REFUND_TOO_LARGE', message: 'At most SGD 40.00 can still be refunded' } });
+    expect((await api('GET', `/v1/payments/${id}`)).body.amountRefunded).toBe(1_000);
+    expect((await events('refund.succeeded')).length).toBe(1);
+    expect((await api('GET', `/v1/refunds?paymentId=${id}`)).body.data).toHaveLength(1);
+  });
+
+  it('admin refunds the rest (audited) and nothing more is refundable', async () => {
+    const id = await paidPayment(3_000);
+    await api('POST', '/v1/refunds', { paymentId: id, amount: 500 }, 'refund-3');
+    expect((await t.req('POST', `/admin/payments/${id}/refunds`, { reason: 'duplicate' }, support)).status).toBe(403);
+    const rest = await t.req('POST', `/admin/payments/${id}/refunds`, { reason: 'duplicate', note: 'Customer charged twice' }, finance);
+    expect(rest.status).toBe(201);
+    expect(rest.body).toMatchObject({ amount: 2_500, status: 'succeeded', initiatedBy: { type: 'admin' }, merchant: { id: merchantId } });
+    expect((await t.req('POST', `/admin/payments/${id}/refunds`, { reason: 'other' }, finance)).body.code).toBe('REFUND_NOT_ALLOWED');
+    const list = (await t.req('GET', `/admin/refunds?paymentId=${id}`, undefined, support)).body;
+    expect(list.data.map((r: { initiatedBy: { name: string } }) => r.initiatedBy.name).sort()).toEqual(['API key “Server”', 'finance@payvo.io']);
+    expect(await t.prisma.auditLog.count({ where: { action: 'refund.created', entityId: rest.body.id } })).toBe(1);
+  });
+
+  it('refuses refunds on payments that did not succeed', async () => {
+    const pending = await api('POST', '/v1/payments', { amount: 100, currency: 'SGD', country: 'SG', method: 'cards', reference: 'p-1' }, 'pending-1');
+    expect((await api('POST', '/v1/refunds', { paymentId: pending.body.id }, 'refund-4')).body.code).toBe('REFUND_NOT_ALLOWED');
+  });
+
+  it('retries temporary vendor failures, then follows the vendor webhook', async () => {
+    const stripe = (await t.req('POST', '/admin/vendors', { name: 'Stripe SG', slug: 'stripe-sg', adapter: 'stripe', countries: ['SG'], methods: ['cards'] }, root)).body.id;
+    await t.req('POST', `/admin/vendors/${stripe}/credentials`, { label: 'test', type: 'test', keyId: 'pk_test_1', secret: 'sk_test_AAAAAAAA', webhookSecret: STRIPE_WEBHOOK_SECRET }, root);
+    const cred = await t.prisma.vendorCredential.findFirstOrThrow({ where: { vendorId: stripe } });
+    const p = await t.prisma.payment.create({
+      data: { id: 'pay_stripe_refund', merchantId, mode: 'test', amount: 10_000, currency: 'SGD', country: 'SG', method: 'cards', status: 'succeeded', reference: 'stripe-1', idempotencyKey: 'stripe-1', requestHash: 'x', vendorId: stripe, vendorCredentialId: cred.id, vendorReference: 'pi_123', succeededAt: t.clock.now() },
+    });
+    t.vendorHttp.respond = () => ({ status: 503, body: '' });
+    const r = await api('POST', '/v1/refunds', { paymentId: p.id }, 'refund-stripe');
+    expect(r.body.status).toBe('pending');
+    expect(await t.prisma.refund.findUnique({ where: { id: r.body.id } })).toMatchObject({ attempts: 1, vendorReference: null });
+
+    t.vendorHttp.respond = () => ({ status: 200, body: JSON.stringify({ id: 're_stripe_1', status: 'pending' }) });
+    await t.refunds.runDue();
+    expect((await t.prisma.refund.findUnique({ where: { id: r.body.id } }))!.vendorReference).toBeNull();
+    t.clock.advance(61);
+    await t.refunds.runDue();
+    expect(await t.prisma.refund.findUnique({ where: { id: r.body.id } })).toMatchObject({ status: 'pending', vendorReference: 're_stripe_1' });
+
+    const body = JSON.stringify({ id: 'evt_refund_1', type: 'refund.updated', data: { object: { id: 're_stripe_1', status: 'succeeded' } } });
+    const ts = Math.floor(t.clock.now().getTime() / 1000);
+    const sig = createHmac('sha256', STRIPE_WEBHOOK_SECRET).update(`${ts}.${body}`).digest('hex');
+    const hook = await t.req('POST', '/webhooks/vendors/stripe-sg', body, undefined, { 'stripe-signature': `t=${ts},v1=${sig}` });
+    expect(hook.body).toEqual({ received: true, result: 'applied' });
+    expect((await api('GET', `/v1/refunds/${r.body.id}`)).body.status).toBe('succeeded');
+    t.vendorHttp.respond = () => ({ status: 200, body: '{}' });
+  });
+});
+
+describe('mandates', () => {
+  let mandateId: string;
+
+  it('creates an eGIRO mandate the customer authorises on the hosted page', async () => {
+    const res = await api('POST', '/v1/mandates', { method: 'egiro', currency: 'SGD', maxAmount: 50_000, frequency: 'monthly', reference: 'sub-77', customerEmail: 'ali@home.sg' }, 'mandate-1');
+    expect(res.status).toBe(201);
+    mandateId = res.body.id;
+    expect(res.body).toMatchObject({ object: 'mandate', status: 'pending', processor: 'simulator', url: `http://localhost:3003/m/${mandateId}` });
+    expect((await api('POST', '/v1/mandates', { method: 'egiro', currency: 'INR', maxAmount: 1, reference: 'x', customerEmail: 'a@b.co' }, 'mandate-x')).status).toBe(400);
+
+    const page = (await t.req('GET', `/mandates/${mandateId}`)).body;
+    expect(page).toMatchObject({ status: 'pending', merchant: { name: 'Lumen Goods Pte Ltd' }, maxAmount: 50_000, frequency: 'monthly' });
+    expect(page.banks.map((b: { id: string }) => b.id)).toContain('dbs');
+    expect(page.customerEmail).toBeUndefined();
+
+    expect((await t.req('POST', `/mandates/${mandateId}/simulate`, { outcome: 'approve' })).status).toBe(409);
+    const auth = await t.req('POST', `/mandates/${mandateId}/authorise`, { bank: 'dbs' });
+    expect(auth.body.action).toEqual({ type: 'simulator' });
+    expect(auth.body.mandate).toMatchObject({ status: 'pending', bank: 'DBS Bank' });
+    const active = await t.req('POST', `/mandates/${mandateId}/simulate`, { outcome: 'approve' });
+    expect(active.body.status).toBe('active');
+    expect((await events('mandate.active')).length).toBe(1);
+  });
+
+  it('charges an active mandate up to its maximum, on the mandate\'s processor', async () => {
+    const charge = await api('POST', '/v1/payments', { amount: 29_900, currency: 'SGD', country: 'SG', method: 'egiro', reference: 'dec-bill', mandateId }, 'charge-1');
+    expect(charge.status).toBe(201);
+    expect(charge.body).toMatchObject({ status: 'succeeded', mandateId, customerEmail: 'ali@home.sg', processor: 'simulator' });
+    expect((await payment(charge.body.id)).vendorFee).toMatchObject({ amount: 170, rate: '0.5000' });
+
+    const above = await api('POST', '/v1/payments', { amount: 50_001, currency: 'SGD', country: 'SG', method: 'egiro', reference: 'x', mandateId }, 'charge-2');
+    expect(above.body).toMatchObject({ code: 'MANDATE_UNUSABLE', message: "The amount is above the mandate's maximum of SGD 500.00" });
+    expect((await api('POST', '/v1/payments', { amount: 100, currency: 'SGD', country: 'SG', method: 'egiro', reference: 'x' }, 'charge-3')).status).toBe(400);
+
+    const admin = (await t.req('GET', '/admin/mandates', undefined, support)).body;
+    expect(admin.stats).toMatchObject({ active: 1, chargesThisMonth: 1 });
+    expect(admin.data[0]).toMatchObject({ id: mandateId, bank: 'DBS Bank', charges: { count: 1, succeededAmount: 29_900 } });
+  });
+
+  it('cancels (merchant or admin) and stops charges; unauthorised mandates fail after 7 days', async () => {
+    expect((await api('POST', `/v1/mandates/${mandateId}/cancel`)).body.status).toBe('canceled');
+    const after = await api('POST', '/v1/payments', { amount: 100, currency: 'SGD', country: 'SG', method: 'egiro', reference: 'x', mandateId }, 'charge-4');
+    expect(after.body.code).toBe('MANDATE_UNUSABLE');
+
+    const stale = (await api('POST', '/v1/mandates', { method: 'egiro', currency: 'SGD', maxAmount: 100, reference: 'stale', customerEmail: 'z@z.sg' }, 'mandate-2')).body;
+    t.clock.advance(7 * DAY);
+    await t.mandates.expireDue();
+    expect((await api('GET', `/v1/mandates/${stale.id}`)).body).toMatchObject({ status: 'failed', failure: { code: 'authorisation_expired' } });
+    t.clock.advance(-7 * DAY);
+  });
+});
+
+describe('settlements', () => {
+  it('pays out T+2, net of refunds and stored vendor fees, once', async () => {
+    // Everything so far succeeded "today" (day D). Nothing is due on D or D+1.
+    expect(await t.settlements.createDue()).toBe(0);
+    t.clock.advance(DAY);
+    expect(await t.settlements.createDue()).toBe(0);
+    t.clock.advance(DAY);
+    expect(await t.settlements.createDue()).toBe(1);
+    expect(await t.settlements.createDue()).toBe(0);
+
+    const list = (await t.req('GET', '/admin/settlements?mode=test', undefined, finance)).body;
+    expect(list.data).toHaveLength(1);
+    const s = list.data[0];
+    const sums = await t.prisma.payment.aggregate({ where: { merchantId, status: 'succeeded' }, _sum: { amount: true, vendorFee: true } });
+    const refunded = await t.prisma.refund.aggregate({ where: { merchantId, status: 'succeeded' }, _sum: { amount: true } });
+    expect(s).toMatchObject({
+      status: 'pending',
+      currency: 'SGD',
+      gross: Number(sums._sum.amount),
+      fees: Number(sums._sum.vendorFee),
+      refunds: Number(refunded._sum.amount),
+      net: Number(sums._sum.amount! - sums._sum.vendorFee! - refunded._sum.amount!),
+      bank: { bankName: 'DBS Bank', holderName: 'Lumen Goods Pte Ltd', last4: '6789' },
+      cutoffDate: '2026-12-14',
+    });
+    expect(list.stats).toMatchObject({ pendingCount: 1, pending: [{ currency: 'SGD', net: s.net }] });
+    expect((await t.req('GET', '/admin/settlements?mode=test', undefined, support)).status).toBe(403);
+
+    const detail = (await t.req('GET', `/admin/settlements/${s.id}`, undefined, finance)).body;
+    expect(detail.lines.filter((l: { type: string }) => l.type === 'refund').every((l: { amount: number }) => l.amount < 0)).toBe(true);
+
+    const bank = await t.req('GET', `/admin/settlements/${s.id}/bank-details`, undefined, finance);
+    expect(bank.body).toMatchObject({ accountNumber: '012-345678-9', swift: 'DBSSSGSG' });
+    expect(await t.prisma.auditLog.count({ where: { action: 'settlement.bank_details_viewed', entityId: s.id } })).toBe(1);
+  });
+
+  it('Finance marks it paid: merchant email and settlement.paid event', async () => {
+    const s = (await t.req('GET', '/admin/settlements?mode=test', undefined, finance)).body.data[0];
+    expect((await t.req('POST', `/admin/settlements/${s.id}/mark-paid`, { reference: 'x', paidOn: '2026-12-15' }, finance)).status).toBe(400);
+    const paid = await t.req('POST', `/admin/settlements/${s.id}/mark-paid`, { reference: 'DBS-PAYOUT-1', paidOn: '2026-12-15' }, finance);
+    expect(paid.body).toMatchObject({ status: 'paid', paidReference: 'DBS-PAYOUT-1' });
+    const mail = t.email.sent.filter((m) => m.to === 'owner@lumen.sg' && m.template === 'settlement-paid');
+    expect(mail).toHaveLength(1);
+    expect(mail[0]!.text).toContain('DBS Bank ••6789');
+    const [event] = await events('settlement.paid');
+    expect((event!.payload as { data: object }).data).toMatchObject({ id: s.id, object: 'settlement', net: s.net });
+    expect(JSON.stringify(event!.payload)).not.toContain('accountNumber');
+    expect((await t.req('POST', `/admin/settlements/${s.id}/mark-paid`, { reference: 'again', paidOn: '2026-12-15' }, finance)).status).toBe(409);
+  });
+
+  it('skips a day whose refunds exceed its payments; the lines roll over', async () => {
+    const id = await paidPayment(1_000);
+    t.clock.advance(2 * DAY);
+    expect(await t.settlements.createDue()).toBe(1);
+
+    // A refund of an already paid-out payment, and nothing else: the net is negative, so no payout.
+    await api('POST', '/v1/refunds', { paymentId: id }, 'refund-rollover');
+    t.clock.advance(2 * DAY);
+    expect(await t.settlements.createDue()).toBe(0);
+
+    // The next day with payments absorbs the refund.
+    await paidPayment(9_000);
+    t.clock.advance(2 * DAY);
+    expect(await t.settlements.createDue()).toBe(1);
+    const latest = (await t.req('GET', '/admin/settlements?mode=test', undefined, finance)).body.data[0];
+    expect(latest).toMatchObject({ paymentCount: 1, refundCount: 1, gross: 9_000, refunds: 1_000, fees: 90, net: 7_910 });
+  });
+});
+
+describe('dashboard, live activity, analytics, reports', () => {
+  it('dashboard and analytics report SGD figures', async () => {
+    const d = (await t.req('GET', '/admin/insights/dashboard?mode=test', undefined, support)).body;
+    expect(d).toMatchObject({ mode: 'test', currency: 'SGD', currencies: ['SGD'] });
+    expect(d.volume7d).toHaveLength(7);
+    expect(d.vendorHealth.map((v: { name: string }) => v.name)).toContain('Test Processor');
+    expect(d.byCountry[0]).toMatchObject({ country: 'SG', currency: 'SGD', sharePct: 100 });
+    expect(d.topMerchants[0]).toMatchObject({ id: merchantId, currency: 'SGD' });
+
+    const a = (await t.req('GET', '/admin/insights/analytics?mode=test&month=2026-12', undefined, support)).body;
+    expect(a).toMatchObject({ month: '2026-12', currency: 'SGD' });
+    expect(a.transactions.value).toBeGreaterThan(0);
+    expect(a.byMethod.map((m: { method: string }) => m.method)).toEqual(expect.arrayContaining(['cards', 'egiro']));
+  });
+
+  it('live feed lists payments, refunds and mandates newest first, with filters and paging', async () => {
+    const feed = (await t.req('GET', '/admin/insights/live?mode=test&limit=5', undefined, support)).body;
+    expect(feed.events).toHaveLength(5);
+    expect(feed.nextBefore).toBe(feed.events[4].at);
+    const older = (await t.req('GET', `/admin/insights/live?mode=test&limit=5&before=${encodeURIComponent(feed.nextBefore)}`, undefined, support)).body;
+    expect(older.events[0].at <= feed.events[4].at).toBe(true);
+    const recurring = (await t.req('GET', '/admin/insights/live?mode=test&filter=recurring', undefined, support)).body;
+    expect(new Set(recurring.events.map((e: { kind: string }) => e.kind))).toEqual(new Set(['payment', 'mandate']));
+    const revenue = (await t.req('GET', '/admin/insights/revenue?mode=test&granularity=daily', undefined, support)).body;
+    expect(revenue.series.points).toHaveLength(14);
+    expect(revenue.vendorCosts.some((c: { method: string; fees: number }) => c.method === 'egiro' && c.fees === 170)).toBe(true);
+  });
+
+  it('CSV reports neutralise spreadsheet formulas and are audited', async () => {
+    await api('POST', '/v1/payments', { amount: 100, currency: 'SGD', country: 'SG', method: 'cards', reference: '=HYPERLINK("http://evil")' }, 'formula-1');
+    const res = await t.req('GET', '/admin/reports/payments?from=2026-12-01&to=2026-12-31&mode=test', undefined, support);
+    expect(res.status).toBe(200);
+    expect(res.raw.headers['content-type']).toContain('text/csv');
+    expect(res.raw.headers['content-disposition']).toContain('payvo-payments-test-2026-12-01-to-2026-12-31.csv');
+    const csv = res.raw.body;
+    expect(csv.split('\r\n')[0]).toMatch(/^payment_id,created_at,merchant,status/);
+    expect(csv).toContain(`"'=HYPERLINK(""http://evil"")"`);
+    expect(await t.prisma.auditLog.count({ where: { action: 'report.exported' } })).toBe(1);
+    expect((await t.req('GET', '/admin/reports/payments?from=2026-12-31&to=2026-12-01', undefined, support)).status).toBe(400);
+  });
+});

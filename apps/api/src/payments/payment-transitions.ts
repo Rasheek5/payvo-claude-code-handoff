@@ -11,6 +11,7 @@ import { toPaymentView } from './payment-views.js';
 
 /** Statuses merchants hear about. `pending` is the starting state of every routed payment, so it has no event. */
 const EVENT_FOR: Partial<Record<PaymentStatus, WebhookEventType>> = {
+  in_review: 'payment.in_review',
   processing: 'payment.processing',
   succeeded: 'payment.succeeded',
   failed: 'payment.failed',
@@ -40,7 +41,8 @@ export class PaymentTransitions {
     data: Omit<Prisma.PaymentUncheckedUpdateManyInput, 'status'> = {},
   ): Promise<boolean> {
     if (!canTransition(payment.status, to)) return false;
-    const { count } = await tx.payment.updateMany({ where: { id: payment.id, status: payment.status }, data: { ...data, status: to } });
+    const stamp = to === 'succeeded' ? { succeededAt: this.clock.now() } : {};
+    const { count } = await tx.payment.updateMany({ where: { id: payment.id, status: payment.status }, data: { ...data, ...stamp, status: to } });
     if (count === 0) return false;
     const type = EVENT_FOR[to];
     if (type) {

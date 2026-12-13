@@ -176,3 +176,31 @@ export function invoicePaidEmail(i: InvoiceEmail, paidOn: string): Rendered {
     ),
   };
 }
+
+/** Phase 8: a payout to the merchant's bank account was sent. Amounts are pre-formatted. */
+export interface SettlementEmail {
+  legalName: string;
+  reference: string;
+  gross: string;
+  refunds: string;
+  fees: string;
+  net: string;
+  bank: string;
+  paidOn: string;
+}
+
+export function settlementPaidEmail(s: SettlementEmail): Rendered {
+  const row = (label: string, value: string, strong = false) =>
+    `<tr><td style="padding:6px 12px">${esc(label)}</td><td align="right" style="padding:6px 12px;font-family:'JetBrains Mono',monospace;${strong ? 'font-weight:600;color:#111827' : ''}">${esc(value)}</td></tr>`;
+  return {
+    subject: `Payvo payout of ${s.net} sent`,
+    text: `We sent ${s.net} to ${s.bank} for ${s.legalName} on ${s.paidOn} (transfer reference ${s.reference}). Payments ${s.gross}, refunds -${s.refunds}, processing fees -${s.fees}.`,
+    html: layout(
+      'Payout sent',
+      `<p style="font-size:14px;color:#374151">We sent your payout to <strong>${esc(s.bank)}</strong> on ${esc(s.paidOn)}.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F9F9FA;border:1px solid #E5E7EB;border-radius:8px;margin:12px 0;font-size:13px;color:#374151">
+${row('Payments', s.gross)}${row('Refunds', `-${s.refunds}`)}${row('Processing fees (at cost)', `-${s.fees}`)}${row('Paid to you', s.net, true)}${row('Transfer reference', s.reference)}
+</table>`,
+    ),
+  };
+}

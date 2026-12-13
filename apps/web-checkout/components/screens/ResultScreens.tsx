@@ -56,6 +56,24 @@ export function ProcessingScreen({ waitingLong }: { waitingLong: boolean }) {
   );
 }
 
+/** A risk rule held the payment for a manual check; the page waits for the decision. */
+export function ReviewScreen({ merchant }: { merchant: string }) {
+  return (
+    <div className="screen active" role="status" aria-live="polite">
+      <div className="processing-wrap">
+        <div className="processing-spinner" />
+        <div className="processing-title">Confirming your payment…</div>
+        <div className="processing-sub">
+          {merchant}&apos;s payment provider is running a quick security check.
+          <br />
+          Keep this page open: you&apos;ll continue as soon as it&apos;s done. You have not been
+          charged yet.
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** The footer button on result screens leaves the checkout. */
 function ResultForm({ onLeave, children }: { onLeave: () => void; children: ReactNode }) {
   const submit = (e: FormEvent) => {

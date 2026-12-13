@@ -10,7 +10,7 @@ import {
 } from '@payvo/schemas';
 import type { ApiError } from '@payvo/ui/auth';
 import { useSecondsUntil, useToast } from '@payvo/ui';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { CheckoutHeader } from './CheckoutHeader';
 import { PayFooter } from './PayFooter';
 import { Sheet } from './Sheet';
@@ -22,6 +22,7 @@ import {
   ExpiredScreen,
   FailureScreen,
   ProcessingScreen,
+  ReviewScreen,
   SuccessScreen,
 } from './screens/ResultScreens';
 import { ThreeDSScreen } from './screens/ThreeDSScreen';
@@ -37,6 +38,7 @@ type Screen =
   | { name: '3ds'; card: TestCard }
   | { name: 'bank'; method: BankMethod }
   | { name: 'processing' }
+  | { name: 'review' }
   | { name: 'success' }
   | { name: 'failure' }
   | { name: 'expired' };
@@ -46,6 +48,30 @@ interface Attempt {
   method: CheckoutMethod;
   paymentId: string;
   action: CheckoutAction;
+}
+
+/**
+ * A payment a risk rule held for review (Phase 8): once staff approve it, the page starts the
+ * same attempt again (same idempotency key) to get the vendor's next step. Kept in
+ * sessionStorage so a refresh while waiting can still resume.
+ */
+interface HeldAttempt {
+  paymentId: string;
+  method: CheckoutMethod;
+  attemptKey: string;
+  bank: { id: string; name: string } | null;
+}
+const heldKey = (sessionId: string) => `payvo:held:${sessionId}`;
+
+function loadHeld(sessionId: string, paymentId: string): HeldAttempt | null {
+  try {
+    const held = JSON.parse(
+      sessionStorage.getItem(heldKey(sessionId)) ?? 'null',
+    ) as HeldAttempt | null;
+    return held?.paymentId === paymentId ? held : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Long enough for the prototype's step animation to play out. */
@@ -88,7 +114,11 @@ export function Checkout({
   const [screen, setScreen] = useState<Screen>(
     () =>
       resultOf(initial) ??
-      (awaitedPayment(initial, returnedPaymentId) ? { name: 'processing' } : { name: 'methods' }),
+      (initial.payment?.status === 'in_review'
+        ? { name: 'review' }
+        : awaitedPayment(initial, returnedPaymentId)
+          ? { name: 'processing' }
+          : { name: 'methods' }),
   );
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   /** Payment being followed with the vendor (sync polling). */
@@ -143,11 +173,20 @@ export function Checkout({
 
   // ── payments ──
 
-  const begin = async (method: CheckoutMethod, bank?: string): Promise<Attempt | null> => {
+  const begin = async (
+    method: CheckoutMethod,
+    bank?: { id: string; name: string },
+    resumeKey?: string,
+  ): Promise<Attempt | null> => {
     setError(null);
     // A bank choice can change between presses, so each press of "Continue to Bank" is a new attempt.
-    const attemptKey = bank ? newAttemptKey() : (attemptKeys.current[method] ??= newAttemptKey());
-    const r = await checkoutApi.start(id, { method, attemptKey, ...(bank ? { bank } : {}) });
+    const attemptKey =
+      resumeKey ?? (bank ? newAttemptKey() : (attemptKeys.current[method] ??= newAttemptKey()));
+    const r = await checkoutApi.start(id, {
+      method,
+      attemptKey,
+      ...(bank ? { bank: bank.id } : {}),
+    });
     if (!r.ok) {
       onApiError(r.error);
       // A method screen without a payment can't continue; the bank screen can retry as is.
@@ -156,6 +195,12 @@ export function Checkout({
     }
     const { session: s, action } = r.data;
     if (apply(s)) return null;
+    if (s.payment?.status === 'in_review') {
+      const held: HeldAttempt = { paymentId: s.payment.id, method, attemptKey, bank: bank ?? null };
+      sessionStorage.setItem(heldKey(id), JSON.stringify(held));
+      show({ name: 'review' });
+      return null;
+    }
     if (!action || !s.payment) {
       setError('This payment method is unavailable right now. Please choose another.');
       show({ name: 'methods' });
@@ -239,9 +284,13 @@ export function Checkout({
     }
   };
 
-  const continueToBank = async (method: BankMethod, bank: { id: string; name: string }) => {
+  const continueToBank = async (
+    method: BankMethod,
+    bank: { id: string; name: string },
+    resumeKey?: string,
+  ) => {
     setBusy(true);
-    const a = await begin(method, bank.id);
+    const a = await begin(method, bank, resumeKey);
     if (!a) return setBusy(false);
     switch (a.action.type) {
       case 'redirect':
@@ -262,6 +311,22 @@ export function Checkout({
 
   const leave = (url: string) => window.location.assign(url);
 
+  /** The held payment was approved: carry on with the same attempt. */
+  const resumeHeld = (paymentId: string) => {
+    const held = loadHeld(id, paymentId);
+    sessionStorage.removeItem(heldKey(id));
+    if (!held) {
+      // Nothing to resume from (another tab or browser): follow the payment from here.
+      return awaitVendor(paymentId);
+    }
+    if (isBankMethod(held.method) && held.bank) {
+      setScreen({ name: 'bank', method: held.method });
+      return void continueToBank(held.method, held.bank, held.attemptKey);
+    }
+    attemptKeys.current[held.method] = held.attemptKey;
+    pick(held.method);
+  };
+
   // ── effects ──
 
   // Follow the awaited payment with the vendor until it settles (the API throttles vendor calls).
@@ -279,6 +344,24 @@ export function Checkout({
       clearInterval(timer);
     };
   }, [id, polling, apply]);
+
+  // While a risk rule holds the payment, wait for staff to approve or decline it.
+  const heldPaymentId = screen.name === 'review' ? session.payment?.id : undefined;
+  const onApproved = useEffectEvent(resumeHeld);
+  useEffect(() => {
+    if (!heldPaymentId) return;
+    let active = true;
+    const timer = setInterval(() => {
+      void checkoutApi.sync(id, heldPaymentId).then((r) => {
+        if (!active || !r.ok || apply(r.data)) return;
+        if (r.data.payment?.status !== 'in_review') onApproved(heldPaymentId);
+      });
+    }, POLL_MS);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [id, heldPaymentId, apply]);
 
   useEffect(() => {
     setWaitingLong(false);
@@ -308,7 +391,8 @@ export function Checkout({
   const actionFor = (method: CheckoutMethod) =>
     attempt?.method === method ? attempt.action : null;
   const footer = footerFor(screen, session, money, attempt !== null);
-  const closable = screen.name !== 'processing' && screen.name !== 'success';
+  const closable =
+    screen.name !== 'processing' && screen.name !== 'review' && screen.name !== 'success';
 
   return (
     <Sheet>
@@ -377,6 +461,7 @@ export function Checkout({
           />
         )}
         {screen.name === 'processing' && <ProcessingScreen waitingLong={waitingLong} />}
+        {screen.name === 'review' && <ReviewScreen merchant={session.merchant.name} />}
         {screen.name === 'success' && (
           <SuccessScreen session={session} onLeave={() => leave(session.successUrl)} />
         )}
@@ -424,6 +509,8 @@ function footerFor(
       return { label: 'Continue to Bank', disabled: false };
     case 'processing':
       return { label: 'Processing…', disabled: true };
+    case 'review':
+      return { label: 'Waiting for approval…', disabled: true };
     case 'success':
       return { label: `Return to ${merchant} →`, disabled: false };
     case 'failure':

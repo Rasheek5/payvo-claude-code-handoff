@@ -5,14 +5,25 @@ import { apiError, notFound } from '../common/errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AdapterRegistry } from '../vendors/adapters/adapter-registry.js';
 import { VendorSecrets } from '../vendors/vendor-secrets.service.js';
+import { RefundTransitions } from '../refunds/refund-transitions.js';
+import type { Db } from '../prisma/prisma.service.js';
+import type { VendorEvent } from '../vendors/adapters/vendor-adapter.js';
 import { PaymentTransitions } from './payment-transitions.js';
 
-export type VendorWebhookResult = 'applied' | 'ignored_transition' | 'failure_recorded' | 'unknown_payment' | 'no_change' | 'duplicate' | 'unhandled_type';
+export type VendorWebhookResult =
+  | 'applied'
+  | 'ignored_transition'
+  | 'failure_recorded'
+  | 'unknown_payment'
+  | 'unknown_refund'
+  | 'no_change'
+  | 'duplicate'
+  | 'unhandled_type';
 
 /**
  * POST /webhooks/vendors/:slug. Verifies the signature against each active credential's webhook
  * secret, stores the vendor event id once (vendors retry; duplicates are acknowledged and
- * skipped), and moves the payment forward through PaymentTransitions.
+ * skipped), and moves the payment (PaymentTransitions) or refund (RefundTransitions) forward.
  */
 @Injectable()
 export class VendorWebhooksService {
@@ -21,6 +32,7 @@ export class VendorWebhooksService {
     private readonly adapters: AdapterRegistry,
     private readonly secrets: VendorSecrets,
     private readonly transitions: PaymentTransitions,
+    private readonly refunds: RefundTransitions,
     private readonly clock: Clock,
   ) {}
 
@@ -44,6 +56,7 @@ export class VendorWebhooksService {
         skipDuplicates: true,
       });
       if (count === 0) return 'duplicate';
+      if (event.object === 'refund') return this.applyRefund(tx, vendor.id, event);
 
       const payment = await tx.payment.findUnique({
         where: { vendorId_vendorReference: { vendorId: vendor.id, vendorReference: event.vendorReference } },
@@ -66,5 +79,18 @@ export class VendorWebhooksService {
       });
       return result;
     });
+  }
+
+  /** Refund events end a pending refund; a refund the vendor reports before Payvo stored its id is left to RefundJobs' sync. */
+  private async applyRefund(tx: Db, vendorId: string, event: Extract<VendorEvent, { object: 'refund' }>): Promise<VendorWebhookResult> {
+    const refund = await tx.refund.findUnique({ where: { vendorId_vendorReference: { vendorId, vendorReference: event.vendorReference } }, select: { id: true } });
+    let result: VendorWebhookResult;
+    if (!refund) result = 'unknown_refund';
+    else if (event.status === 'succeeded' || event.status === 'failed') {
+      const failure = event.status === 'failed' ? { failureCode: event.failure?.code ?? 'refund_failed', failureMessage: event.failure?.message ?? 'The refund failed' } : {};
+      result = (await this.refunds.finish(tx, refund.id, event.status, failure)) ? 'applied' : 'ignored_transition';
+    } else result = 'no_change';
+    await tx.vendorWebhookEvent.update({ where: { vendorId_eventId: { vendorId, eventId: event.eventId } }, data: { result } });
+    return result;
   }
 }

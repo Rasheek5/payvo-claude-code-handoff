@@ -16,7 +16,8 @@ import { Poller } from '../common/poller.js';
 import { ENV, type Env } from '../config/env.js';
 import { EmailService, type InvoiceEmail } from '../email/email.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { addDays, nextPeriodStart } from './billing-period.js';
+import { addDays } from '../common/dates.js';
+import { nextPeriodStart } from './billing-period.js';
 import { invoiceUrl } from './billing-views.js';
 import { BILLING_STATUSES } from './plans.service.js';
 

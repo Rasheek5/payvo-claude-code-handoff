@@ -39,7 +39,10 @@ export type ErrorCode =
   | 'UNSUPPORTED_MEDIA_TYPE'
   | 'FILE_TOO_LARGE'
   | 'PLAN_UNAVAILABLE'
-  | 'SUBSCRIPTION_EXISTS';
+  | 'SUBSCRIPTION_EXISTS'
+  | 'MANDATE_UNUSABLE'
+  | 'REFUND_NOT_ALLOWED'
+  | 'REFUND_TOO_LARGE';
 
 export function apiError(
   status: number,

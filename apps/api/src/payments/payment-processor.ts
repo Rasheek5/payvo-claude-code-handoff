@@ -33,9 +33,10 @@ export class PaymentProcessor {
     private readonly clock: Clock,
   ) {}
 
-  async process(payment: Payment, candidates: Candidate[]): Promise<void> {
+  /** `mandateReference`: the vendor's mandate id when charging an eGIRO / NACH mandate. */
+  async process(payment: Payment, candidates: Candidate[], mandateReference: string | null = null): Promise<void> {
     for (const candidate of candidates) {
-      const outcome = await this.attempt(payment, candidate);
+      const outcome = await this.attempt(payment, candidate, mandateReference);
       if (outcome === 'done') return;
     }
     await this.prisma.$transaction((tx) =>
@@ -46,7 +47,7 @@ export class PaymentProcessor {
     );
   }
 
-  private async attempt(payment: Payment, candidate: Candidate): Promise<'done' | 'next'> {
+  private async attempt(payment: Payment, candidate: Pick<Candidate, 'vendorId'>, mandateReference: string | null): Promise<'done' | 'next'> {
     const vendor = await this.prisma.vendor.findUniqueOrThrow({ where: { id: candidate.vendorId }, select: { id: true, adapter: true } });
     const [cred, fee] = await Promise.all([
       this.secrets.credentialFor(vendor.id, payment.mode),
@@ -66,6 +67,7 @@ export class PaymentProcessor {
       reference: payment.reference,
       description: payment.description,
       customerEmail: payment.customerEmail,
+      mandateReference,
     });
     await this.recordAttempt(payment.id, vendor.id, result);
 

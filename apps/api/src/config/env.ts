@@ -51,6 +51,8 @@ export const envSchema = z
     BILLING_BANK_TRANSFER: z.string().max(2000).default(''),
     /** How often the billing job (renewals, invoice emails, reminders) runs. */
     BILLING_POLL_MS: z.coerce.number().int().min(1000).default(60_000),
+    /** Refund retries, mandate expiry and daily settlements run on this interval. */
+    MONEY_JOBS_POLL_MS: z.coerce.number().int().min(1000).default(60_000),
     /**
      * 32-byte key (base64) for encrypting secrets and KYC data at rest (AES-256-GCM). Keep it in a
      * secrets manager, separate from the database. Generate: `openssl rand -base64 32`.

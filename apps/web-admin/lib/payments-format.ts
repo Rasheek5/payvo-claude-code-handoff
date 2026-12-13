@@ -23,6 +23,7 @@ export const MERCHANT_STATUS: Record<MerchantStatus, BadgeStyle & { icon: string
 
 export const PAYMENT_STATUS: Record<PaymentStatus, BadgeStyle> = {
   created: { label: 'Created', badge: 'b-gray' },
+  in_review: { label: 'In Review', badge: 'b-violet' },
   pending: { label: 'Pending', badge: 'b-amber' },
   processing: { label: 'Processing', badge: 'b-violet' },
   succeeded: { label: 'Succeeded', badge: 'b-green' },

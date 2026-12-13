@@ -19,7 +19,7 @@ import type { RequestMeta } from '../common/request-meta.js';
 import { ENV, type Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BillingJobs } from './billing-jobs.js';
-import { startOfUtcDay, utcDay } from './billing-period.js';
+import { startOfUtcDay, utcDay } from '../common/dates.js';
 import { PLATFORM_MERCHANT_ID, invoiceUrl, isOverdue, toInvoiceView, toSubscriptionView } from './billing-views.js';
 import { InvoiceSettlement } from './invoice-settlement.js';
 

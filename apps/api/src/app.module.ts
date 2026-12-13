@@ -6,9 +6,14 @@ import { BillingModule } from './billing/billing.module.js';
 import { CheckoutModule } from './checkout/checkout.module.js';
 import { CoreModule } from './core/core.module.js';
 import { HealthController } from './health.controller.js';
+import { InsightsModule } from './insights/insights.module.js';
+import { MandatesModule } from './mandates/mandates.module.js';
 import { MerchantsModule } from './merchants/merchants.module.js';
 import { OnboardingModule } from './onboarding/onboarding.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
+import { RefundsModule } from './refunds/refunds.module.js';
+import { RiskModule } from './risk/risk.module.js';
+import { SettlementsModule } from './settlements/settlements.module.js';
 import { RoutingModule } from './routing/routing.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { TeamModule } from './team/team.module.js';
@@ -31,6 +36,11 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
     StorageModule,
     OnboardingModule,
     BillingModule,
+    RefundsModule,
+    RiskModule,
+    MandatesModule,
+    SettlementsModule,
+    InsightsModule,
   ],
   controllers: [HealthController],
 })

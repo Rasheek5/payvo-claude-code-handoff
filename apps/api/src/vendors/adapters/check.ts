@@ -1,4 +1,4 @@
-import type { CredentialCheckResult, VendorPaymentCreated, VendorPaymentResult } from './vendor-adapter.js';
+import type { CredentialCheckResult, VendorCallResult } from './vendor-adapter.js';
 import type { VendorHttpResponse } from './vendor-http.js';
 
 const now = () => performance.now();
@@ -26,15 +26,15 @@ export async function timedCall(call: () => Promise<VendorHttpResponse>): Promis
 }
 
 /**
- * Shared create-payment flow: call, classify, and let the adapter read a successful body
- * (`onSuccess` throws if the body isn't what it expects). `vendorMessage` extracts the
- * vendor's own error message for 4xx rejections.
+ * Shared create flow (payments, refunds, mandates): call, classify, and let the adapter read a
+ * successful body (`onSuccess` throws if the body isn't what it expects). `vendorMessage`
+ * extracts the vendor's own error message for 4xx rejections.
  */
-export async function createPaymentCall(
+export async function createCall<Created extends { kind: 'created' }>(
   call: () => Promise<VendorHttpResponse>,
-  onSuccess: (body: unknown) => VendorPaymentCreated,
+  onSuccess: (body: unknown) => Created,
   vendorMessage: (body: unknown) => string | undefined,
-): Promise<VendorPaymentResult> {
+): Promise<VendorCallResult<Created>> {
   const r = await timedCall(call);
   if (r.kind === 'network') return { kind: 'retryable_error', error: r.error, httpStatus: null, latencyMs: null };
   const { status } = r.res;
@@ -89,3 +89,6 @@ export async function callJson(call: () => Promise<VendorHttpResponse>): Promise
   if (status >= 200 && status < 300 && json !== undefined) return { ok: true, json, httpStatus: status };
   return { ok: false, error: describeStatus(status), httpStatus: status, json };
 }
+
+/** For vendors without a feature: try the next vendor (routing) without calling anyone. */
+export const unsupported = (error: string) => ({ kind: 'retryable_error' as const, error, httpStatus: null, latencyMs: null });

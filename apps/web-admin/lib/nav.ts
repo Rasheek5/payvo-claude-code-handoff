@@ -18,9 +18,9 @@ export const NAV: NavGroup[] = [
   {
     label: 'Overview',
     items: [
-      { module: 'dashboard', href: '/', icon: '⊞', comingInPhase: 8 },
-      { module: 'live', href: '/live', icon: '◉', comingInPhase: 8 },
-      { module: 'analytics', href: '/analytics', icon: '↗', comingInPhase: 8 },
+      { module: 'dashboard', href: '/', icon: '⊞' },
+      { module: 'live', href: '/live', icon: '◉' },
+      { module: 'analytics', href: '/analytics', icon: '↗' },
     ],
   },
   {
@@ -28,9 +28,9 @@ export const NAV: NavGroup[] = [
     items: [
       { module: 'merchants', href: '/merchants', icon: '◫' },
       { module: 'confirmations', href: '/confirmations', icon: '✓' },
-      { module: 'refunds', href: '/refunds', icon: '↩', comingInPhase: 8 },
-      { module: 'settlements', href: '/settlements', icon: '⇄', comingInPhase: 8 },
-      { module: 'mandates', href: '/mandates', icon: '▣', comingInPhase: 8 },
+      { module: 'refunds', href: '/refunds', icon: '↩' },
+      { module: 'settlements', href: '/settlements', icon: '⇄' },
+      { module: 'mandates', href: '/mandates', icon: '▣' },
       { module: 'webhooks', href: '/webhooks', icon: '⚡' },
       { module: 'subscriptions', href: '/subscriptions', icon: '↻' },
     ],
@@ -41,8 +41,8 @@ export const NAV: NavGroup[] = [
       { module: 'vendors', href: '/vendors', icon: '⬡' },
       { module: 'mapper', href: '/mapper', icon: '⇌' },
       { module: 'methods', href: '/methods', icon: '◈' },
-      { module: 'risk', href: '/risk', icon: '⚑', comingInPhase: 8 },
-      { module: 'reports', href: '/reports', icon: '▤', comingInPhase: 8 },
+      { module: 'risk', href: '/risk', icon: '⚑' },
+      { module: 'reports', href: '/reports', icon: '▤' },
       { module: 'sandbox', href: '/sandbox', icon: '⌘', comingInPhase: 9 },
     ],
   },
