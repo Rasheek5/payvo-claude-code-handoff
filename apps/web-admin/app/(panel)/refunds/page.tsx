@@ -98,6 +98,7 @@ export default async function RefundsPage({ searchParams }: { searchParams: Sear
                     <Link href={`/merchants/${r.merchant.id}?tab=payments`} className="plain-link">
                       {r.merchant.legalName}
                     </Link>
+                    <div className="td-sub">{r.account.name} account</div>
                   </td>
                   <td className="mono td-sub">{r.paymentId}</td>
                   <td className="td-bold mono nowrap">{formatMoney(r.amount, r.currency)}</td>

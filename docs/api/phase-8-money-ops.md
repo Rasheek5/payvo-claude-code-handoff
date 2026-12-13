@@ -91,6 +91,22 @@ All take `?mode=live|test` (default live) and, for money figures, `?currency=` (
 ## Reports (CSV)
 `GET /admin/reports/:type?from=YYYY-MM-DD&to=YYYY-MM-DD&mode=&merchantId=` (reports view) with `type` one of `payments`, `refunds`, `settlements`, `vendor_costs`, `invoices`, `mandates`. UTC days, at most 366, at most 100,000 rows (`x-report-truncated: true` when cut; `x-report-rows` gives the count). Cells that a spreadsheet would read as a formula are prefixed with `'`. Each export is audited (`report.exported`).
 
+## Merchant accounts (sub-accounts)
+
+Added after Phase 8 (owner decision 2026-12-13). Each merchant has one or more accounts (`acc_…`), e.g. one per store or brand. Every merchant starts with a **Default** account, which took over all existing keys and payments.
+
+- A merchant API key belongs to one account. Everything it creates (payments, checkout sessions, mandates, refunds) belongs to that account, and it can only read that account's objects (other accounts' ids are 404). Idempotency keys are per account. Public objects carry `accountId`.
+- Payouts are per account, mode and currency, and go to the account's linked onboarding bank account when it has one (else the currency rule above).
+
+| Method | Path | Permission | Body / query | Returns |
+|---|---|---|---|---|
+| GET | /admin/merchants/:id/accounts | merchants view | – | `MerchantAccountList`: `data` (name, default, linked bank, active keys, payment counts, volume per mode and currency) and `bankAccounts` to link |
+| POST | /admin/merchants/:id/accounts | merchants edit | `{name, bankAccountId?}` | `MerchantAccountView` (409 `NAME_TAKEN`; max 50) |
+| PATCH | /admin/merchants/:id/accounts/:accountId | merchants edit | `{name?, bankAccountId?}` (null = by currency) | `MerchantAccountView` |
+| POST | /admin/merchants/:id/api-keys | apiKeys edit | `{label, mode, accountId?}` (default account when omitted) | key + secret, now with `account` |
+
+`GET /admin/merchants` also returns `volume` (succeeded payments per mode and currency, never summed across currencies) and `accountCount`; `GET /admin/payments` takes `accountId`.
+
 ## Configuration
 | Variable | Default | Meaning |
 |---|---|---|

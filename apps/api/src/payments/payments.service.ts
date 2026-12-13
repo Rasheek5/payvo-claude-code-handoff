@@ -11,6 +11,7 @@ import type {
   createPaymentSchema,
 } from '@payvo/schemas';
 import type { z } from 'zod';
+import { idempotencyKeyOf, ownedBy, type AccountScope } from '../common/account-scope.js';
 import { canonicalJson } from '../common/canonical-json.js';
 import { startOfUtcDay } from '../common/dates.js';
 import { Clock } from '../common/clock.js';
@@ -29,8 +30,8 @@ type CreateInput = z.output<typeof createPaymentSchema>;
 type Candidates = RouteResolution['candidates'];
 const PUBLIC_INCLUDE = { vendor: { select: { adapter: true } } } as const;
 
-/** Whose payment it is: the merchant and the mode of the key (or checkout session). */
-export type PaymentOwner = Pick<MerchantCaller, 'merchantId' | 'mode'>;
+/** Whose payment it is: the account and mode of the key (or checkout session, or mandate). */
+export type PaymentOwner = AccountScope;
 
 export interface CreateResult {
   payment: PaymentView;
@@ -90,8 +91,7 @@ export class PaymentsService {
       payment = await this.prisma.payment.create({
         data: {
           id: publicId('pay'),
-          merchantId: owner.merchantId,
-          mode: owner.mode,
+          ...ownedBy(owner),
           amount: BigInt(input.amount),
           currency: input.currency,
           country: input.country,
@@ -149,7 +149,7 @@ export class PaymentsService {
   }
 
   async get(caller: PaymentOwner, id: string): Promise<PaymentView> {
-    const p = await this.prisma.payment.findFirst({ where: { id, merchantId: caller.merchantId, mode: caller.mode }, include: PUBLIC_INCLUDE });
+    const p = await this.prisma.payment.findFirst({ where: { id, ...ownedBy(caller) }, include: PUBLIC_INCLUDE });
     if (!p) throw notFound('Payment');
     return toPaymentView(p);
   }
@@ -157,7 +157,7 @@ export class PaymentsService {
   /** Newest first; page with `startingAfter=<last id>`. */
   async list(caller: MerchantCaller, q: PaymentListQuery): Promise<PaymentList> {
     const rows = await this.prisma.payment.findMany({
-      where: { merchantId: caller.merchantId, mode: caller.mode, ...(q.status ? { status: q.status } : {}) },
+      where: { ...ownedBy(caller), ...(q.status ? { status: q.status } : {}) },
       include: PUBLIC_INCLUDE,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: q.limit + 1,
@@ -168,7 +168,7 @@ export class PaymentsService {
 
   async adminList(q: AdminPaymentQuery): Promise<AdminPaymentPage> {
     const rows = await this.prisma.payment.findMany({
-      where: { ...(q.merchantId ? { merchantId: q.merchantId } : {}), ...(q.mode ? { mode: q.mode } : {}), ...(q.status ? { status: q.status } : {}) },
+      where: { ...(q.merchantId ? { merchantId: q.merchantId } : {}), ...(q.accountId ? { accountId: q.accountId } : {}), ...(q.mode ? { mode: q.mode } : {}), ...(q.status ? { status: q.status } : {}) },
       include: ADMIN_INCLUDE,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: q.limit + 1,
@@ -192,7 +192,7 @@ export class PaymentsService {
 
   /** The mandate must belong to the caller, be active and in date, and cover this charge. */
   private async usableMandate(owner: PaymentOwner, input: CreateInput, mandateId: string): Promise<Mandate> {
-    const mandate = await this.prisma.mandate.findFirst({ where: { id: mandateId, merchantId: owner.merchantId, mode: owner.mode } });
+    const mandate = await this.prisma.mandate.findFirst({ where: { id: mandateId, ...ownedBy(owner) } });
     const unusable = (message: string) => apiError(422, 'MANDATE_UNUSABLE', message);
     if (!mandate) throw notFound('Mandate');
     if (mandate.status !== 'active') throw unusable(`This mandate is ${mandate.status}, not active`);
@@ -207,7 +207,7 @@ export class PaymentsService {
 
   private findByKey(caller: PaymentOwner, idempotencyKey: string) {
     return this.prisma.payment.findUnique({
-      where: { merchantId_mode_idempotencyKey: { merchantId: caller.merchantId, mode: caller.mode, idempotencyKey } },
+      where: idempotencyKeyOf(caller, idempotencyKey),
       include: PUBLIC_INCLUDE,
     });
   }
@@ -219,9 +219,9 @@ export class PaymentsService {
     return { payment: toPaymentView(existing), replayed: true };
   }
 
-  /** Cursor must belong to the caller, or it would leak another merchant's payment existence. */
+  /** Cursor must belong to the caller, or it would leak another account's payment existence. */
   private async cursorFor(caller: MerchantCaller, id: string) {
-    const owned = await this.prisma.payment.findFirst({ where: { id, merchantId: caller.merchantId, mode: caller.mode }, select: { id: true } });
+    const owned = await this.prisma.payment.findFirst({ where: { id, ...ownedBy(caller) }, select: { id: true } });
     if (!owned) throw apiError(400, 'VALIDATION_FAILED', 'Unknown startingAfter payment');
     return { cursor: { id }, skip: 1 };
   }

@@ -151,6 +151,18 @@ describe('vendor fees', () => {
     expect((await put([{ method: 'cards', percent: '1', fixed: '0.5', currency: 'VND' }])).body.issues[0].path).toBe('fees.0.fixed');
   });
 
+  it('keeps one fee per method and currency (a currency may differ per row)', async () => {
+    const v = await createVendor({ ...stripe, slug: 'stripe-fees-cur' });
+    const put = (fees: object[]) => t.req('PUT', `/admin/vendors/${v.id}/fees`, { fees }, root);
+    const both = await put([
+      { method: 'cards', percent: '3.4', fixed: '0.50', currency: 'SGD' },
+      { method: 'cards', percent: '2.9', fixed: '1.00', currency: 'MYR' },
+    ]);
+    expect(both.body.fees.map((f: { currency: string }) => f.currency)).toEqual(['MYR', 'SGD']);
+    const dup = await put([{ method: 'cards', percent: '1', fixed: '0', currency: 'MYR' }, { method: 'cards', percent: '2', fixed: '0', currency: 'MYR' }]);
+    expect(dup.body.issues[0]).toEqual({ path: 'fees', message: 'One fee per method and currency' });
+  });
+
   it('drops fees for methods removed from the vendor', async () => {
     const v = await createVendor({ ...stripe, slug: 'stripe-fees-drop' });
     await t.req('PUT', `/admin/vendors/${v.id}/fees`, { fees: [{ method: 'paynow', percent: '1', fixed: '0', currency: 'SGD' }] }, root);

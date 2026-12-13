@@ -9,8 +9,9 @@ import {
 } from '@payvo/schemas';
 import { Card, formatDateTime } from '@payvo/ui';
 import { PAYMENT_STATUS, formatMoney } from '@/lib/payments-format';
-import type { PaymentFilters } from '../MerchantDetailView';
+import type { AccountOption, PaymentFilters } from '../MerchantDetailView';
 import { PaymentModal, type RefundAccess } from '@/components/PaymentModal';
+import { SelectNav } from '@/components/SelectNav';
 
 const MODES = [
   { value: undefined, label: 'All' },
@@ -23,11 +24,13 @@ export function PaymentsTab({
   merchantId,
   page,
   filters,
+  accounts,
   refunds,
 }: {
   merchantId: string;
   page: AdminPaymentPage;
   filters: PaymentFilters;
+  accounts: AccountOption[];
   refunds: RefundAccess;
 }) {
   const [open, setOpen] = useState<AdminPaymentView | null>(null);
@@ -71,6 +74,27 @@ export function PaymentsTab({
             {PAYMENT_STATUS[s].label}
           </Link>
         ))}
+        {accounts.length > 1 && (
+          <>
+            <span className="filter-sep" aria-hidden />
+            <SelectNav
+              label="Account"
+              value={filters.accountId ?? ''}
+              options={[
+                {
+                  value: '',
+                  label: 'All accounts',
+                  href: href({ ...filters, accountId: undefined, cursor: undefined }),
+                },
+                ...accounts.map((a) => ({
+                  value: a.id,
+                  label: a.name,
+                  href: href({ ...filters, accountId: a.id, cursor: undefined }),
+                })),
+              ]}
+            />
+          </>
+        )}
       </div>
       <div className="tbl-wrap">
         <table className="tbl">
@@ -94,6 +118,7 @@ export function PaymentsTab({
                   </button>
                   <div className="td-sub">
                     {p.reference}
+                    {accounts.length > 1 && ` · ${p.account.name}`}
                     {p.mode === 'test' && <span className="mpill mpill-gray">test</span>}
                   </div>
                 </td>
@@ -114,7 +139,11 @@ export function PaymentsTab({
             {page.data.length === 0 && (
               <tr>
                 <td colSpan={7} className="tbl-empty">
-                  No payments{filters.mode || filters.status ? ' match these filters' : ' yet'}.
+                  No payments
+                  {filters.mode || filters.status || filters.accountId
+                    ? ' match these filters'
+                    : ' yet'}
+                  .
                 </td>
               </tr>
             )}

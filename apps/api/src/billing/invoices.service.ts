@@ -20,7 +20,7 @@ import { ENV, type Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BillingJobs } from './billing-jobs.js';
 import { startOfUtcDay, utcDay } from '../common/dates.js';
-import { PLATFORM_MERCHANT_ID, invoiceUrl, isOverdue, toInvoiceView, toSubscriptionView } from './billing-views.js';
+import { PLATFORM_ACCOUNT_ID, PLATFORM_MERCHANT_ID, invoiceUrl, isOverdue, toInvoiceView, toSubscriptionView } from './billing-views.js';
 import { InvoiceSettlement } from './invoice-settlement.js';
 
 const INVOICE_ID = /^inv_[A-Za-z0-9_-]{20}$/;
@@ -121,7 +121,7 @@ export class InvoicesService {
     const merchant = await this.prisma.merchant.findUniqueOrThrow({ where: { id: i.merchantId }, select: { country: true } });
     const page = invoiceUrl(this.env.CHECKOUT_APP_URL, id);
     const { session } = await this.checkout.create(
-      { merchantId: PLATFORM_MERCHANT_ID, mode: this.env.BILLING_CHECKOUT_MODE },
+      { merchantId: PLATFORM_MERCHANT_ID, accountId: PLATFORM_ACCOUNT_ID, mode: this.env.BILLING_CHECKOUT_MODE },
       {
         amount: Number(i.amount),
         currency: i.currency as Currency,

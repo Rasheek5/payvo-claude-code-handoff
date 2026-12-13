@@ -46,6 +46,8 @@ export interface CheckoutSessionView {
   id: string;
   object: 'checkout_session';
   mode: PaymentMode;
+  /** The merchant sub-account it belongs to (`acc_…`). */
+  accountId: string;
   status: CheckoutSessionStatus;
   /** Send the customer here. */
   url: string;

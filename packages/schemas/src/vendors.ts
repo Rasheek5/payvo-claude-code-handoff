@@ -94,9 +94,14 @@ export const vendorFeeSchema = z.object({
   fixed: z.string().trim().regex(/^\d{1,9}(?:\.\d{1,2})?$/, 'Use an amount like 0.30'),
   currency: currencySchema,
 });
-export const vendorFeesUpdateSchema = z.object({ fees: z.array(vendorFeeSchema).max(20) }).refine(
-  (b) => new Set(b.fees.map((f) => f.method)).size === b.fees.length,
-  { message: 'One fee per method', path: ['fees'] },
+/**
+ * A vendor's whole fee schedule: at most one fee per method and payment currency. A payment
+ * uses the fee for its own method and currency, so the fixed part is always in the payment's
+ * currency (owner decision 2026-12-13).
+ */
+export const vendorFeesUpdateSchema = z.object({ fees: z.array(vendorFeeSchema).max(60) }).refine(
+  (b) => new Set(b.fees.map((f) => `${f.method}:${f.currency}`)).size === b.fees.length,
+  { message: 'One fee per method and currency', path: ['fees'] },
 );
 export type VendorFeeInput = z.input<typeof vendorFeeSchema>;
 

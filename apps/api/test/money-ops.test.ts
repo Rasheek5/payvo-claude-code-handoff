@@ -160,7 +160,7 @@ describe('refunds', () => {
     await t.req('POST', `/admin/vendors/${stripe}/credentials`, { label: 'test', type: 'test', keyId: 'pk_test_1', secret: 'sk_test_AAAAAAAA', webhookSecret: STRIPE_WEBHOOK_SECRET }, root);
     const cred = await t.prisma.vendorCredential.findFirstOrThrow({ where: { vendorId: stripe } });
     const p = await t.prisma.payment.create({
-      data: { id: 'pay_stripe_refund', merchantId, mode: 'test', amount: 10_000, currency: 'SGD', country: 'SG', method: 'cards', status: 'succeeded', reference: 'stripe-1', idempotencyKey: 'stripe-1', requestHash: 'x', vendorId: stripe, vendorCredentialId: cred.id, vendorReference: 'pi_123', succeededAt: t.clock.now() },
+      data: { id: 'pay_stripe_refund', merchantId, accountId: (await t.prisma.merchantAccount.findFirstOrThrow({ where: { merchantId } })).id, mode: 'test', amount: 10_000, currency: 'SGD', country: 'SG', method: 'cards', status: 'succeeded', reference: 'stripe-1', idempotencyKey: 'stripe-1', requestHash: 'x', vendorId: stripe, vendorCredentialId: cred.id, vendorReference: 'pi_123', succeededAt: t.clock.now() },
     });
     t.vendorHttp.respond = () => ({ status: 503, body: '' });
     const r = await api('POST', '/v1/refunds', { paymentId: p.id }, 'refund-stripe');

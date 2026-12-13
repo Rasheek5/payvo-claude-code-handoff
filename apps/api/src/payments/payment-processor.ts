@@ -51,7 +51,7 @@ export class PaymentProcessor {
     const vendor = await this.prisma.vendor.findUniqueOrThrow({ where: { id: candidate.vendorId }, select: { id: true, adapter: true } });
     const [cred, fee] = await Promise.all([
       this.secrets.credentialFor(vendor.id, payment.mode),
-      this.prisma.vendorFee.findUnique({ where: { vendorId_method: { vendorId: vendor.id, method: payment.method } } }),
+      this.prisma.vendorFee.findUnique({ where: { vendorId_method_currency: { vendorId: vendor.id, method: payment.method, currency: payment.currency } } }),
     ]);
     // Both were checked by routing a moment ago; this covers a revoke in between.
     if (!cred || !fee) {

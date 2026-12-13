@@ -87,6 +87,14 @@ describe('route resolution and pay methods', () => {
 
     const none = await t.req('GET', '/admin/routing/resolve?country=MY&method=cards&currency=MYR', undefined, root);
     expect(none.body.skipped[0].reason).toBe('METHOD_DISABLED');
+
+    // A fee only counts for payments in its own currency.
+    await t.req('POST', '/admin/routing/rules', rule({ currency: 'USD', fallbackVendorId: null }), root);
+    const usd = await t.req('GET', '/admin/routing/resolve?country=SG&method=paynow&currency=USD', undefined, root);
+    expect(usd.body.skipped).toEqual([{ vendorId: stripe, name: 'Stripe', reason: 'VENDOR_NO_FEE' }]);
+    await t.req('PUT', `/admin/vendors/${stripe}/fees`, { fees: [{ method: 'paynow', percent: '1.5', fixed: '0', currency: 'SGD' }, { method: 'paynow', percent: '1.8', fixed: '0.10', currency: 'USD' }] }, root);
+    expect((await t.req('GET', '/admin/routing/resolve?country=SG&method=paynow&currency=USD', undefined, root)).body.candidates).toHaveLength(1);
+    await t.req('DELETE', `/admin/routing/rules/${(await t.prisma.routingRule.findFirstOrThrow({ where: { currency: 'USD' } })).id}`, undefined, root);
   });
 
   it('lists every country/method with enabled, active vendors and routing coverage', async () => {

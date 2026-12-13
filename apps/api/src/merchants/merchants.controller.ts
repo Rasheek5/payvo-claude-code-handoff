@@ -1,5 +1,7 @@
-import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import {
+  merchantAccountCreateSchema,
+  merchantAccountUpdateSchema,
   merchantApiKeyCreateSchema,
   merchantInviteBodySchema,
   merchantListQuerySchema,
@@ -10,6 +12,7 @@ import { actorFor } from '../auth/auth.service.js';
 import { CurrentAuth, RequirePermission, type AuthContext } from '../auth/guards.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
+import { MerchantAccountsService } from './merchant-accounts.service.js';
 import { MerchantApiKeysService } from './merchant-api-keys.service.js';
 import { MerchantInvitesService } from './merchant-invites.service.js';
 import { MerchantsService } from './merchants.service.js';
@@ -20,6 +23,7 @@ export class MerchantsController {
     private readonly invites: MerchantInvitesService,
     private readonly merchants: MerchantsService,
     private readonly apiKeys: MerchantApiKeysService,
+    private readonly accounts: MerchantAccountsService,
   ) {}
 
   @RequirePermission('merchants', 'view')
@@ -38,6 +42,35 @@ export class MerchantsController {
   @Get(':id')
   get(@Param('id') id: string) {
     return this.merchants.get(id);
+  }
+
+  @RequirePermission('merchants', 'view')
+  @Get(':id/accounts')
+  listAccounts(@Param('id') id: string) {
+    return this.accounts.list(id);
+  }
+
+  @RequirePermission('merchants', 'edit')
+  @Post(':id/accounts')
+  createAccount(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id') id: string,
+    @Body(new ZodPipe(merchantAccountCreateSchema)) body: z.output<typeof merchantAccountCreateSchema>,
+    @Meta() meta: RequestMeta,
+  ) {
+    return this.accounts.create(actorFor(auth.user), id, body, meta);
+  }
+
+  @RequirePermission('merchants', 'edit')
+  @Patch(':id/accounts/:accountId')
+  updateAccount(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id') id: string,
+    @Param('accountId') accountId: string,
+    @Body(new ZodPipe(merchantAccountUpdateSchema)) body: z.output<typeof merchantAccountUpdateSchema>,
+    @Meta() meta: RequestMeta,
+  ) {
+    return this.accounts.update(actorFor(auth.user), id, accountId, body, meta);
   }
 
   // API keys hand out access to a merchant's account, so they use the stricter apiKeys permission.

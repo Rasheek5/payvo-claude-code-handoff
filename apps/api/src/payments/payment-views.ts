@@ -12,6 +12,7 @@ import type {
 
 export const ADMIN_INCLUDE = {
   merchant: { select: { id: true, legalName: true } },
+  account: { select: { id: true, name: true } },
   vendor: { select: { id: true, name: true, adapter: true } },
 } as const;
 export type PaymentRow = Prisma.PaymentGetPayload<{ include: { vendor: { select: { adapter: true } } } }>;
@@ -24,6 +25,7 @@ export function toPaymentView(p: PaymentRow): PaymentView {
     id: p.id,
     object: 'payment',
     mode: p.mode,
+    accountId: p.accountId,
     amount: Number(p.amount),
     currency: p.currency as Currency,
     country: p.country as Country,
@@ -48,6 +50,7 @@ export function toAdminPaymentView(p: AdminPaymentRow): AdminPaymentView {
   return {
     ...toPaymentView(p),
     merchant: p.merchant,
+    account: p.account,
     vendor: p.vendor ? { id: p.vendor.id, name: p.vendor.name } : null,
     vendorReference: p.vendorReference,
     vendorFee:

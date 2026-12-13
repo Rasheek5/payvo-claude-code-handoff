@@ -116,7 +116,10 @@ export function SettlementsView({
                       {s.id}
                     </button>
                   </td>
-                  <td className="td-bold">{s.merchant.legalName}</td>
+                  <td className="td-bold">
+                    {s.merchant.legalName}
+                    <div className="td-sub">{s.account.name} account</div>
+                  </td>
                   <td className="td-sub nowrap">{billingDate(s.cutoffDate)}</td>
                   <td className="mono nowrap">{formatMoney(s.gross, s.currency)}</td>
                   <td className="mono nowrap money-neg">{s.refunds ? `−${formatMoney(s.refunds, s.currency)}` : '—'}</td>
@@ -246,6 +249,8 @@ function Breakdown({ s }: { s: SettlementView }) {
     <dl className="kv">
       <dt>Merchant</dt>
       <dd>{s.merchant.legalName}</dd>
+      <dt>Account</dt>
+      <dd>{s.account.name}</dd>
       <dt>Payments</dt>
       <dd className="mono">
         {formatMoney(s.gross, s.currency)} <span className="td-sub">({s.paymentCount})</span>

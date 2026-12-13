@@ -108,6 +108,31 @@ model Merchant {
   refunds               Refund[]
   settlements           Settlement[]
   mandates              Mandate[]
+  accounts              MerchantAccount[]
+}
+
+/// A merchant sub-account (e.g. one per store or brand). Each has its own API keys and payments,
+/// and may name one of the merchant's onboarding bank accounts for its payouts. Every merchant has
+/// exactly one default account; existing data was moved into it.
+model MerchantAccount {
+  id            String            @id
+  merchantId    String
+  merchant      Merchant          @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  name          String
+  isDefault     Boolean           @default(false)
+  /// Id of a bank account in the merchant's onboarding data; null = choose by currency.
+  bankAccountId String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  apiKeys       MerchantApiKey[]
+  payments      Payment[]
+  sessions      CheckoutSession[]
+  mandates      Mandate[]
+  refunds       Refund[]
+  settlements   Settlement[]
+
+  @@unique([merchantId, name])
+  @@index([merchantId, createdAt])
 }
 
 model MerchantUser {
@@ -266,11 +291,13 @@ model VendorFee {
   method     String
   /// Percentage, e.g. 2.9000 = 2.9 %.
   percent    Decimal  @db.Decimal(7, 4)
+  /// Fixed part in minor units of `currency`.
   fixedMinor BigInt
+  /// The payment currency this fee applies to (owner decision 2026-12-13: fees per method and currency).
   currency   String   @db.Char(3)
   updatedAt  DateTime @updatedAt
 
-  @@unique([vendorId, method])
+  @@unique([vendorId, method, currency])
 }
 
 model VendorHealthCheck {
@@ -348,18 +375,20 @@ enum DeliveryStatus {
 
 /// Merchant secret API key for /v1. Only a SHA-256 is stored; shown once.
 model MerchantApiKey {
-  id          String      @id @default(cuid())
+  id          String          @id @default(cuid())
   merchantId  String
-  merchant    Merchant    @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  merchant    Merchant        @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  accountId   String
+  account     MerchantAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
   label       String
   mode        PaymentMode
-  secretHash  String      @unique
-  last4       String      @db.Char(4)
+  secretHash  String          @unique
+  last4       String          @db.Char(4)
   lastUsedAt  DateTime?
   revokedAt   DateTime?
   revokedById String?
   createdById String
-  createdAt   DateTime    @default(now())
+  createdAt   DateTime        @default(now())
 
   @@index([merchantId, createdAt])
 }
@@ -367,68 +396,71 @@ model MerchantApiKey {
 /// A payment. Vendor fee fields are copied from the fee schedule when the vendor accepts the
 /// payment and are never recalculated (CLAUDE.md hard rule). No card data is ever stored.
 model Payment {
-  id                     String           @id
+  id                     String            @id
   merchantId             String
-  merchant               Merchant         @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  merchant               Merchant          @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  accountId              String
+  account                MerchantAccount   @relation(fields: [accountId], references: [id], onDelete: Restrict)
   mode                   PaymentMode
   amount                 BigInt
-  currency               String           @db.Char(3)
-  country                String           @db.Char(2)
+  currency               String            @db.Char(3)
+  country                String            @db.Char(2)
   method                 String
-  status                 PaymentStatus    @default(created)
+  status                 PaymentStatus     @default(created)
   reference              String
   description            String?
   customerEmail          String?
   returnUrl              String?
-  metadata               Json             @default("{}")
+  metadata               Json              @default("{}")
   idempotencyKey         String
   requestHash            String
   vendorId               String?
-  vendor                 Vendor?          @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  vendor                 Vendor?           @relation(fields: [vendorId], references: [id], onDelete: Restrict)
   vendorCredentialId     String?
   vendorReference        String?
   /// Encrypted (SecretBox). Lets hosted checkout complete the payment at the vendor.
   encryptedClientSecret  String?
   vendorFee              BigInt?
-  vendorFeeCurrency      String?          @db.Char(3)
+  vendorFeeCurrency      String?           @db.Char(3)
   /// Percent, e.g. 2.9000.
-  vendorFeeRate          Decimal?         @db.Decimal(7, 4)
+  vendorFeeRate          Decimal?          @db.Decimal(7, 4)
   vendorFeeFixed         BigInt?
-  vendorFeeFixedCurrency String?          @db.Char(3)
+  vendorFeeFixedCurrency String?           @db.Char(3)
   failureCode            String?
   failureMessage         String?
   checkoutSessionId      String?
-  checkoutSession        CheckoutSession? @relation(fields: [checkoutSessionId], references: [id], onDelete: Restrict)
+  checkoutSession        CheckoutSession?  @relation(fields: [checkoutSessionId], references: [id], onDelete: Restrict)
   /// Last status refresh from the vendor (throttles checkout "sync" calls).
   vendorSyncedAt         DateTime?
   /// Set with status succeeded; settlement cut-offs use it.
   succeededAt            DateTime?
   /// Minor units of pending + succeeded refunds (guarded by a row lock when refunding).
-  amountRefunded         BigInt           @default(0)
+  amountRefunded         BigInt            @default(0)
   mandateId              String?
-  mandate                Mandate?         @relation(fields: [mandateId], references: [id], onDelete: Restrict)
+  mandate                Mandate?          @relation(fields: [mandateId], references: [id], onDelete: Restrict)
   settlementId           String?
-  settlement             Settlement?      @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+  settlement             Settlement?       @relation(fields: [settlementId], references: [id], onDelete: Restrict)
   /// Risk rules that matched at creation (sum of scores, capped at 100).
   riskScore              Int?
   riskAction             RiskAction?
-  riskRuleIds            String[]         @default([])
+  riskRuleIds            String[]          @default([])
   /// Rule names when they matched (rules can be renamed or deleted later).
-  riskRuleNames          String[]         @default([])
-  riskNewCustomer        Boolean          @default(false)
+  riskRuleNames          String[]          @default([])
+  riskNewCustomer        Boolean           @default(false)
   reviewStatus           RiskReviewStatus?
   reviewedById           String?
   reviewedByName         String?
   reviewedAt             DateTime?
   reviewNote             String?
-  createdAt              DateTime         @default(now())
-  updatedAt              DateTime         @updatedAt
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
   attempts               PaymentAttempt[]
   refunds                Refund[]
 
-  @@unique([merchantId, mode, idempotencyKey])
+  @@unique([accountId, mode, idempotencyKey])
   @@unique([vendorId, vendorReference])
   @@index([merchantId, mode, createdAt])
+  @@index([accountId, mode, createdAt])
   @@index([checkoutSessionId])
   @@index([mode, createdAt])
   @@index([customerEmail, createdAt])
@@ -532,6 +564,8 @@ model CheckoutSession {
   id             String                @id
   merchantId     String
   merchant       Merchant              @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  accountId      String
+  account        MerchantAccount       @relation(fields: [accountId], references: [id], onDelete: Restrict)
   mode           PaymentMode
   status         CheckoutSessionStatus @default(open)
   amount         BigInt
@@ -558,7 +592,7 @@ model CheckoutSession {
   updatedAt      DateTime              @updatedAt
   payments       Payment[]
 
-  @@unique([merchantId, mode, idempotencyKey])
+  @@unique([accountId, mode, idempotencyKey])
   @@index([status, expiresAt])
   @@index([invoiceId])
 }
@@ -773,20 +807,22 @@ enum RefundStatus {
 }
 
 model Refund {
-  id                 String       @id
+  id                 String          @id
   merchantId         String
-  merchant           Merchant     @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  merchant           Merchant        @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  accountId          String
+  account            MerchantAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
   mode               PaymentMode
   paymentId          String
-  payment            Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  payment            Payment         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   amount             BigInt
-  currency           String       @db.Char(3)
-  status             RefundStatus @default(pending)
+  currency           String          @db.Char(3)
+  status             RefundStatus    @default(pending)
   reason             String
   note               String?
-  metadata           Json         @default("{}")
+  metadata           Json            @default("{}")
   vendorId           String?
-  vendor             Vendor?      @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  vendor             Vendor?         @relation(fields: [vendorId], references: [id], onDelete: Restrict)
   vendorCredentialId String?
   vendorReference    String?
   failureCode        String?
@@ -797,15 +833,15 @@ model Refund {
   createdByKeyId     String?
   createdByAdminId   String?
   /// Vendor calls that failed temporarily; retried until MAX_REFUND_ATTEMPTS.
-  attempts           Int          @default(0)
+  attempts           Int             @default(0)
   nextAttemptAt      DateTime?
   succeededAt        DateTime?
   settlementId       String?
-  settlement         Settlement?  @relation(fields: [settlementId], references: [id], onDelete: Restrict)
-  createdAt          DateTime     @default(now())
-  updatedAt          DateTime     @updatedAt
+  settlement         Settlement?     @relation(fields: [settlementId], references: [id], onDelete: Restrict)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
 
-  @@unique([merchantId, mode, idempotencyKey])
+  @@unique([accountId, mode, idempotencyKey])
   @@unique([vendorId, vendorReference])
   @@index([paymentId])
   @@index([status, nextAttemptAt])
@@ -824,6 +860,8 @@ model Settlement {
   id            String           @id
   merchantId    String
   merchant      Merchant         @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  accountId     String
+  account       MerchantAccount  @relation(fields: [accountId], references: [id], onDelete: Restrict)
   mode          PaymentMode
   currency      String           @db.Char(3)
   status        SettlementStatus @default(pending)
@@ -852,7 +890,7 @@ model Settlement {
   payments      Payment[]
   refundLines   Refund[]
 
-  @@unique([merchantId, mode, currency, cutoffDate])
+  @@unique([accountId, mode, currency, cutoffDate])
   @@index([status, createdAt])
 }
 
@@ -866,24 +904,26 @@ enum MandateStatus {
 
 /// eGIRO / NACH direct debit authorisation. The id is the capability for the hosted page.
 model Mandate {
-  id                 String        @id
+  id                 String          @id
   merchantId         String
-  merchant           Merchant      @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  merchant           Merchant        @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  accountId          String
+  account            MerchantAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
   mode               PaymentMode
   method             String
-  status             MandateStatus @default(pending)
-  currency           String        @db.Char(3)
+  status             MandateStatus   @default(pending)
+  currency           String          @db.Char(3)
   maxAmount          BigInt
   frequency          String
   reference          String
   description        String?
   customerEmail      String
   customerName       String?
-  validUntil         DateTime?     @db.Date
+  validUntil         DateTime?       @db.Date
   returnUrl          String?
-  metadata           Json          @default("{}")
+  metadata           Json            @default("{}")
   vendorId           String?
-  vendor             Vendor?       @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  vendor             Vendor?         @relation(fields: [vendorId], references: [id], onDelete: Restrict)
   vendorCredentialId String?
   vendorReference    String?
   bank               String?
@@ -896,11 +936,11 @@ model Mandate {
   activatedAt        DateTime?
   canceledAt         DateTime?
   cancelReason       String?
-  createdAt          DateTime      @default(now())
-  updatedAt          DateTime      @updatedAt
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
   payments           Payment[]
 
-  @@unique([merchantId, mode, idempotencyKey])
+  @@unique([accountId, mode, idempotencyKey])
   @@unique([vendorId, vendorReference])
   @@index([status, authoriseBy])
   @@index([createdAt])

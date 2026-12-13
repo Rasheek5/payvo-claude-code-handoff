@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   CURRENCIES,
   COUNTRY_CURRENCY,
@@ -13,14 +13,19 @@ import { fieldErrors } from '@payvo/ui/auth';
 import { useApiAction } from '@/lib/use-api-action';
 
 interface Row {
+  /** Stable React key: rows can be added and removed. */
+  key: number;
   method: PaymentMethod;
-  priced: boolean;
+  currency: Currency;
   percent: string;
   fixed: string;
-  currency: Currency;
 }
 
-/** One row per supported method; unticked rows have no fee configured. The whole schedule is saved at once. */
+/**
+ * The vendor's fees, one row per method and payment currency (owner decision 2026-12-13): a
+ * payment uses the fee for its own method and currency, so the fixed part is always in the
+ * payment's currency. The whole schedule is saved at once.
+ */
 export function FeesTab({
   vendor,
   editable,
@@ -31,126 +36,166 @@ export function FeesTab({
   notify: (msg: string) => void;
 }) {
   const run = useApiAction();
-  const defaultCurrency = COUNTRY_CURRENCY[vendor.countries[0] ?? 'SG'];
-  const [rows, setRows] = useState<Row[]>(() =>
-    vendor.methods.map((method) => {
-      const fee = vendor.fees.find((f) => f.method === method);
-      return fee
-        ? { ...fee, priced: true }
-        : { method, priced: false, percent: '', fixed: '0', currency: defaultCurrency };
-    }),
-  );
+  // The vendor's local currencies first, then the rest (e.g. USD routes).
+  const local = [...new Set(vendor.countries.map((c) => COUNTRY_CURRENCY[c]))];
+  const currencies = [...local, ...CURRENCIES.filter((c) => !local.includes(c))];
+  const [rows, setRows] = useState<Row[]>(() => vendor.fees.map((f, i) => ({ ...f, key: i })));
+  const nextKey = useRef(vendor.fees.length);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const update = (i: number, patch: Partial<Row>) =>
-    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  const priced = rows.filter((r) => r.priced);
+  const update = (key: number, patch: Partial<Row>) =>
+    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+
+  /**
+   * Adds the next method/currency pair without a fee (every method in local currencies first),
+   * so a new row never starts as a duplicate.
+   */
+  function addRow() {
+    const used = new Set(rows.map((r) => `${r.method}:${r.currency}`));
+    for (const currency of currencies)
+      for (const method of vendor.methods)
+        if (!used.has(`${method}:${currency}`))
+          return setRows((rs) => [
+            ...rs,
+            { key: nextKey.current++, method, currency, percent: '', fixed: '0' },
+          ]);
+  }
 
   async function save() {
     setBusy(true);
     setErrors({});
+    setFormError(null);
     const res = await run('PUT', `/admin/vendors/${vendor.id}/fees`, {
-      fees: priced.map(({ method, percent, fixed, currency }) => ({
+      fees: rows.map(({ method, currency, percent, fixed }) => ({
         method,
+        currency,
         percent,
         fixed,
-        currency,
       })),
     });
     setBusy(false);
     if (res.ok) return notify('Fee schedule saved');
-    // Errors refer to positions in the submitted (priced-only) list; map them back to methods.
-    const byIndex = fieldErrors(res.error);
+    // Errors refer to row positions ("fees.2.percent"); map them to row keys.
     const mapped: Record<string, string> = {};
-    for (const [path, msg] of Object.entries(byIndex)) {
+    for (const [path, msg] of Object.entries(fieldErrors(res.error))) {
       const m = /^fees\.(\d+)\.(\w+)$/.exec(path);
-      if (m) mapped[`${priced[Number(m[1])]!.method}.${m[2]}`] = msg;
+      const row = m && rows[Number(m[1])];
+      if (row) mapped[`${row.key}.${m[2]}`] = msg;
+      else setFormError(msg);
     }
     setErrors(mapped);
-    if (!Object.keys(mapped).length) notify(res.error.message);
+    if (res.error.code !== 'VALIDATION_FAILED') setFormError(res.error.message);
   }
 
   return (
     <Card
       title="Fee schedule"
-      subtitle="What this vendor charges Payvo. Each transaction stores the fee in effect when it's processed, so edits never change past transactions."
+      subtitle="What this vendor charges Payvo, per method and payment currency. Each transaction stores the fee in effect when it's processed, so edits never change past transactions."
     >
       <div className="tbl-wrap">
         <table className="tbl">
           <thead>
             <tr>
               <th>Method</th>
+              <th>Payments in</th>
               <th>Percent</th>
               <th>Fixed</th>
-              <th>Currency</th>
+              <th aria-label="Actions" />
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => (
-              <tr key={r.method}>
-                <td>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={r.priced}
+            {rows.map((r, i) => {
+              const name = `${r.method} ${r.currency}`;
+              return (
+                <tr key={r.key}>
+                  <td>
+                    <select
+                      className="cell-input"
+                      value={r.method}
                       disabled={!editable}
-                      onChange={(e) => update(i, { priced: e.target.checked })}
-                      aria-label={`Charge a fee for ${PAYMENT_METHOD_INFO[r.method].label}`}
+                      onChange={(e) => update(r.key, { method: e.target.value as PaymentMethod })}
+                      aria-label={`Fee ${i + 1} method`}
+                    >
+                      {vendor.methods.map((m) => (
+                        <option key={m} value={m}>
+                          {PAYMENT_METHOD_INFO[m].label}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <select
+                      className="cell-input"
+                      value={r.currency}
+                      disabled={!editable}
+                      onChange={(e) => update(r.key, { currency: e.target.value as Currency })}
+                      aria-label={`${name} currency`}
+                    >
+                      {currencies.map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <Cell
+                      value={r.percent}
+                      suffix="%"
+                      placeholder="2.9"
+                      disabled={!editable}
+                      error={errors[`${r.key}.percent`]}
+                      onChange={(percent) => update(r.key, { percent })}
+                      label={`${name} percent`}
                     />
-                    <span className="td-bold">{PAYMENT_METHOD_INFO[r.method].label}</span>
-                  </label>
-                </td>
-                <td>
-                  <Cell
-                    value={r.percent}
-                    suffix="%"
-                    placeholder="2.9"
-                    disabled={!editable || !r.priced}
-                    error={errors[`${r.method}.percent`]}
-                    onChange={(percent) => update(i, { percent })}
-                    label={`${r.method} percent`}
-                  />
-                </td>
-                <td>
-                  <Cell
-                    value={r.fixed}
-                    placeholder="0.30"
-                    disabled={!editable || !r.priced}
-                    error={errors[`${r.method}.fixed`]}
-                    onChange={(fixed) => update(i, { fixed })}
-                    label={`${r.method} fixed fee`}
-                  />
-                </td>
-                <td>
-                  <select
-                    className="cell-input"
-                    value={r.currency}
-                    disabled={!editable || !r.priced}
-                    onChange={(e) => update(i, { currency: e.target.value as Currency })}
-                    aria-label={`${r.method} fee currency`}
-                  >
-                    {CURRENCIES.map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
-                </td>
-              </tr>
-            ))}
+                  </td>
+                  <td>
+                    <Cell
+                      value={r.fixed}
+                      suffix={r.currency}
+                      placeholder="0.30"
+                      disabled={!editable}
+                      error={errors[`${r.key}.fixed`]}
+                      onChange={(fixed) => update(r.key, { fixed })}
+                      label={`${name} fixed fee`}
+                    />
+                  </td>
+                  <td className="td-actions">
+                    {editable && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Remove ${name} fee`}
+                        onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
+                      >
+                        ✕
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={4} className="tbl-empty">
-                  This vendor has no payment methods yet.
+                <td colSpan={5} className="tbl-empty">
+                  {vendor.methods.length === 0
+                    ? 'This vendor has no payment methods yet.'
+                    : 'No fees yet. Payments are only routed to this vendor in currencies it has a fee for.'}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
-      {editable && rows.length > 0 && (
+      {formError && (
+        <div className="cell-err" style={{ padding: '0 1.25rem' }}>
+          {formError}
+        </div>
+      )}
+      {editable && vendor.methods.length > 0 && (
         <div className="card-foot">
-          <span className="card-foot-info">
-            {priced.length} of {rows.length} methods priced
-          </span>
+          <Button size="sm" variant="default" onClick={addRow}>
+            + Add fee
+          </Button>
           <Button size="sm" loading={busy} onClick={() => void save()}>
             Save fees
           </Button>

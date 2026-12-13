@@ -57,6 +57,8 @@ export interface RefundView {
   id: string;
   object: 'refund';
   mode: PaymentMode;
+  /** The merchant sub-account it belongs to (`acc_…`). */
+  accountId: string;
   paymentId: string;
   amount: number;
   currency: Currency;
@@ -86,6 +88,7 @@ export type AdminRefundQuery = z.infer<typeof adminRefundQuerySchema>;
 
 export interface AdminRefundView extends RefundView {
   merchant: { id: string; legalName: string };
+  account: { id: string; name: string };
   vendor: { id: string; name: string } | null;
   vendorReference: string | null;
   /** Who asked for it: the merchant's API key, or a staff member's name. */

@@ -3,6 +3,7 @@ import {
   paymentModeSchema,
   paymentStatusSchema,
   type AdminPaymentPage,
+  type MerchantAccountList,
   type MerchantApiKeyView,
   type MerchantDetail,
   type WebhookEndpointView,
@@ -15,7 +16,7 @@ import { MERCHANT_TABS, parseMerchantTab } from './tabs';
 
 export const metadata: Metadata = { title: 'Merchant' };
 
-type Search = { tab?: string; mode?: string; status?: string; cursor?: string };
+type Search = { tab?: string; mode?: string; status?: string; accountId?: string; cursor?: string };
 
 export default async function MerchantPage({
   params,
@@ -38,20 +39,37 @@ export default async function MerchantPage({
     const filters = {
       mode: paymentModeSchema.safeParse(search.mode).data,
       status: paymentStatusSchema.safeParse(search.status).data,
+      accountId: search.accountId,
       cursor: search.cursor,
     };
     const qs = new URLSearchParams({ merchantId: id, limit: '25' });
     for (const [k, v] of Object.entries(filters)) if (v) qs.set(k, v);
+    const [page, accounts] = await Promise.all([
+      serverGet<AdminPaymentPage>(`/admin/payments?${qs}`),
+      serverGet<MerchantAccountList>(`/admin/merchants/${mid}/accounts`),
+    ]);
     data = {
       tab,
       filters,
-      page: await serverGet<AdminPaymentPage>(`/admin/payments?${qs}`),
+      page,
+      accounts: accounts.data.map((a) => ({ id: a.id, name: a.name })),
       refunds: canEdit(me, 'refunds') ? 'edit' : canView(me, 'refunds') ? 'view' : 'none',
     };
-  } else if (tab === 'api-keys') {
+  } else if (tab === 'accounts') {
     data = {
       tab,
-      keys: await serverGet<MerchantApiKeyView[]>(`/admin/merchants/${mid}/api-keys`),
+      list: await serverGet<MerchantAccountList>(`/admin/merchants/${mid}/accounts`),
+      editable: canEdit(me, 'merchants'),
+    };
+  } else if (tab === 'api-keys') {
+    const [keys, accounts] = await Promise.all([
+      serverGet<MerchantApiKeyView[]>(`/admin/merchants/${mid}/api-keys`),
+      serverGet<MerchantAccountList>(`/admin/merchants/${mid}/accounts`),
+    ]);
+    data = {
+      tab,
+      keys,
+      accounts: accounts.data.map((a) => ({ id: a.id, name: a.name })),
       editable: canEdit(me, 'apiKeys'),
     };
   } else if (tab === 'webhooks') {

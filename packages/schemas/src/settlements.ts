@@ -43,6 +43,8 @@ export interface SettlementBankSummary {
 export interface SettlementView {
   id: string;
   merchant: { id: string; legalName: string };
+  /** One payout per merchant sub-account, mode and currency. */
+  account: { id: string; name: string };
   mode: PaymentMode;
   currency: Currency;
   status: SettlementStatus;

@@ -29,7 +29,10 @@ const ENTITY = 'Vendor';
 const STATS_WINDOW_DAYS = 30;
 const RECENT_CHECKS = 20;
 const MERCHANTS_SHOWN = 50;
-const INCLUDE = { fees: { orderBy: { method: 'asc' } }, credentials: { select: { revokedAt: true } } } as const;
+const INCLUDE = {
+  fees: { orderBy: [{ method: 'asc' }, { currency: 'asc' }] },
+  credentials: { select: { revokedAt: true } },
+} satisfies Prisma.VendorInclude;
 
 /** Vendors: records, capabilities (countries/methods), status and fee schedule. Credentials live in VendorCredentialsService. */
 @Injectable()

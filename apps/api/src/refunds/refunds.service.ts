@@ -16,6 +16,7 @@ import {
 import type { z } from 'zod';
 import type { Actor } from '../audit/audit.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { idempotencyKeyOf, ownedBy, type AccountScope } from '../common/account-scope.js';
 import { canonicalJson } from '../common/canonical-json.js';
 import { Clock } from '../common/clock.js';
 import { addDays } from '../common/dates.js';
@@ -42,9 +43,8 @@ const SYNC_MINUTES = 15;
 const LEASE_MINUTES = 5;
 const DUE_BATCH = 50;
 
-interface Requester {
-  merchantId: string;
-  mode: 'test' | 'live';
+/** Who asks for the refund: the payment's own account (API key or admin). */
+interface Requester extends AccountScope {
   keyId?: string;
   adminId?: string;
   idempotencyKey?: string;
@@ -74,7 +74,7 @@ export class RefundsService {
 
   // ── merchant API ──
 
-  /** POST /v1/refunds. Idempotent per (merchant, mode, Idempotency-Key), like payments. */
+  /** POST /v1/refunds. Idempotent per (account, mode, Idempotency-Key), like payments. */
   async create(caller: MerchantCaller, input: CreateInput, idempotencyKey: string): Promise<{ refund: RefundView; replayed: boolean }> {
     const requestHash = this.crypto.sha256(canonicalJson(input));
     const existing = await this.findByKey(caller, idempotencyKey);
@@ -93,17 +93,17 @@ export class RefundsService {
     return { refund: toRefundView(await this.execute(refund.id)), replayed: false };
   }
 
-  async get(caller: Pick<MerchantCaller, 'merchantId' | 'mode'>, id: string): Promise<RefundView> {
-    const r = await this.prisma.refund.findFirst({ where: { id, merchantId: caller.merchantId, mode: caller.mode } });
+  async get(caller: AccountScope, id: string): Promise<RefundView> {
+    const r = await this.prisma.refund.findFirst({ where: { id, ...ownedBy(caller) } });
     if (!r) throw notFound('Refund');
     return toRefundView(r);
   }
 
-  async list(caller: Pick<MerchantCaller, 'merchantId' | 'mode'>, q: RefundListQuery): Promise<RefundList> {
-    const where = { merchantId: caller.merchantId, mode: caller.mode, ...(q.paymentId ? { paymentId: q.paymentId } : {}) };
+  async list(caller: AccountScope, q: RefundListQuery): Promise<RefundList> {
+    const where = { ...ownedBy(caller), ...(q.paymentId ? { paymentId: q.paymentId } : {}) };
     let cursor = {};
     if (q.startingAfter) {
-      const owned = await this.prisma.refund.findFirst({ where: { id: q.startingAfter, merchantId: caller.merchantId, mode: caller.mode }, select: { id: true } });
+      const owned = await this.prisma.refund.findFirst({ where: { id: q.startingAfter, ...ownedBy(caller) }, select: { id: true } });
       if (!owned) throw apiError(400, 'VALIDATION_FAILED', 'Unknown startingAfter refund');
       cursor = { cursor: { id: q.startingAfter }, skip: 1 };
     }
@@ -115,7 +115,7 @@ export class RefundsService {
 
   /** Admin → payment → Refund. Same rules as the API; audited. */
   async createForAdmin(paymentId: string, input: AdminInput, actor: Actor, meta: RequestMeta): Promise<AdminRefundView> {
-    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { merchantId: true, mode: true } });
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { merchantId: true, accountId: true, mode: true } });
     if (!payment) throw notFound('Payment');
     const refund = await this.reserve(paymentId, input, { ...payment, adminId: actor.id ?? undefined }, {}, async (tx, r) =>
       this.audit.record(
@@ -272,15 +272,14 @@ export class RefundsService {
   ): Promise<Refund> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 FROM "Payment" WHERE "id" = ${paymentId} FOR UPDATE`;
-      const payment = await tx.payment.findFirst({ where: { id: paymentId, merchantId: by.merchantId, mode: by.mode } });
+      const payment = await tx.payment.findFirst({ where: { id: paymentId, ...ownedBy(by) } });
       if (!payment) throw notFound('Payment');
       const amount = this.refundableAmount(payment, input.amount);
       const now = this.clock.now();
       const refund = await tx.refund.create({
         data: {
           id: publicId('re'),
-          merchantId: payment.merchantId,
-          mode: payment.mode,
+          ...ownedBy(payment),
           paymentId,
           amount,
           currency: payment.currency,
@@ -319,8 +318,8 @@ export class RefundsService {
     return amount;
   }
 
-  private findByKey(caller: Pick<MerchantCaller, 'merchantId' | 'mode'>, idempotencyKey: string) {
-    return this.prisma.refund.findUnique({ where: { merchantId_mode_idempotencyKey: { merchantId: caller.merchantId, mode: caller.mode, idempotencyKey } } });
+  private findByKey(caller: AccountScope, idempotencyKey: string) {
+    return this.prisma.refund.findUnique({ where: idempotencyKeyOf(caller, idempotencyKey) });
   }
 
   private replay(existing: Refund, requestHash: string): RefundView {

@@ -13,6 +13,7 @@ import { isoDay } from '../common/dates.js';
 
 export const MANDATE_INCLUDE = {
   merchant: { select: { id: true, legalName: true } },
+  account: { select: { id: true, name: true } },
   vendor: { select: { id: true, name: true, adapter: true } },
 } as const;
 export type MandateRow = Prisma.MandateGetPayload<{ include: typeof MANDATE_INCLUDE }>;
@@ -24,6 +25,7 @@ export function toMandateView(m: MandateRow, checkoutAppUrl: string): MandateVie
   return {
     id: m.id,
     object: 'mandate',
+    accountId: m.accountId,
     mode: m.mode,
     method: m.method as MandateMethod,
     status: m.status,
@@ -56,6 +58,7 @@ export function toAdminMandateView(m: MandateRow, checkoutAppUrl: string, charge
   return {
     ...toMandateView(m, checkoutAppUrl),
     merchant: m.merchant,
+    account: m.account,
     vendor: m.vendor ? { id: m.vendor.id, name: m.vendor.name } : null,
     vendorReference: m.vendorReference,
     bank: bankName(m),

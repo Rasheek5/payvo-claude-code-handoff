@@ -100,7 +100,10 @@ export function MandatesView({
                     {m.id}
                     <div className="td-sub">{m.reference}</div>
                   </td>
-                  <td className="td-bold">{m.merchant.legalName}</td>
+                  <td className="td-bold">
+                    {m.merchant.legalName}
+                    <div className="td-sub">{m.account.name} account</div>
+                  </td>
                   <td className="td-sub">
                     {m.customerName ?? m.customerEmail}
                     {m.customerName && <div>{m.customerEmail}</div>}

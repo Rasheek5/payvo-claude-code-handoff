@@ -16,7 +16,7 @@ Conventions as in [phase-1-auth.md](phase-1-auth.md). Every route needs an admin
 | POST | /admin/vendors | edit | `{name, slug, adapter: 'stripe'\|'razorpay', countries[], methods[], notes?}` | 201 `VendorDetail` (status `DRAFT`) · 409 `SLUG_TAKEN` |
 | GET | /admin/vendors/:id | view | – | `VendorDetail` (+ credentials, fees, recent checks, routing rules using it, webhook URL) |
 | PATCH | /admin/vendors/:id | edit | `{name?, countries?, methods?, notes?, status?}` | `VendorDetail` |
-| PUT | /admin/vendors/:id/fees | edit | `{fees: [{method, percent: "2.9", fixed: "0.30", currency}]}` | `VendorDetail` — replaces the whole schedule |
+| PUT | /admin/vendors/:id/fees | edit | `{fees: [{method, percent: "2.9", fixed: "0.30", currency}]}` | `VendorDetail` — replaces the whole schedule. One fee per **method and payment currency** (2026-12-13): a payment uses the fee in its own currency, so the fixed part is always deducted in full; routing skips a vendor with no fee in the payment currency (`VENDOR_NO_FEE`) |
 | POST | /admin/vendors/:id/credentials | edit | `{label, type: live\|test\|sandbox, keyId, secret, webhookSecret?}` | 201 `VendorDetail` · 422 `CREDENTIAL_FORMAT` |
 | POST | /admin/vendors/:id/credentials/:cid/revoke | edit | – | `VendorDetail` |
 | POST | /admin/vendors/:id/credentials/:cid/check | edit | – | `HealthCheckView` — "Test connection" (recorded) |

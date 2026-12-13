@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Country } from './common.js';
+import type { Currency } from './money.js';
 import { paymentModeSchema, type PaymentMode } from './payments.js';
 
 export const merchantStatusSchema = z.enum(['INVITED', 'EMAIL_OPENED', 'IN_PROGRESS', 'PENDING_REVIEW', 'APPROVED', 'REJECTED']);
@@ -24,7 +25,17 @@ export interface MerchantSummary {
   ownerEmail: string | null;
   /** Current subscription plan (Phase 7); null before approval or without a subscription. */
   plan: { id: string; name: string; custom: boolean } | null;
+  /** Succeeded payment volume to date per mode and currency, largest first (no FX: never summed across currencies). */
+  volume: Record<PaymentMode, VolumeLine[]>;
+  /** Number of sub-accounts (at least 1: the default account). */
+  accountCount: number;
   createdAt: string;
+}
+
+export interface VolumeLine {
+  currency: Currency;
+  /** Minor units. */
+  amount: number;
 }
 
 export interface MerchantDetail extends MerchantSummary {
@@ -33,10 +44,55 @@ export interface MerchantDetail extends MerchantSummary {
   stats: { payments: number; succeeded: number; live: number; test: number };
 }
 
+/**
+ * Merchant sub-accounts (owner decision 2026-12-13), e.g. one per store or brand. Each has its own
+ * API keys and payments; a payout goes to the account's linked bank account when it names one.
+ */
+export const ACCOUNT_ID_PATTERN = /^acc_[A-Za-z0-9_-]{6,40}$/;
+const accountName = z.string().trim().min(1, 'Required').max(60);
+/** One of the merchant's onboarding bank account ids, or null to choose by payout currency. */
+const bankAccountIdField = z.string().regex(/^[A-Za-z0-9_-]{6,40}$/).nullable();
+
+export const merchantAccountCreateSchema = z.object({ name: accountName, bankAccountId: bankAccountIdField.default(null) });
+export type MerchantAccountCreate = z.input<typeof merchantAccountCreateSchema>;
+export const merchantAccountUpdateSchema = z
+  .object({ name: accountName.optional(), bankAccountId: bankAccountIdField.optional() })
+  .refine((b) => b.name !== undefined || b.bankAccountId !== undefined, 'Nothing to update');
+export type MerchantAccountUpdate = z.input<typeof merchantAccountUpdateSchema>;
+
+/** One of the merchant's onboarding bank accounts, as offered for an account's payouts. */
+export interface PayoutBankOption {
+  id: string;
+  bankName: string;
+  currency: Currency;
+  last4: string;
+  primary: boolean;
+}
+
+export interface MerchantAccountView {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  /** The linked payout bank account; null = chosen by payout currency (primary first). */
+  bank: PayoutBankOption | null;
+  keys: { active: number };
+  payments: Record<PaymentMode, number>;
+  volume: Record<PaymentMode, VolumeLine[]>;
+  createdAt: string;
+}
+
+export interface MerchantAccountList {
+  data: MerchantAccountView[];
+  /** Bank accounts an account can be linked to. */
+  bankAccounts: PayoutBankOption[];
+}
+
 /** Merchant API keys (`pvsk_test_…` / `pvsk_live_…`): issued by admins until merchants get a dashboard. */
 export const merchantApiKeyCreateSchema = z.object({
   label: z.string().trim().min(1, 'Required').max(80),
   mode: paymentModeSchema,
+  /** The sub-account the key acts for; defaults to the merchant's default account. */
+  accountId: z.string().regex(ACCOUNT_ID_PATTERN, 'Choose an account').optional(),
 });
 export type MerchantApiKeyCreate = z.input<typeof merchantApiKeyCreateSchema>;
 
@@ -45,6 +101,7 @@ export interface MerchantApiKeyView {
   label: string;
   mode: PaymentMode;
   maskedKey: string;
+  account: { id: string; name: string };
   status: 'active' | 'revoked';
   createdAt: string;
   createdBy: string | null;

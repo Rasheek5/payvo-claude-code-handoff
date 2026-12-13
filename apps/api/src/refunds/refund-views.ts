@@ -5,6 +5,7 @@ export type RefundRow = Prisma.RefundGetPayload<object>;
 
 export const ADMIN_REFUND_INCLUDE = {
   merchant: { select: { id: true, legalName: true } },
+  account: { select: { id: true, name: true } },
   vendor: { select: { id: true, name: true } },
 } as const;
 export type AdminRefundRow = Prisma.RefundGetPayload<{ include: typeof ADMIN_REFUND_INCLUDE }>;
@@ -14,6 +15,7 @@ export function toRefundView(r: RefundRow): RefundView {
   return {
     id: r.id,
     object: 'refund',
+    accountId: r.accountId,
     mode: r.mode,
     paymentId: r.paymentId,
     amount: Number(r.amount),
@@ -33,6 +35,7 @@ export function toAdminRefundView(r: AdminRefundRow, names: Map<string, string>)
   return {
     ...toRefundView(r),
     merchant: r.merchant,
+    account: r.account,
     vendor: r.vendor,
     vendorReference: r.vendorReference,
     initiatedBy: r.createdByAdminId

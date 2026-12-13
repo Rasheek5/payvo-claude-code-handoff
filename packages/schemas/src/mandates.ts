@@ -91,6 +91,8 @@ export interface MandateView {
   id: string;
   object: 'mandate';
   mode: PaymentMode;
+  /** The merchant sub-account it belongs to (`acc_…`). */
+  accountId: string;
   method: MandateMethod;
   status: MandateStatus;
   currency: Currency;
@@ -128,6 +130,7 @@ export type AdminMandateQuery = z.infer<typeof adminMandateQuerySchema>;
 
 export interface AdminMandateView extends MandateView {
   merchant: { id: string; legalName: string };
+  account: { id: string; name: string };
   vendor: { id: string; name: string } | null;
   vendorReference: string | null;
   bank: string | null;

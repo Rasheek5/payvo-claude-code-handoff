@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import type {
   AdminPaymentPage,
+  MerchantAccountList,
   MerchantApiKeyView,
   MerchantDetail,
   PaymentMode,
@@ -11,19 +12,33 @@ import type {
 import { Toast, initials, useToast } from '@payvo/ui';
 import { MerchantStatusPill } from '@/components/MerchantStatusPill';
 import type { RefundAccess } from '@/components/PaymentModal';
+import { AccountsTab } from './tabs/AccountsTab';
 import { ApiKeysTab } from './tabs/ApiKeysTab';
 import { OverviewTab } from './tabs/OverviewTab';
 import { PaymentsTab } from './tabs/PaymentsTab';
 import { WebhooksTab } from './tabs/WebhooksTab';
 import { MERCHANT_TABS, type MerchantTab } from './tabs';
 
-export type PaymentFilters = { mode?: PaymentMode; status?: PaymentStatus; cursor?: string };
+export type PaymentFilters = {
+  mode?: PaymentMode;
+  status?: PaymentStatus;
+  accountId?: string;
+  cursor?: string;
+};
+export type AccountOption = { id: string; name: string };
 
 /** What the server page loaded for the active tab. */
 export type TabData =
   | { tab: 'overview' }
-  | { tab: 'payments'; filters: PaymentFilters; page: AdminPaymentPage; refunds: RefundAccess }
-  | { tab: 'api-keys'; keys: MerchantApiKeyView[]; editable: boolean }
+  | {
+      tab: 'payments';
+      filters: PaymentFilters;
+      page: AdminPaymentPage;
+      accounts: AccountOption[];
+      refunds: RefundAccess;
+    }
+  | { tab: 'accounts'; list: MerchantAccountList; editable: boolean }
+  | { tab: 'api-keys'; keys: MerchantApiKeyView[]; accounts: AccountOption[]; editable: boolean }
   | { tab: 'webhooks'; endpoints: WebhookEndpointView[]; editable: boolean };
 
 export function MerchantDetailView({
@@ -67,6 +82,7 @@ export function MerchantDetailView({
           >
             {t.label}
             {t.id === 'payments' && <span className="tab-count">{m.stats.payments}</span>}
+            {t.id === 'accounts' && <span className="tab-count">{m.accountCount}</span>}
           </Link>
         ))}
       </nav>
@@ -77,11 +93,21 @@ export function MerchantDetailView({
           merchantId={m.id}
           page={data.page}
           filters={data.filters}
+          accounts={data.accounts}
           refunds={data.refunds}
         />
       )}
+      {data.tab === 'accounts' && (
+        <AccountsTab merchant={m} list={data.list} editable={data.editable} notify={showToast} />
+      )}
       {data.tab === 'api-keys' && (
-        <ApiKeysTab merchant={m} keys={data.keys} editable={data.editable} notify={showToast} />
+        <ApiKeysTab
+          merchant={m}
+          keys={data.keys}
+          accounts={data.accounts}
+          editable={data.editable}
+          notify={showToast}
+        />
       )}
       {data.tab === 'webhooks' && (
         <WebhooksTab

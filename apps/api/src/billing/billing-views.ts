@@ -11,6 +11,8 @@ import {
 
 /** Payvo's own billing account (seeded by the billing migration). */
 export const PLATFORM_MERCHANT_ID = 'payvo_platform';
+/** Its default account (created by the merchant_accounts migration as `acc_<merchantId>`). */
+export const PLATFORM_ACCOUNT_ID = 'acc_payvo_platform';
 
 /** Hosted invoice page. */
 export const invoiceUrl = (checkoutAppUrl: string, id: string) => `${checkoutAppUrl.replace(/\/$/, '')}/i/${id}`;

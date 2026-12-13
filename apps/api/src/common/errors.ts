@@ -42,7 +42,9 @@ export type ErrorCode =
   | 'SUBSCRIPTION_EXISTS'
   | 'MANDATE_UNUSABLE'
   | 'REFUND_NOT_ALLOWED'
-  | 'REFUND_TOO_LARGE';
+  | 'REFUND_TOO_LARGE'
+  | 'NAME_TAKEN'
+  | 'LIMIT_REACHED';
 
 export function apiError(
   status: number,

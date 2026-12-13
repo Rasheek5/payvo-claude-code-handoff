@@ -79,7 +79,7 @@ export class RoutingService {
 
   /**
    * Vendors to try for a payment, in order. A vendor is usable when it is ACTIVE, holds an active
-   * credential (for `mode`, if given) and has a fee schedule for the method; the method must be
+   * credential (for `mode`, if given) and has a fee for the method in the payment currency; the method must be
    * enabled for the country on the Pay Methods screen.
    */
   async resolve(query: RouteQuery): Promise<RouteResolution> {
@@ -103,7 +103,7 @@ export class RoutingService {
         where: { vendorId: { in: vendorIds }, revokedAt: null, ...(query.mode ? { type: { in: [...CREDENTIAL_TYPES_FOR_MODE[query.mode]] } } : {}) },
         select: { vendorId: true },
       }),
-      this.prisma.vendorFee.findMany({ where: { vendorId: { in: vendorIds }, method }, select: { vendorId: true } }),
+      this.prisma.vendorFee.findMany({ where: { vendorId: { in: vendorIds }, method, currency }, select: { vendorId: true } }),
     ]);
     const withCredentials = new Set(credentials.map((c) => c.vendorId));
     const withFees = new Set(fees.map((f) => f.vendorId));

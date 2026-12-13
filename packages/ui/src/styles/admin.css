@@ -92,6 +92,9 @@
 .tbl .td-bold{color:var(--text);font-weight:500}
 .tbl .td-mono{font-family:var(--font-mono);font-size:12px;color:var(--text-4)}
 .tbl .td-sub{font-size:12px;color:var(--text-4)}
+/* Merchants list → Accounts (prototype: violet, 12px, semibold). */
+.tbl .td-accounts{font-size:12px;font-weight:600;color:var(--violet)}
+.tbl .td-bold .badge{margin-left:.4rem;vertical-align:1px}
 .tbl .td-actions{text-align:right;white-space:nowrap}
 .tbl .td-actions .btn+.btn{margin-left:.35rem}
 .tbl-empty{padding:2.5rem 1.25rem;text-align:center;font-size:13px;color:var(--text-4)}

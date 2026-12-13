@@ -56,18 +56,34 @@ test('vendor: create, credentials, activate, fees', async ({ page }) => {
 
   // Fees.
   await page.getByRole('link', { name: /^Fees/ }).click();
-  await page.getByRole('checkbox', { name: 'Charge a fee for Cards' }).check();
-  await page.getByLabel('cards percent').fill('3.4');
-  await page.getByLabel('cards fixed fee').fill('0.5');
-  await page.getByRole('checkbox', { name: 'Charge a fee for PayNow' }).check();
-  await page.getByLabel('paynow percent').fill('150');
+  // One row per method and payment currency; "+ Add fee" fills local-currency rows first.
+  const addFee = page.getByRole('button', { name: '+ Add fee' });
+  await addFee.click();
+  await page.getByLabel('cards SGD percent').fill('3.4');
+  await page.getByLabel('cards SGD fixed fee').fill('0.5');
+  await addFee.click();
+  await page.getByLabel('paynow SGD percent').fill('150');
   await page.getByRole('button', { name: 'Save fees' }).click();
   await expect(page.getByText('Use a percentage like 2.9 (max 4 decimals)')).toBeVisible();
-  await page.getByLabel('paynow percent').fill('0.25');
+  await page.getByLabel('paynow SGD percent').fill('0.25');
+  // A cards fee for USD payments, then a duplicate SGD cards row that the server refuses.
+  const feeRow = (n: number) => page.locator('tbody tr').nth(n);
+  await addFee.click();
+  await feeRow(2).getByLabel('Fee 3 method').selectOption('cards');
+  await feeRow(2).getByLabel(/currency$/).selectOption('USD');
+  await page.getByLabel('cards USD percent').fill('3.9');
+  await addFee.click();
+  await feeRow(3).getByLabel('Fee 4 method').selectOption('cards');
+  await feeRow(3).getByLabel(/currency$/).selectOption('SGD');
+  await feeRow(3).getByLabel('cards SGD percent').fill('1');
+  await page.getByRole('button', { name: 'Save fees' }).click();
+  await expect(page.getByText('One fee per method and currency')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove cards SGD fee' }).last().click();
   await page.getByRole('button', { name: 'Save fees' }).click();
   await expect(page.getByRole('status')).toHaveText('Fee schedule saved');
   await page.reload();
-  await expect(page.getByLabel('cards fixed fee')).toHaveValue('0.50');
+  await expect(page.getByLabel('cards SGD fixed fee')).toHaveValue('0.50');
+  await expect(page.getByLabel('cards USD percent')).toHaveValue('3.9');
 
   // Overview reflects the work.
   await page.getByRole('link', { name: 'Overview' }).click();

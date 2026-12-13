@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MAX_ATTEMPTS_PER_SESSION } from '../src/checkout/checkout.service.js';
 import { login, startApp, type TestApp } from './harness.js';
+import { defaultAccountData } from '../src/merchants/merchant-accounts.service.js';
 
 let t: TestApp;
 let root: string;
@@ -27,8 +28,8 @@ beforeAll(async () => {
   await t.createActiveAdmin('root@payvo.io', 'SUPER_ADMIN');
   root = await login(t, 'admin', 'root@payvo.io');
 
-  merchantId = (await t.prisma.merchant.create({ data: { legalName: 'TechStore SG', country: 'SG', status: 'IN_PROGRESS' } })).id;
-  const other = (await t.prisma.merchant.create({ data: { legalName: 'Other Co', country: 'SG', status: 'IN_PROGRESS' } })).id;
+  merchantId = (await t.prisma.merchant.create({ data: { legalName: 'TechStore SG', country: 'SG', status: 'IN_PROGRESS', accounts: defaultAccountData() } })).id;
+  const other = (await t.prisma.merchant.create({ data: { legalName: 'Other Co', country: 'SG', status: 'IN_PROGRESS', accounts: defaultAccountData() } })).id;
 
   const vendor = async (body: object, cred: object, fees: { method: string; currency: string }[]) => {
     const id = (await t.req('POST', '/admin/vendors', body, root)).body.id as string;

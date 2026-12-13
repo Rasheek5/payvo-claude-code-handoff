@@ -19,10 +19,8 @@ describe('computeVendorFee', () => {
     expect(computeVendorFee(1060n, 'SGD', { percent: '2.5', fixedMinor: 0n, currency: 'SGD' }).vendorFee).toBe(27n);
   });
 
-  it('keeps a fixed fee in another currency separate', () => {
-    const s = computeVendorFee(100_000n, 'INR', { percent: '2', fixedMinor: 30n, currency: 'USD' });
-    expect(s.vendorFee).toBe(2000n);
-    expect([s.vendorFeeFixed, s.vendorFeeFixedCurrency]).toEqual([30n, 'USD']);
+  it('refuses a fee priced in another currency (fees are per method and payment currency)', () => {
+    expect(() => computeVendorFee(100_000n, 'INR', { percent: '2', fixedMinor: 30n, currency: 'USD' })).toThrow('Fee in USD used for a INR payment');
   });
 
   it('is exact for large amounts and 4-decimal rates', () => {

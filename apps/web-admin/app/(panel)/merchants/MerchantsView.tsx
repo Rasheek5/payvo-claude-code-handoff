@@ -13,6 +13,7 @@ import {
   useToast,
 } from '@payvo/ui';
 import { MerchantStatusPill } from '@/components/MerchantStatusPill';
+import { VolumeCell } from '@/components/VolumeCell';
 import { planPillClass } from '@/lib/billing-format';
 import { MERCHANT_STATUS, countryTag } from '@/lib/payments-format';
 import { InviteMerchantModal } from './InviteMerchantModal';
@@ -89,6 +90,8 @@ export function MerchantsView({
                 <th>Country</th>
                 <th>Plan</th>
                 <th>Onboarding Status</th>
+                <th>Volume</th>
+                <th>Accounts</th>
                 <th>Invited</th>
                 <th aria-label="Actions" />
               </tr>
@@ -114,6 +117,12 @@ export function MerchantsView({
                   <td>
                     <MerchantStatusPill status={m.status} />
                   </td>
+                  <td>
+                    <VolumeCell volume={m.volume} />
+                  </td>
+                  <td className="td-accounts">
+                    {m.accountCount} {m.accountCount === 1 ? 'account' : 'accounts'}
+                  </td>
                   <td className="td-sub">{formatDate(m.createdAt)}</td>
                   <td className="td-actions">
                     <Link
@@ -128,7 +137,7 @@ export function MerchantsView({
               ))}
               {visible.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="tbl-empty">
+                  <td colSpan={8} className="tbl-empty">
                     {merchants.length === 0
                       ? 'No merchants yet. Invite one to start onboarding.'
                       : 'No merchants with this status.'}

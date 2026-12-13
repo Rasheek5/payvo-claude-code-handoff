@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { VendorHttpRequest } from '../src/vendors/adapters/vendor-http.js';
 import { login, startApp, type TestApp } from './harness.js';
+import { defaultAccountData } from '../src/merchants/merchant-accounts.service.js';
 
 let t: TestApp;
 let root: string;
@@ -42,8 +43,8 @@ beforeAll(async () => {
   root = await login(t, 'admin', 'root@payvo.io');
   support = await login(t, 'admin', 'support@payvo.io');
 
-  merchantId = (await t.prisma.merchant.create({ data: { legalName: 'Acme SG Pte Ltd', country: 'SG', status: 'IN_PROGRESS' } })).id;
-  otherMerchantId = (await t.prisma.merchant.create({ data: { legalName: 'Other Co', country: 'SG', status: 'APPROVED' } })).id;
+  merchantId = (await t.prisma.merchant.create({ data: { legalName: 'Acme SG Pte Ltd', country: 'SG', status: 'IN_PROGRESS', accounts: defaultAccountData() } })).id;
+  otherMerchantId = (await t.prisma.merchant.create({ data: { legalName: 'Other Co', country: 'SG', status: 'APPROVED', accounts: defaultAccountData() } })).id;
 
   const vendor = async (name: string, slug: string, secret: string) => {
     const id = (await t.req('POST', '/admin/vendors', { name, slug, adapter: 'stripe', countries: ['SG'], methods: ['cards', 'paynow'] }, root)).body.id as string;

@@ -115,6 +115,8 @@ export function PaymentModal({
           <dd>{p.mode === 'live' ? 'Live' : 'Test'}</dd>
           <dt>Merchant</dt>
           <dd>{p.merchant.legalName}</dd>
+          <dt>Account</dt>
+          <dd>{p.account.name}</dd>
           <dt>Reference</dt>
           <dd className="mono">{p.reference}</dd>
           <dt>Method</dt>

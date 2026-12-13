@@ -18,6 +18,7 @@ import {
   type createCheckoutSessionSchema,
 } from '@payvo/schemas';
 import type { z } from 'zod';
+import { idempotencyKeyOf, ownedBy } from '../common/account-scope.js';
 import { canonicalJson } from '../common/canonical-json.js';
 import { Clock } from '../common/clock.js';
 import { apiError, notFound } from '../common/errors.js';
@@ -76,12 +77,12 @@ export class CheckoutService {
   // ── Merchant API ──
 
   /**
-   * Idempotent per (merchant, mode, Idempotency-Key), like POST /v1/payments. `invoiceId` is
+   * Idempotent per (account, mode, Idempotency-Key), like POST /v1/payments. `invoiceId` is
    * internal: set when Payvo collects one of its own invoices (never from the merchant API).
    */
   async create(caller: PaymentOwner, input: CreateInput, idempotencyKey: string, invoiceId?: string): Promise<{ session: CheckoutSessionView; replayed: boolean }> {
     const requestHash = this.crypto.sha256(canonicalJson(input));
-    const key = { merchantId_mode_idempotencyKey: { merchantId: caller.merchantId, mode: caller.mode, idempotencyKey } };
+    const key = idempotencyKeyOf(caller, idempotencyKey);
     const replay = (s: CheckoutSession) => {
       if (s.requestHash !== requestHash) throw apiError(422, 'IDEMPOTENCY_MISMATCH', 'This Idempotency-Key was already used with a different request body');
       return { session: this.view(s), replayed: true };
@@ -94,8 +95,7 @@ export class CheckoutService {
       const session = await this.prisma.checkoutSession.create({
         data: {
           id: publicId('cs'),
-          merchantId: caller.merchantId,
-          mode: caller.mode,
+          ...ownedBy(caller),
           amount: BigInt(input.amount),
           currency: input.currency,
           country: input.country,
@@ -121,7 +121,7 @@ export class CheckoutService {
   }
 
   async getForMerchant(caller: MerchantCaller, id: string): Promise<CheckoutSessionView> {
-    const s = await this.prisma.checkoutSession.findFirst({ where: { id, merchantId: caller.merchantId, mode: caller.mode } });
+    const s = await this.prisma.checkoutSession.findFirst({ where: { id, ...ownedBy(caller) } });
     if (!s) throw notFound('Checkout session');
     return this.view(await this.expireIfDue(s));
   }
@@ -180,7 +180,7 @@ export class CheckoutService {
       throw apiError(400, 'VALIDATION_FAILED', 'Choose your bank', { issues: [{ path: 'bank', message: 'Choose your bank' }] });
     }
 
-    const owner: PaymentOwner = { merchantId: session.merchantId, mode: session.mode };
+    const owner: PaymentOwner = { merchantId: session.merchantId, accountId: session.accountId, mode: session.mode };
     const idempotencyKey = `checkout:${id}:${body.attemptKey}`;
     if ((await this.prisma.payment.count({ where: { checkoutSessionId: id } })) >= MAX_ATTEMPTS_PER_SESSION) {
       const repeat = await this.prisma.payment.findFirst({ where: { checkoutSessionId: id, idempotencyKey }, select: { id: true } });

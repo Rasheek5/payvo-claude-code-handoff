@@ -87,6 +87,8 @@ export interface PaymentView {
   id: string;
   object: 'payment';
   mode: PaymentMode;
+  /** The merchant sub-account it belongs to (`acc_…`). */
+  accountId: string;
   amount: number;
   currency: Currency;
   country: Country;
@@ -120,6 +122,7 @@ export type PaymentAttemptOutcome = 'created' | 'retryable_error' | 'rejected';
 
 export const adminPaymentQuerySchema = z.object({
   merchantId: z.string().max(64).optional(),
+  accountId: z.string().max(64).optional(),
   mode: paymentModeSchema.optional(),
   status: paymentStatusSchema.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -140,6 +143,7 @@ export interface VendorFeeSnapshotView {
 /** Admin view: adds the merchant, the vendor and the fee captured at processing time. */
 export interface AdminPaymentView extends PaymentView {
   merchant: { id: string; legalName: string };
+  account: { id: string; name: string };
   vendor: { id: string; name: string } | null;
   vendorReference: string | null;
   vendorFee: VendorFeeSnapshotView | null;

@@ -20,6 +20,7 @@ import {
 } from '@payvo/schemas';
 import type { z } from 'zod';
 import { AuditService, type Actor } from '../audit/audit.service.js';
+import { idempotencyKeyOf, ownedBy, type AccountScope } from '../common/account-scope.js';
 import { canonicalJson } from '../common/canonical-json.js';
 import { Clock } from '../common/clock.js';
 import { addDays, isoDay, startOfUtcDay, startOfUtcMonth, utcDay } from '../common/dates.js';
@@ -28,7 +29,6 @@ import { publicId } from '../common/ids.js';
 import type { RequestMeta } from '../common/request-meta.js';
 import { ENV, type Env } from '../config/env.js';
 import { CryptoService } from '../crypto/crypto.service.js';
-import type { MerchantCaller } from '../merchants/merchant-api-keys.service.js';
 import { PrismaService, type Db } from '../prisma/prisma.service.js';
 import { RoutingService } from '../routing/routing.service.js';
 import { AdapterRegistry } from '../vendors/adapters/adapter-registry.js';
@@ -37,7 +37,7 @@ import { OutboxService } from '../webhooks/outbox.service.js';
 import { MANDATE_INCLUDE, mandateUrl, toAdminMandateView, toMandateView, toPublicMandateView, type MandateCharges, type MandateRow } from './mandate-views.js';
 
 type CreateInput = z.output<typeof createMandateSchema>;
-type Owner = Pick<MerchantCaller, 'merchantId' | 'mode'>;
+type Owner = AccountScope;
 
 /** Statuses a mandate can move to from each status. */
 const NEXT: Record<MandateStatus, readonly MandateStatus[]> = {
@@ -80,7 +80,7 @@ export class MandatesService {
 
   // ── merchant API ──
 
-  /** POST /v1/mandates. Idempotent per (merchant, mode, Idempotency-Key). */
+  /** POST /v1/mandates. Idempotent per (account, mode, Idempotency-Key). */
   async create(caller: Owner, input: CreateInput, idempotencyKey: string): Promise<{ mandate: MandateView; replayed: boolean }> {
     const requestHash = this.crypto.sha256(canonicalJson(input));
     const existing = await this.findByKey(caller, idempotencyKey);
@@ -102,8 +102,7 @@ export class MandatesService {
       ({ id } = await this.prisma.mandate.create({
         data: {
           id: publicId('mdt'),
-          merchantId: caller.merchantId,
-          mode: caller.mode,
+          ...ownedBy(caller),
           method: input.method,
           currency: input.currency,
           maxAmount: BigInt(input.maxAmount),
@@ -145,7 +144,7 @@ export class MandatesService {
       cursor = { cursor: { id: q.startingAfter }, skip: 1 };
     }
     const rows = await this.prisma.mandate.findMany({
-      where: { merchantId: caller.merchantId, mode: caller.mode, ...(q.status ? { status: q.status } : {}) },
+      where: { ...ownedBy(caller), ...(q.status ? { status: q.status } : {}) },
       include: MANDATE_INCLUDE,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: q.limit + 1,
@@ -364,13 +363,13 @@ export class MandatesService {
   }
 
   private async findOwned(caller: Owner, id: string): Promise<MandateRow> {
-    const m = await this.prisma.mandate.findFirst({ where: { id, merchantId: caller.merchantId, mode: caller.mode }, include: MANDATE_INCLUDE });
+    const m = await this.prisma.mandate.findFirst({ where: { id, ...ownedBy(caller) }, include: MANDATE_INCLUDE });
     if (!m) throw notFound('Mandate');
     return m;
   }
 
   private findByKey(caller: Owner, idempotencyKey: string) {
-    return this.prisma.mandate.findUnique({ where: { merchantId_mode_idempotencyKey: { merchantId: caller.merchantId, mode: caller.mode, idempotencyKey } }, include: MANDATE_INCLUDE });
+    return this.prisma.mandate.findUnique({ where: idempotencyKeyOf(caller, idempotencyKey), include: MANDATE_INCLUDE });
   }
 
   private replay(existing: MandateRow, requestHash: string): MandateView {

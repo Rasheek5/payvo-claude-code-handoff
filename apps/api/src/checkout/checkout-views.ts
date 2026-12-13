@@ -10,6 +10,7 @@ export function toCheckoutSessionView(s: CheckoutSession, checkoutAppUrl: string
     id: s.id,
     object: 'checkout_session',
     mode: s.mode,
+    accountId: s.accountId,
     status: s.status,
     url: checkoutUrl(checkoutAppUrl, s.id),
     amount: Number(s.amount),

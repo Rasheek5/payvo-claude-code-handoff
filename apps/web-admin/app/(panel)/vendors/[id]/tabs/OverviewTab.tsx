@@ -19,7 +19,7 @@ export function OverviewTab({ vendor: v }: { vendor: VendorDetail }) {
         <Tile
           label="Fee from"
           value={formatPercent(v.stats.lowestPercent)}
-          sub={`${v.fees.length} method${v.fees.length === 1 ? '' : 's'} priced`}
+          sub={`${v.fees.length} fee${v.fees.length === 1 ? '' : 's'} (method × currency)`}
         />
         <Tile
           label="Active credentials"

@@ -2,7 +2,10 @@ import type { Prisma } from '@payvo/db';
 import type { Currency, SettlementView } from '@payvo/schemas';
 import { isoDay } from '../common/dates.js';
 
-export const SETTLEMENT_INCLUDE = { merchant: { select: { id: true, legalName: true } } } as const;
+export const SETTLEMENT_INCLUDE = {
+  merchant: { select: { id: true, legalName: true } },
+  account: { select: { id: true, name: true } },
+} as const;
 export type SettlementRow = Prisma.SettlementGetPayload<{ include: typeof SETTLEMENT_INCLUDE }>;
 
 /** SecretBox context for the bank account copied onto a settlement. */
@@ -12,6 +15,7 @@ export function toSettlementView(s: SettlementRow): SettlementView {
   return {
     id: s.id,
     merchant: s.merchant,
+    account: s.account,
     mode: s.mode,
     currency: s.currency as Currency,
     status: s.status,
