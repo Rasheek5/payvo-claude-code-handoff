@@ -13,6 +13,7 @@ import {
   useToast,
 } from '@payvo/ui';
 import { MerchantStatusPill } from '@/components/MerchantStatusPill';
+import { planPillClass } from '@/lib/billing-format';
 import { MERCHANT_STATUS, countryTag } from '@/lib/payments-format';
 import { InviteMerchantModal } from './InviteMerchantModal';
 
@@ -31,7 +32,7 @@ const GROUPS: { value: MerchantStatus; label: string; statuses: MerchantStatus[]
     { value: 'REJECTED', label: '✕ Rejected', statuses: ['REJECTED'], tone: 'red' },
   ];
 
-/** Merchants list (payvo-admin-v3 #merch-list-view). Plan, volume and accounts columns arrive with billing (Phase 7). */
+/** Merchants list (payvo-admin-v3 #merch-list-view). Volume and accounts columns arrive with reporting (Phase 8). */
 export function MerchantsView({
   merchants,
   editable,
@@ -86,6 +87,7 @@ export function MerchantsView({
               <tr>
                 <th>Merchant</th>
                 <th>Country</th>
+                <th>Plan</th>
                 <th>Onboarding Status</th>
                 <th>Invited</th>
                 <th aria-label="Actions" />
@@ -107,6 +109,9 @@ export function MerchantsView({
                   </td>
                   <td>{countryTag(m.country)}</td>
                   <td>
+                    {m.plan ? <span className={planPillClass(m.plan)}>{m.plan.name}</span> : '—'}
+                  </td>
+                  <td>
                     <MerchantStatusPill status={m.status} />
                   </td>
                   <td className="td-sub">{formatDate(m.createdAt)}</td>
@@ -123,7 +128,7 @@ export function MerchantsView({
               ))}
               {visible.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="tbl-empty">
+                  <td colSpan={6} className="tbl-empty">
                     {merchants.length === 0
                       ? 'No merchants yet. Invite one to start onboarding.'
                       : 'No merchants with this status.'}

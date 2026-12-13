@@ -122,3 +122,57 @@ export function applicationRejectedEmail(legalName: string, reason: string, link
     ),
   };
 }
+
+// ── billing (Phase 7) ──
+
+export interface InvoiceEmail {
+  legalName: string;
+  number: string;
+  /** "SGD 399.00" */
+  amount: string;
+  description: string;
+  /** "20 Dec 2026" */
+  dueDate: string;
+  url: string;
+}
+
+function invoiceBox(i: InvoiceEmail): string {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F9F9FA;border:1px solid #E5E7EB;border-radius:8px;margin:12px 0;font-size:13px;color:#374151">
+<tr><td style="padding:10px 12px">Invoice</td><td align="right" style="padding:10px 12px;font-family:'JetBrains Mono',monospace">${esc(i.number)}</td></tr>
+<tr><td style="padding:0 12px 10px">${esc(i.description)}</td><td align="right" style="padding:0 12px 10px;font-family:'JetBrains Mono',monospace;font-weight:600;color:#111827">${esc(i.amount)}</td></tr>
+<tr><td style="padding:0 12px 10px">Due</td><td align="right" style="padding:0 12px 10px">${esc(i.dueDate)}</td></tr>
+</table>`;
+}
+
+export function invoiceIssuedEmail(i: InvoiceEmail): Rendered {
+  return {
+    subject: `Payvo invoice ${i.number} for ${i.amount}`,
+    text: `Your Payvo invoice ${i.number} for ${i.legalName}: ${i.description}, ${i.amount}, due ${i.dueDate}.\n\nView and pay it here (online or by bank transfer): ${i.url}`,
+    html: layout(
+      'Your Payvo invoice',
+      `<p style="font-size:14px;color:#374151">Here is the invoice for <strong>${esc(i.legalName)}</strong>'s Payvo subscription. You can pay online or by bank transfer.</p>${invoiceBox(i)}${button(i.url, 'View and pay invoice')}`,
+    ),
+  };
+}
+
+export function invoiceReminderEmail(i: InvoiceEmail, daysOverdue: number): Rendered {
+  return {
+    subject: `Reminder: Payvo invoice ${i.number} is ${daysOverdue} days overdue`,
+    text: `Payvo invoice ${i.number} for ${i.legalName} (${i.amount}) was due on ${i.dueDate} and is still unpaid. Pay it here: ${i.url}\n\nIf you have already paid by bank transfer, you can ignore this email.`,
+    html: layout(
+      'Your invoice is overdue',
+      `<p style="font-size:14px;color:#374151">Invoice <strong>${esc(i.number)}</strong> for ${esc(i.legalName)} was due on ${esc(i.dueDate)} and is still unpaid.</p>${invoiceBox(i)}${button(i.url, 'Pay invoice')}<p style="font-size:13px;color:#6B7280;margin-top:16px">If you have already paid by bank transfer, you can ignore this email.</p>`,
+    ),
+  };
+}
+
+export function invoicePaidEmail(i: InvoiceEmail, paidOn: string): Rendered {
+  return {
+    subject: `Payment received for Payvo invoice ${i.number}`,
+    text: `Thank you. We received ${i.amount} for Payvo invoice ${i.number} (${i.legalName}) on ${paidOn}. Receipt: ${i.url}`,
+    html: layout(
+      'Payment received',
+      `<p style="font-size:14px;color:#374151">Thank you. We received your payment for invoice <strong>${esc(i.number)}</strong> on ${esc(paidOn)}.</p>${invoiceBox(i)}${button(i.url, 'View receipt')}`,
+    ),
+  };
+}

@@ -1064,6 +1064,12 @@
   color: var(--text);
   letter-spacing: -0.03em;
 }
+.pc-cur {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-3);
+  margin-right: 0.25rem;
+}
 .pc-amount.talk {
   font-size: 18px;
   color: var(--text-3);

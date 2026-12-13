@@ -13,3 +13,4 @@ export * from './merchants.js';
 export * from './webhooks.js';
 export * from './checkout.js';
 export * from './onboarding.js';
+export * from './billing.js';

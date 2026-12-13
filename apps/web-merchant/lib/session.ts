@@ -1,6 +1,6 @@
 import 'server-only';
 import { cookies } from 'next/headers';
-import type { OnboardingView } from '@payvo/schemas';
+import type { MerchantBilling, OnboardingView } from '@payvo/schemas';
 
 const API_URL = process.env.API_URL ?? 'http://localhost:4000';
 export const HOST = process.env.APP_HOST ?? 'merchant.payvo.io';
@@ -36,3 +36,6 @@ export const getSession = () => apiGet<Me>('/auth/merchant/me');
 
 /** The signed-in merchant's onboarding application. */
 export const getOnboarding = () => apiGet<OnboardingView>('/merchant/onboarding');
+
+/** The signed-in merchant's plan and invoices (after approval). */
+export const getBilling = () => apiGet<MerchantBilling>('/merchant/billing');

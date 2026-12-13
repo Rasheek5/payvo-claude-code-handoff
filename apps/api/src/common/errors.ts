@@ -37,7 +37,9 @@ export type ErrorCode =
   | 'PROCESSOR_UNAVAILABLE'
   | 'TOO_MANY_ATTEMPTS'
   | 'UNSUPPORTED_MEDIA_TYPE'
-  | 'FILE_TOO_LARGE';
+  | 'FILE_TOO_LARGE'
+  | 'PLAN_UNAVAILABLE'
+  | 'SUBSCRIPTION_EXISTS';
 
 export function apiError(
   status: number,

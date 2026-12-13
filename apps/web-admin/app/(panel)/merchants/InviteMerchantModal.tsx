@@ -14,7 +14,7 @@ import { useApiAction } from '@/lib/use-api-action';
 
 const LINK_HOURS = SETUP_TOKEN_TTL_SECONDS.merchant / 3600;
 
-/** Prototype "Invite Merchant" modal. The plan is chosen once billing exists (Phase 7). */
+/** Prototype "Invite Merchant" modal. The merchant chooses the plan in onboarding (step 5), so the prototype's Plan field is not here. */
 export function InviteMerchantModal({
   onClose,
   onInvited,

@@ -5,51 +5,53 @@ import {
   CUSTOM_PLAN_FEATURES,
   CUSTOM_SPECIAL_METHODS,
   CUSTOM_TRANSACTION_SIZES,
+  CUSTOM_PLAN_CHOICE,
   CUSTOM_VOLUMES,
-  PLANS,
-  type PlanId,
-  type PlanInfo,
+  formatPrice,
+  freeMonths,
+  priceAmount,
+  type PlanOffer,
 } from '@payvo/schemas';
 import { SelectField, TextAreaField } from '@payvo/ui';
 import { InfoBox, Req } from '../labels';
 import { nested, type Errors, type PlanDraft } from '../model';
 
-const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
-const BADGE: Record<PlanInfo['id'], string> = {
-  starter: 'b-violet',
-  growth: 'plan-growth',
-  business: 'b-amber',
-};
+/** Badge colours in plan order, as in the prototype (Starter, Growth, Business). */
+const BADGES = ['b-violet', 'plan-growth', 'b-amber'];
 
-export function planPriceLabel(plan: PlanDraft): string | null {
-  const info = PLANS.find((p) => p.id === plan.planId);
-  if (!info) return null;
+export function planPriceLabel(plan: PlanDraft, plans: PlanOffer[]): string | null {
+  const offer = plans.find((p) => p.id === plan.planId);
+  if (!offer) return null;
   return plan.cycle === 'annual'
-    ? `${usd(info.annual)}/year · billed annually`
-    : `${usd(info.monthly)}/month · billed monthly`;
+    ? `${formatPrice(offer.annual, offer.currency)}/year · billed annually`
+    : `${formatPrice(offer.monthly, offer.currency)}/month · billed monthly`;
 }
 
 export function PlanStep({
   draft,
+  plans,
   errors,
   onChange,
 }: {
   draft: PlanDraft;
+  /** Plans offered to this merchant, in their local currency. */
+  plans: PlanOffer[];
   errors: Errors;
   onChange: (d: PlanDraft) => void;
 }) {
   const annual = draft.cycle === 'annual';
-  const select = (planId: PlanId) =>
+  const saving = plans[0] ? freeMonths(plans[0]) : 0;
+  const select = (planId: string) =>
     onChange({
       ...draft,
       planId,
-      custom: planId === 'custom' ? (draft.custom ?? {}) : draft.custom,
+      custom: planId === CUSTOM_PLAN_CHOICE ? (draft.custom ?? {}) : draft.custom,
     });
   const custom = draft.custom ?? {};
   const customErrors = nested(errors, 'custom');
   const setCustom = (patch: Partial<NonNullable<PlanDraft['custom']>>) =>
     onChange({ ...draft, custom: { ...custom, ...patch } });
-  const selected = PLANS.find((p) => p.id === draft.planId);
+  const selected = plans.find((p) => p.id === draft.planId);
 
   return (
     <>
@@ -71,11 +73,13 @@ export function PlanStep({
           <span className="cycle-knob" />
         </button>
         <span className={`cycle-lbl annual${annual ? ' on' : ''}`}>Annual</span>
-        {annual && <span className="badge b-green">Save 17%</span>}
+        {annual && saving > 0 && (
+          <span className="badge b-green">Save {Math.round((saving / 12) * 100)}%</span>
+        )}
       </div>
 
       <div className="plan-grid" role="radiogroup" aria-label="Plan">
-        {PLANS.map((p) => {
+        {plans.map((p, i) => {
           const isSel = draft.planId === p.id;
           return (
             <button
@@ -90,13 +94,20 @@ export function PlanStep({
             >
               {p.popular && <span className="pc-recommended">Most Popular</span>}
               <div className="pc-top">
-                <span className={`badge sm ${BADGE[p.id]}`}>{p.name}</span>
+                <span className={`badge sm ${BADGES[i] ?? BADGES[0]}`}>{p.name}</span>
               </div>
               <div className="pc-price">
-                <span className="pc-amount">{usd(annual ? p.annual : p.monthly)}</span>
+                <span className="pc-cur">{p.currency}</span>
+                <span className="pc-amount">
+                  {priceAmount(annual ? p.annual : p.monthly, p.currency)}
+                </span>
                 <span className="pc-period">{annual ? '/yr' : '/mo'}</span>
               </div>
-              {annual && <div className="pc-annual-note">{usd(p.annual)}/yr — 2 months free</div>}
+              {annual && freeMonths(p) > 0 && (
+                <div className="pc-annual-note">
+                  {formatPrice(p.annual, p.currency)}/yr — {freeMonths(p)} months free
+                </div>
+              )}
               <ul className="pc-features">
                 {p.features.map((f) => (
                   <li key={f.text} className={`pc-feat${f.included ? '' : ' pc-no'}`}>
@@ -115,9 +126,9 @@ export function PlanStep({
       <button
         type="button"
         role="radio"
-        aria-checked={draft.planId === 'custom'}
-        className={`plan-card plan-card-custom${draft.planId === 'custom' ? ' selected' : ''}`}
-        onClick={() => select('custom')}
+        aria-checked={draft.planId === CUSTOM_PLAN_CHOICE}
+        className={`plan-card plan-card-custom${draft.planId === CUSTOM_PLAN_CHOICE ? ' selected' : ''}`}
+        onClick={() => select(CUSTOM_PLAN_CHOICE)}
       >
         <div className="pc-top split">
           <span className="badge sm plan-custom">Custom</span>
@@ -134,11 +145,11 @@ export function PlanStep({
           ))}
         </ul>
         <span className="pc-select-btn">
-          {draft.planId === 'custom' ? '✓ Custom Plan requested' : 'Request Custom Plan'}
+          {draft.planId === CUSTOM_PLAN_CHOICE ? '✓ Custom Plan requested' : 'Request Custom Plan'}
         </span>
       </button>
 
-      {draft.planId === 'custom' && (
+      {draft.planId === CUSTOM_PLAN_CHOICE && (
         <div className="custom-form">
           <div className="custom-form-head">
             <span aria-hidden>✏️</span>
@@ -247,7 +258,7 @@ export function PlanStep({
           <div>
             <div className="ps-kicker">Selected Plan</div>
             <div className="ps-name">{selected.name} Plan</div>
-            <div className="ps-price">{planPriceLabel(draft)}</div>
+            <div className="ps-price">{planPriceLabel(draft, plans)}</div>
           </div>
           <div className="ps-right">
             <div className="ps-kicker">Billing starts</div>

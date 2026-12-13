@@ -1,11 +1,20 @@
-import type { OnboardingView } from '@payvo/schemas';
+import type { MerchantBilling, OnboardingView } from '@payvo/schemas';
 import { SignOut } from '@/app/SignOut';
+import { BillingSummary } from '@/components/billing/BillingSummary';
 
 /**
  * Shown once the application is submitted (PENDING_REVIEW) or approved, until the merchant
  * dashboard exists (Phase 9). Not in the prototype; uses the auth screens' state card.
  */
-export function ApplicationStatus({ view, email }: { view: OnboardingView; email: string }) {
+export function ApplicationStatus({
+  view,
+  email,
+  billing,
+}: {
+  view: OnboardingView;
+  email: string;
+  billing: MerchantBilling | null;
+}) {
   const approved = view.merchant.status === 'APPROVED';
   return (
     <main className="setup-state">
@@ -19,8 +28,8 @@ export function ApplicationStatus({ view, email }: { view: OnboardingView; email
         <p className="suc-sub">
           {approved ? (
             <>
-              {view.merchant.legalName} is approved on Payvo. Your subscription has started; the
-              merchant dashboard is coming soon.
+              {view.merchant.legalName} is approved on Payvo. Your subscription has started; we
+              email each invoice with a link to pay. The merchant dashboard is coming soon.
             </>
           ) : (
             <>
@@ -42,6 +51,7 @@ export function ApplicationStatus({ view, email }: { view: OnboardingView; email
             </>
           )}
         </p>
+        {billing && <BillingSummary billing={billing} />}
         <SignOut />
       </div>
     </main>

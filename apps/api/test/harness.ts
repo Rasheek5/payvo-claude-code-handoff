@@ -17,6 +17,7 @@ import { MemorySessionStore, SessionStore } from '../src/session/session.store.j
 import type { HttpRequest, HttpResponse } from '../src/common/http-client.js';
 import { VendorHttp, type VendorHttpRequest, type VendorHttpResponse } from '../src/vendors/adapters/vendor-http.js';
 import { HealthCheckScheduler } from '../src/vendors/health-check-scheduler.js';
+import { BillingJobs } from '../src/billing/billing-jobs.js';
 import { CheckoutService } from '../src/checkout/checkout.service.js';
 import { WebsiteFetchError, WebsiteFetcher, type FetchedPage } from '../src/onboarding/website-fetcher.js';
 import { FileStorage } from '../src/storage/file-storage.js';
@@ -147,6 +148,7 @@ export async function startApp() {
     dispatcher: app.get(WebhookDispatcher),
     healthChecks: app.get(HealthCheckScheduler),
     checkout: app.get(CheckoutService),
+    billing: app.get(BillingJobs),
     storage,
     websites,
     /** JSON request helper; pass `cookie` to act as a signed-in user. */

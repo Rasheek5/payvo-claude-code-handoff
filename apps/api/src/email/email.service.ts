@@ -5,6 +5,8 @@ import { apiError } from '../common/errors.js';
 import { EmailTransport } from './email.transport.js';
 import * as t from './templates.js';
 
+export type { InvoiceEmail } from './templates.js';
+
 @Injectable()
 export class EmailService {
   private readonly log = new Logger(EmailService.name);
@@ -56,6 +58,18 @@ export class EmailService {
 
   sendApplicationRejected(to: string, legalName: string, reason: string) {
     return this.deliver(to, 'application-rejected', t.applicationRejectedEmail(legalName, reason, `${this.appUrl('merchant')}/onboarding`));
+  }
+
+  sendInvoiceIssued(to: string, invoice: t.InvoiceEmail) {
+    return this.deliver(to, 'invoice-issued', t.invoiceIssuedEmail(invoice));
+  }
+
+  sendInvoiceReminder(to: string, invoice: t.InvoiceEmail, daysOverdue: number) {
+    return this.deliver(to, 'invoice-reminder', t.invoiceReminderEmail(invoice, daysOverdue));
+  }
+
+  sendInvoicePaid(to: string, invoice: t.InvoiceEmail, paidOn: string) {
+    return this.deliver(to, 'invoice-paid', t.invoicePaidEmail(invoice, paidOn));
   }
 
   private async deliver(to: string, template: string, r: t.Rendered): Promise<void> {

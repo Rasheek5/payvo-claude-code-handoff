@@ -4,6 +4,7 @@ import type { MerchantStatus } from './merchants.js';
 import { countrySchema, type Country } from './common.js';
 import { currencySchema } from './money.js';
 import { paymentMethodSchema } from './payment-methods.js';
+import { billingCycleSchema, CUSTOM_PLAN_CHOICE, planIdSchema, type PlanOffer } from './billing.js';
 
 /**
  * Merchant onboarding (payvo-onboarding.html, docs/05). Seven input steps + review. Every step is
@@ -64,49 +65,8 @@ export const CUSTOM_COUNTRIES = ['All 7 SEA + India', 'Specific countries (list 
 export const CUSTOM_ACCOUNT_COUNTS = ['20 – 50', '50 – 100', '100 – 500', '500+'] as const;
 export const CUSTOM_SPECIAL_METHODS = ['Buy Now Pay Later', 'Crypto payments', 'Multi-currency payouts', 'Real-time settlements', 'Custom reconciliation', 'Dedicated infrastructure'] as const;
 
-// ── plans (prototype step 5; billing arrives in Phase 7) ──
+// ── plans (prototype step 5). Plans and their local prices live in the database (billing.ts). ──
 
-export const PLAN_IDS = ['starter', 'growth', 'business', 'custom'] as const;
-export type PlanId = (typeof PLAN_IDS)[number];
-export const BILLING_CYCLES = ['monthly', 'annual'] as const;
-export type BillingCycle = (typeof BILLING_CYCLES)[number];
-
-export interface PlanInfo {
-  id: Exclude<PlanId, 'custom'>;
-  name: string;
-  /** USD whole dollars. */
-  monthly: number;
-  annual: number;
-  popular: boolean;
-  features: { text: string; included: boolean }[];
-}
-const feat = (text: string, included = true) => ({ text, included });
-export const PLANS: PlanInfo[] = [
-  {
-    id: 'starter',
-    name: 'Starter',
-    monthly: 99,
-    annual: 990,
-    popular: false,
-    features: [feat('Up to 100,000 transactions'), feat('3 merchant accounts'), feat('UPI, PayNow, Cards'), feat('2 countries'), feat('Email support'), feat('Priority routing', false), feat('Dedicated manager', false)],
-  },
-  {
-    id: 'growth',
-    name: 'Growth',
-    monthly: 299,
-    annual: 2990,
-    popular: true,
-    features: [feat('Up to 500,000 transactions'), feat('5 merchant accounts'), feat('All payment methods'), feat('5 countries'), feat('Priority routing'), feat('Email + Chat support'), feat('Dedicated manager', false)],
-  },
-  {
-    id: 'business',
-    name: 'Business',
-    monthly: 799,
-    annual: 7990,
-    popular: false,
-    features: [feat('Unlimited transactions'), feat('20 merchant accounts'), feat('All payment methods'), feat('All 7 countries'), feat('Priority routing'), feat('Priority SLA support'), feat('Dedicated manager')],
-  },
-];
 export const CUSTOM_PLAN_FEATURES = ['Custom transaction volume', 'Negotiated fee rates', 'Custom countries & methods', 'Dedicated account manager', 'Custom SLA & support', 'Enterprise-grade setup'];
 
 // ── step schemas: strict (complete) and draft (autosave) ──
@@ -201,8 +161,8 @@ export const customPlanSchema = z.object({
 });
 export type CustomPlan = z.infer<typeof customPlanSchema>;
 export const planChoiceSchema = z
-  .object({ planId: z.enum(PLAN_IDS), cycle: z.enum(BILLING_CYCLES), custom: customPlanSchema.optional() })
-  .refine((p) => p.planId !== 'custom' || p.custom, { message: 'Tell us about your requirements', path: ['custom'] });
+  .object({ planId: planIdSchema, cycle: billingCycleSchema, custom: customPlanSchema.optional() })
+  .refine((p) => p.planId !== CUSTOM_PLAN_CHOICE || p.custom, { message: 'Tell us about your requirements', path: ['custom'] });
 export type PlanChoice = z.infer<typeof planChoiceSchema>;
 
 export const paymentConfigSchema = z.object({
@@ -308,6 +268,8 @@ export interface StepState {
 
 export interface OnboardingView {
   merchant: { id: string; legalName: string; country: Country; status: MerchantStatus };
+  /** Plans offered to this merchant, priced in their local currency. */
+  plans: PlanOffer[];
   /** Editable unless submitted (PENDING_REVIEW) or APPROVED. */
   editable: boolean;
   drafts: Partial<Record<SavedStep, Record<string, unknown>>>;
@@ -336,7 +298,9 @@ export interface ApplicationSummary {
   legalName: string;
   country: Country;
   industry: string | null;
-  planId: PlanId | null;
+  planId: string | null;
+  /** The chosen plan's name ("Growth"), "Custom" for a custom request, null if none. */
+  planName: string | null;
   status: ApplicationStatus;
   documents: number;
   websiteIssues: number;
@@ -363,6 +327,7 @@ export interface ApplicationDetail {
   directors: Director[];
   bankAccounts: BankAccount[];
   plan: Partial<PlanChoice>;
+  planName: string | null;
   paymentConfig: Partial<PaymentConfig>;
   files: KycFileView[];
   website: WebsiteVerification | null;

@@ -93,7 +93,7 @@ test('merchant onboarding -> review -> changes requested -> resubmit -> approved
   // ── Step 5: Plan (Growth preselected; switch to annual) ──
   await heading(m, 'Choose a Plan');
   await m.getByRole('switch', { name: 'Bill annually' }).click();
-  await expect(m.locator('.plan-summary')).toContainText('$2,990/year · billed annually');
+  await expect(m.locator('.plan-summary')).toContainText('SGD 3,990/year · billed annually');
   await next(m);
 
   // ── Step 6: Website verification ──
@@ -178,6 +178,12 @@ test('merchant onboarding -> review -> changes requested -> resubmit -> approved
 
   await m.goto(`${MERCHANT}/`);
   await expect(m.getByRole('heading', { name: 'Your account is approved' })).toBeVisible();
+  // Approval started the chosen plan and issued the first invoice.
+  const billing = m.getByRole('region', { name: 'Billing' });
+  await expect(billing).toContainText('Growth · Annual');
+  await expect(billing).toContainText('SGD 3,990/year');
+  await expect(billing.getByRole('link', { name: /INV-\d{4}-\d{6}/ })).toContainText('SGD 3,990.00');
+  await waitForMail(OWNER, 'invoice-issued');
   await merchantCtx.close();
 });
 

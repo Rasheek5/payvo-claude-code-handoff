@@ -374,3 +374,40 @@ a.fbtn{text-decoration:none;display:inline-block}
 .app-history .reason{white-space:pre-wrap;color:var(--text-2);margin-top:.25rem}
 .app-decide{display:flex;flex-direction:column;gap:.5rem}
 @media(max-width:1100px){.app-grid{grid-template-columns:1fr}.app-side{position:static}}
+
+/* ─── Subscriptions (Phase 7). Plan pills + stat change lines are the prototype's; plan cards and
+   the price table follow docs/03 (designed later, not in the HTML) in the panel's visual language. ─── */
+.plan{font-size:11px;font-weight:600;padding:2px 7px;border-radius:4px;white-space:nowrap}
+.plan-starter{background:var(--surface2);color:var(--text-3);border:1px solid var(--border)}
+.plan-growth{background:var(--violet-soft);color:var(--violet)}
+.plan-biz{background:var(--blue-soft);color:var(--blue)}
+.plan-ent{background:#FFF7ED;color:#C2410C}
+.sc-change{font-size:11px;margin-top:4px;color:var(--text-4)}
+.sc-change.up{color:var(--emerald)}
+.sc-change.dn{color:var(--coral)}
+.sc-val.mrr{font-family:var(--font-mono);font-size:20px}
+.plans-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.75rem}
+.plans-head h2{font-size:13px;font-weight:600;margin:0}
+.plans-ctrl{display:flex;align-items:center;gap:.5rem;font-size:12px;color:var(--text-3)}
+.plans-ctrl .on{color:var(--text);font-weight:600}
+.plans-ctrl select{font:inherit;font-size:12px;padding:.25rem .5rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);margin-left:.5rem}
+.plans-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1rem;margin-bottom:1.25rem}
+.plan-tile{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.125rem;display:flex;flex-direction:column;gap:.625rem;min-height:200px}
+.plan-tile.inactive{background:var(--surface2)}
+.plan-tile-top{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.plan-tile-price{font-size:22px;font-weight:700;letter-spacing:-.02em;color:var(--text)}
+.plan-tile-price .cur{font-size:12px;font-weight:600;color:var(--text-3);margin-right:4px;letter-spacing:0}
+.plan-tile-price .per{font-size:12px;font-weight:400;color:var(--text-4);letter-spacing:0}
+.plan-tile-price.none{font-size:13px;font-weight:500;color:var(--text-4)}
+.plan-tile-feats{list-style:none;margin:0;padding:0;font-size:12px;color:var(--text-3);display:flex;flex-direction:column;gap:3px}
+.plan-tile-feats .no{color:var(--text-4)}
+.plan-tile-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-4)}
+.price-table{display:grid;grid-template-columns:72px 1fr 1fr;gap:.375rem .625rem;align-items:center}
+.price-table .ph{font-size:11px;font-weight:600;color:var(--text-4);text-transform:uppercase;letter-spacing:.05em}
+.price-table .pc{font-family:var(--font-mono);font-size:12px;font-weight:600;color:var(--text-2)}
+.price-table input{width:100%;font:inherit;font-family:var(--font-mono);font-size:12px;padding:.4rem .6rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface)}
+.price-table input:focus{outline:none;border-color:var(--violet);box-shadow:0 0 0 3px var(--violet-soft)}
+.price-table input[aria-invalid=true]{border-color:var(--coral)}
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;font-size:13px;color:var(--text-2)}
+.inv-num{font-family:var(--font-mono);font-size:12px;white-space:nowrap}
+.nowrap{white-space:nowrap}

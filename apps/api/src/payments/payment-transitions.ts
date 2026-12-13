@@ -3,6 +3,7 @@ import type { Prisma } from '@payvo/db';
 import { canTransition, type PaymentStatus, type WebhookEventType } from '@payvo/schemas';
 import { toCheckoutSessionView } from '../checkout/checkout-views.js';
 import { Clock } from '../common/clock.js';
+import { InvoiceSettlement } from '../billing/invoice-settlement.js';
 import { ENV, type Env } from '../config/env.js';
 import type { Db } from '../prisma/prisma.service.js';
 import { OutboxService } from '../webhooks/outbox.service.js';
@@ -19,12 +20,14 @@ const EVENT_FOR: Partial<Record<PaymentStatus, WebhookEventType>> = {
 /**
  * The one place payment status changes. Enforces the state machine (forward-only) with a
  * compare-and-set on the current status, and writes the merchant event to the outbox in the
- * same transaction. A succeeded payment completes its checkout session, if it has one.
+ * same transaction. A succeeded payment completes its checkout session, if it has one, and
+ * that pays the Payvo invoice the session was collecting, if any.
  */
 @Injectable()
 export class PaymentTransitions {
   constructor(
     private readonly outbox: OutboxService,
+    private readonly invoices: InvoiceSettlement,
     private readonly clock: Clock,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -60,6 +63,7 @@ export class PaymentTransitions {
     });
     if (count === 0) return;
     const session = await tx.checkoutSession.findUniqueOrThrow({ where: { id: sessionId } });
+    if (session.invoiceId) await this.invoices.markPaid(tx, session.invoiceId, { via: 'checkout', paymentId, paidAt: this.clock.now() });
     await this.outbox.emit(tx, {
       merchantId: session.merchantId,
       mode: session.mode,

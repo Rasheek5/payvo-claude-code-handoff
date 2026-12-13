@@ -2,17 +2,11 @@ import Link from 'next/link';
 import {
   COUNTRY_FLAGS,
   COUNTRY_NAMES,
-  PLANS,
   type ApplicationSummary,
   type MerchantStatus,
 } from '@payvo/schemas';
 import { formatRelative } from '@payvo/ui';
 import { MerchantStatusPill } from '@/components/MerchantStatusPill';
-
-const planName = (id: ApplicationSummary['planId']) =>
-  id === 'custom'
-    ? 'Custom plan'
-    : (PLANS.find((p) => p.id === id)?.name ?? '—') + (id ? ' plan' : '');
 
 /** One application in the queue (prototype .conf-card). Decisions are made on the review page. */
 export function ApplicationCard({ application: a }: { application: ApplicationSummary }) {
@@ -38,7 +32,7 @@ export function ApplicationCard({ application: a }: { application: ApplicationSu
         </div>
         <div className="conf-detail">
           {COUNTRY_FLAGS[a.country]} {COUNTRY_NAMES[a.country]} ·{' '}
-          {a.industry ?? 'Industry not given'} · {planName(a.planId)} · {a.documents} document
+          {a.industry ?? 'Industry not given'} · {a.planName ? `${a.planName} plan` : 'No plan chosen'} · {a.documents} document
           {a.documents === 1 ? '' : 's'}
         </div>
       </div>

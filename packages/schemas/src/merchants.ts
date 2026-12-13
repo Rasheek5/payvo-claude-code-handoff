@@ -22,6 +22,8 @@ export interface MerchantSummary {
   country: Country;
   status: MerchantStatus;
   ownerEmail: string | null;
+  /** Current subscription plan (Phase 7); null before approval or without a subscription. */
+  plan: { id: string; name: string; custom: boolean } | null;
   createdAt: string;
 }
 

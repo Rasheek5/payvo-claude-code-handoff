@@ -6,7 +6,7 @@ import {
   KYC_DOCUMENTS,
   ONBOARDING_STEPS,
   PAYMENT_METHOD_INFO,
-  PLANS,
+  CUSTOM_PLAN_CHOICE,
   countrySchema,
   type KycFileView,
   type OnboardingView,
@@ -32,7 +32,8 @@ export function ReviewStep({ drafts, view, declared, onDeclare, goTo }: Props) {
   const dirs = drafts.directors.directors;
   const primaryDir = dirs.find((d) => d.primary) ?? dirs[0];
   const bank = drafts.bank.accounts.find((a) => a.primary) ?? drafts.bank.accounts[0];
-  const plan = PLANS.find((p) => p.id === drafts.plan.planId);
+  const plan = view.plans.find((p) => p.id === drafts.plan.planId);
+  const custom = drafts.plan.planId === CUSTOM_PLAN_CHOICE;
   const country = countrySchema.safeParse(b.country);
 
   const section = (id: InputStep, title: string, children: ReactNode) => (
@@ -111,7 +112,7 @@ export function ReviewStep({ drafts, view, declared, onDeclare, goTo }: Props) {
         'Subscription Plan',
         <>
           <F label="Selected Plan">
-            {drafts.plan.planId === 'custom'
+            {custom
               ? 'Custom Plan (quote requested)'
               : plan
                 ? `${plan.name} Plan`
@@ -121,9 +122,7 @@ export function ReviewStep({ drafts, view, declared, onDeclare, goTo }: Props) {
             {drafts.plan.cycle === 'annual' ? 'Annual' : drafts.plan.cycle ? 'Monthly' : undefined}
           </F>
           <F label="Cost" className="price">
-            {drafts.plan.planId === 'custom'
-              ? 'To be agreed'
-              : (planPriceLabel(drafts.plan) ?? undefined)}
+            {custom ? 'To be agreed' : (planPriceLabel(drafts.plan, view.plans) ?? undefined)}
           </F>
           <F label="First Payment" className="muted">
             After account approval

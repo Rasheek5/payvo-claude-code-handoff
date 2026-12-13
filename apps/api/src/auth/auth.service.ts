@@ -13,6 +13,12 @@ import { publicUser, UsersService, type AuthUser } from '../users/users.service.
 import { OtpService } from './otp.service.js';
 import { SetupTokenService } from './setup-token.service.js';
 
+/** The signed-in merchant user's merchant id (403 for anyone else). */
+export function merchantOf(user: Pick<AuthUser, 'merchantId'>): string {
+  if (!user.merchantId) throw apiError(403, 'FORBIDDEN', 'Not a merchant user');
+  return user.merchantId;
+}
+
 export const actorFor = (u: Pick<AuthUser, 'realm' | 'id'>) =>
   ({ type: u.realm === 'admin' ? 'ADMIN' : 'MERCHANT_USER', id: u.id }) as const;
 

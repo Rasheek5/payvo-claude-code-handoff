@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { InvoiceSettlement } from '../billing/invoice-settlement.js';
 import { MerchantsModule } from '../merchants/merchants.module.js';
 import { RoutingModule } from '../routing/routing.module.js';
 import { VendorsModule } from '../vendors/vendors.module.js';
@@ -13,7 +14,8 @@ import { VendorWebhooksService } from './vendor-webhooks.service.js';
 @Module({
   imports: [MerchantsModule, RoutingModule, VendorsModule, WebhooksModule],
   controllers: [PublicPaymentsController, AdminPaymentsController, VendorWebhooksController],
-  providers: [PaymentsService, PaymentProcessor, PaymentTransitions, VendorWebhooksService, MerchantKeyGuard],
-  exports: [PaymentsService, PaymentTransitions, MerchantKeyGuard],
+  // InvoiceSettlement lives here because payment transitions settle invoices (see billing/).
+  providers: [PaymentsService, PaymentProcessor, PaymentTransitions, VendorWebhooksService, MerchantKeyGuard, InvoiceSettlement],
+  exports: [PaymentsService, PaymentTransitions, MerchantKeyGuard, InvoiceSettlement],
 })
 export class PaymentsModule {}

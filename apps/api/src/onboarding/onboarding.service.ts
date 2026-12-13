@@ -1,18 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import type { MerchantStatus, Prisma } from '@payvo/db';
 import {
+  COUNTRY_CURRENCY,
+  CUSTOM_PLAN_CHOICE,
   WEBSITE_CHECK_COOLDOWN_SECONDS,
+  countrySchema,
   applicationReference,
   businessSchema,
   type Country,
   type KycDocumentType,
   type KycFileView,
   type OnboardingView,
+  type PlanOffer,
   type SavedStep,
+  type StepState,
   type WebsiteVerification,
 } from '@payvo/schemas';
 import { AuditService } from '../audit/audit.service.js';
-import { actorFor } from '../auth/auth.service.js';
+import { actorFor, merchantOf } from '../auth/auth.service.js';
+import { PlansService } from '../billing/plans.service.js';
 import { Clock } from '../common/clock.js';
 import { apiError } from '../common/errors.js';
 import type { RequestMeta } from '../common/request-meta.js';
@@ -39,6 +45,7 @@ export class OnboardingService {
     private readonly websites: WebsiteChecker,
     private readonly audit: AuditService,
     private readonly email: EmailService,
+    private readonly plans: PlansService,
     private readonly clock: Clock,
   ) {}
 
@@ -52,8 +59,12 @@ export class OnboardingService {
     ]);
     const drafts = this.data.drafts(row);
     const website = websiteOf(row);
+    // Plans are priced in the currency of the country being entered in Business Details.
+    const country = countrySchema.safeParse(drafts.business?.country).data ?? (merchant.country as Country);
+    const plans = await this.plans.offersFor(COUNTRY_CURRENCY[country]);
     return {
       merchant: { id: merchant.id, legalName: merchant.legalName, country: merchant.country as Country, status: merchant.status },
+      plans,
       editable: EDITABLE.includes(merchant.status),
       drafts,
       steps: {
@@ -61,7 +72,7 @@ export class OnboardingService {
         directors: this.data.stepState('directors', drafts.directors),
         documents: this.data.documentsState(files),
         bank: this.data.stepState('bank', drafts.bank),
-        plan: this.data.stepState('plan', drafts.plan),
+        plan: planState(this.data.stepState('plan', drafts.plan), drafts.plan, plans),
         website: this.data.websiteState(website),
         payments: this.data.stepState('payments', drafts.payments),
       },
@@ -160,7 +171,9 @@ export class OnboardingService {
   }
 }
 
-function merchantOf(user: AuthUser): string {
-  if (!user.merchantId) throw apiError(403, 'FORBIDDEN', 'Not a merchant user');
-  return user.merchantId;
+/** A complete plan step must also name a plan offered to this merchant (or a custom request). */
+function planState(state: StepState, draft: Record<string, unknown> | undefined, offers: PlanOffer[]): StepState {
+  const planId = draft?.planId;
+  if (!state.complete || planId === CUSTOM_PLAN_CHOICE || offers.some((p) => p.id === planId)) return state;
+  return { complete: false, issues: [{ path: 'planId', message: 'This plan is not available. Choose another.' }] };
 }

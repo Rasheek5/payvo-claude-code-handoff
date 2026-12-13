@@ -276,6 +276,7 @@ export function OnboardingWizard({ initial, email }: { initial: OnboardingView; 
                 {step.id === 'plan' && (
                   <PlanStep
                     draft={drafts.plan}
+                    plans={view.plans}
                     errors={errors}
                     onChange={(d) => update('plan', d)}
                   />

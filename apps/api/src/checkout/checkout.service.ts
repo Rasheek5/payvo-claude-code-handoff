@@ -75,8 +75,11 @@ export class CheckoutService {
 
   // ── Merchant API ──
 
-  /** Idempotent per (merchant, mode, Idempotency-Key), like POST /v1/payments. */
-  async create(caller: MerchantCaller, input: CreateInput, idempotencyKey: string): Promise<{ session: CheckoutSessionView; replayed: boolean }> {
+  /**
+   * Idempotent per (merchant, mode, Idempotency-Key), like POST /v1/payments. `invoiceId` is
+   * internal: set when Payvo collects one of its own invoices (never from the merchant API).
+   */
+  async create(caller: PaymentOwner, input: CreateInput, idempotencyKey: string, invoiceId?: string): Promise<{ session: CheckoutSessionView; replayed: boolean }> {
     const requestHash = this.crypto.sha256(canonicalJson(input));
     const key = { merchantId_mode_idempotencyKey: { merchantId: caller.merchantId, mode: caller.mode, idempotencyKey } };
     const replay = (s: CheckoutSession) => {
@@ -105,6 +108,7 @@ export class CheckoutService {
           metadata: input.metadata ?? {},
           idempotencyKey,
           requestHash,
+          invoiceId: invoiceId ?? null,
           expiresAt: new Date(now.getTime() + input.expiresInMinutes * 60_000),
           createdAt: now,
         },
@@ -253,14 +257,8 @@ export class CheckoutService {
     return expired;
   }
 
-  // ── internals ──
-
-  private view(s: CheckoutSession): CheckoutSessionView {
-    return toCheckoutSessionView(s, this.env.CHECKOUT_APP_URL);
-  }
-
   /** Allowed by the merchant, offered in the country, payable in checkout and routable right now. */
-  private async availableMethods(s: CheckoutSession): Promise<CheckoutMethod[]> {
+  async availableMethods(s: Pick<CheckoutSession, 'methods' | 'country' | 'currency' | 'mode'>): Promise<CheckoutMethod[]> {
     const allowed = (s.methods.length ? s.methods : COUNTRY_METHODS[s.country as Country]).filter((m): m is CheckoutMethod =>
       (CHECKOUT_METHODS as readonly string[]).includes(m),
     );
@@ -271,6 +269,12 @@ export class CheckoutService {
       }),
     );
     return allowed.filter((_, i) => routable[i]);
+  }
+
+  // ── internals ──
+
+  private view(s: CheckoutSession): CheckoutSessionView {
+    return toCheckoutSessionView(s, this.env.CHECKOUT_APP_URL);
   }
 
   private async actionFor(sessionId: string, payment: Payment, method: CheckoutMethod, bank: string | null): Promise<CheckoutAction | null> {

@@ -3,9 +3,9 @@ import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import {
   COUNTRY_NAMES,
+  CUSTOM_PLAN_CHOICE,
   KYC_DOCUMENTS,
   PAYMENT_METHOD_INFO,
-  PLANS,
   WEBSITE_CHECKS,
   type ApplicationDetail,
   type Country,
@@ -248,9 +248,9 @@ export function ApplicationReview({ app }: { app: ApplicationDetail }) {
           <Card title="Plan">
             <dl className="kv card-body">
               <Row label="Plan">
-                {app.plan.planId === 'custom'
+                {app.plan.planId === CUSTOM_PLAN_CHOICE
                   ? 'Custom (quote requested)'
-                  : PLANS.find((p) => p.id === app.plan.planId)?.name}
+                  : (app.planName ?? undefined)}
               </Row>
               <Row label="Billing">
                 {app.plan.cycle === 'annual' ? 'Annual' : app.plan.cycle ? 'Monthly' : undefined}

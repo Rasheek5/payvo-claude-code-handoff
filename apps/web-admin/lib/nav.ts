@@ -32,7 +32,7 @@ export const NAV: NavGroup[] = [
       { module: 'settlements', href: '/settlements', icon: '⇄', comingInPhase: 8 },
       { module: 'mandates', href: '/mandates', icon: '▣', comingInPhase: 8 },
       { module: 'webhooks', href: '/webhooks', icon: '⚡' },
-      { module: 'subscriptions', href: '/subscriptions', icon: '↻', comingInPhase: 7 },
+      { module: 'subscriptions', href: '/subscriptions', icon: '↻' },
     ],
   },
   {

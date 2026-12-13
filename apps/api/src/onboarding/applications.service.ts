@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { MerchantStatus } from '@payvo/db';
 import {
+  CUSTOM_PLAN_CHOICE,
   WEBSITE_CHECKS,
   applicationReference,
   type ApplicationDecision,
@@ -11,12 +12,13 @@ import {
   type Country,
   type PaymentConfig,
   type PlanChoice,
-  type PlanId,
 } from '@payvo/schemas';
 import { AuditService, type Actor } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import { apiError, notFound } from '../common/errors.js';
 import type { RequestMeta } from '../common/request-meta.js';
+import { PlansService } from '../billing/plans.service.js';
+import { SubscriptionsService } from '../billing/subscriptions.service.js';
 import { EmailService } from '../email/email.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { KycFilesService } from './kyc-files.service.js';
@@ -37,14 +39,16 @@ export class ApplicationsService {
     private readonly files: KycFilesService,
     private readonly audit: AuditService,
     private readonly email: EmailService,
+    private readonly plans: PlansService,
+    private readonly subscriptions: SubscriptionsService,
     private readonly clock: Clock,
   ) {}
 
   async list(q: ApplicationListQuery): Promise<ApplicationList> {
     const since = new Date(this.clock.now().getTime() - 30 * DAY_MS);
-    const [merchants, pending, approved, rejected] = await Promise.all([
+    const [merchants, pending, approved, rejected, planNames] = await Promise.all([
       this.prisma.merchant.findMany({
-        where: { status: q.status },
+        where: { status: q.status, isPlatform: false },
         include: {
           onboarding: { select: { business: true, plan: true, website: true, submittedAt: true } },
           reviews: { orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } },
@@ -57,6 +61,7 @@ export class ApplicationsService {
       this.prisma.merchant.count({ where: { status: 'PENDING_REVIEW' } }),
       this.prisma.merchantReview.count({ where: { decision: 'APPROVED', createdAt: { gte: since } } }),
       this.prisma.merchantReview.count({ where: { decision: 'REJECTED', createdAt: { gte: since } } }),
+      this.plans.names(),
     ]);
     return {
       stats: { pending, approvedLast30Days: approved, rejectedLast30Days: rejected },
@@ -70,7 +75,8 @@ export class ApplicationsService {
           legalName: m.legalName,
           country: m.country as Country,
           industry: business.industry ?? null,
-          planId: (plan.planId as PlanId | undefined) ?? null,
+          planId: plan.planId ?? null,
+          planName: planLabel(plan, planNames),
           status: q.status,
           documents: m._count.kycFiles,
           websiteIssues: website ? website.results.filter((r) => r.status === 'fail').length : WEBSITE_CHECKS.length,
@@ -90,14 +96,16 @@ export class ApplicationsService {
         reviews: { orderBy: { createdAt: 'asc' } },
       },
     });
-    if (!merchant?.onboarding) throw notFound('Application');
-    const [files, reviewers] = await Promise.all([
+    if (!merchant?.onboarding || merchant.isPlatform) throw notFound('Application');
+    const [files, reviewers, planNames] = await Promise.all([
       this.files.active(merchantId),
       this.prisma.adminUser.findMany({ where: { id: { in: merchant.reviews.map((r) => r.reviewerId) } }, select: { id: true, fullName: true, email: true } }),
+      this.plans.names(),
     ]);
     await this.audit.record({ actor, action: 'merchant.application.viewed', entityType: 'Merchant', entityId: merchantId, meta });
 
     const drafts = this.data.drafts(merchant.onboarding);
+    const plan = (drafts.plan ?? {}) as Partial<PlanChoice>;
     const owner = merchant.users[0];
     return {
       merchantId,
@@ -108,7 +116,8 @@ export class ApplicationsService {
       business: (drafts.business ?? {}) as Partial<BusinessDetails>,
       directors: this.data.directors(drafts),
       bankAccounts: this.data.bankAccounts(drafts),
-      plan: (drafts.plan ?? {}) as Partial<PlanChoice>,
+      plan,
+      planName: planLabel(plan, planNames),
       paymentConfig: (drafts.payments ?? {}) as Partial<PaymentConfig>,
       files: files.map(toKycFileView),
       website: websiteOf(merchant.onboarding),
@@ -145,6 +154,9 @@ export class ApplicationsService {
       throw apiError(409, 'INVALID_STATE', 'Only applications pending review can be decided');
     }
 
+    // Billing starts on approval with the plan chosen in onboarding (custom requests: an admin adds it).
+    if (status === 'APPROVED') await this.subscriptions.startFromApplication(merchantId, actor);
+
     const merchant = await this.prisma.merchant.findUniqueOrThrow({ where: { id: merchantId }, include: { users: { where: { role: 'OWNER', status: 'ACTIVE' } } } });
     // Committed; a failed email is logged by EmailService, not reported as a failed decision.
     await Promise.all(
@@ -154,4 +166,10 @@ export class ApplicationsService {
     );
     return { merchantId, status };
   }
+}
+
+/** "Growth", "Custom" for a custom request, null when no plan was chosen. */
+function planLabel(plan: Partial<PlanChoice>, names: Map<string, string>): string | null {
+  if (!plan.planId) return null;
+  return plan.planId === CUSTOM_PLAN_CHOICE ? 'Custom' : (names.get(plan.planId) ?? plan.planId);
 }

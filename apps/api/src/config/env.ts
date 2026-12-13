@@ -43,6 +43,15 @@ export const envSchema = z
     S3_ENDPOINT: z.url().optional(),
     S3_FORCE_PATH_STYLE: bool.default(false),
     /**
+     * Mode of the checkout sessions that collect Payvo's own invoices: `live` charges real money
+     * (required in production); `test` uses test routes such as the Payvo Test Processor.
+     */
+    BILLING_CHECKOUT_MODE: z.enum(['test', 'live']).default('test'),
+    /** Bank transfer instructions shown on invoices (multi-line). Empty = online payment only. */
+    BILLING_BANK_TRANSFER: z.string().max(2000).default(''),
+    /** How often the billing job (renewals, invoice emails, reminders) runs. */
+    BILLING_POLL_MS: z.coerce.number().int().min(1000).default(60_000),
+    /**
      * 32-byte key (base64) for encrypting secrets and KYC data at rest (AES-256-GCM). Keep it in a
      * secrets manager, separate from the database. Generate: `openssl rand -base64 32`.
      */
@@ -55,6 +64,9 @@ export const envSchema = z
   })
   .refine((e) => e.NODE_ENV !== 'production' || e.STORAGE_DRIVER === 's3', {
     message: 'STORAGE_DRIVER must be s3 in production (local disk is for development)',
+  })
+  .refine((e) => e.NODE_ENV !== 'production' || e.BILLING_CHECKOUT_MODE === 'live', {
+    message: 'BILLING_CHECKOUT_MODE must be live in production',
   })
   .refine((e) => e.STORAGE_DRIVER !== 's3' || e.S3_BUCKET, { message: 'S3_BUCKET is required when STORAGE_DRIVER=s3' });
 

@@ -91,6 +91,8 @@ model Merchant {
   /// From the setup profile step. Values: MONTHLY_VOLUMES / REFERRAL_SOURCES in @payvo/schemas.
   expectedMonthlyVolume String?
   referralSource        String?
+  /// Payvo's own billing account (owns invoice checkout sessions). Never listed as a merchant.
+  isPlatform            Boolean             @default(false)
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
   users                 MerchantUser[]
@@ -101,6 +103,8 @@ model Merchant {
   onboarding            MerchantOnboarding?
   kycFiles              KycFile[]
   reviews               MerchantReview[]
+  subscription          Subscription?
+  invoices              Invoice[]
 }
 
 model MerchantUser {
@@ -514,12 +518,16 @@ model CheckoutSession {
   completedAt    DateTime?
   /// The payment that completed the session.
   paymentId      String?               @unique
+  /// Set on sessions Payvo creates to collect one of its own invoices.
+  invoiceId      String?
+  invoice        Invoice?              @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
   createdAt      DateTime              @default(now())
   updatedAt      DateTime              @updatedAt
   payments       Payment[]
 
   @@unique([merchantId, mode, idempotencyKey])
   @@index([status, expiresAt])
+  @@index([invoiceId])
 }
 
 // ─── Phase 6: merchant onboarding + KYC ───
@@ -577,4 +585,123 @@ model MerchantReview {
   createdAt  DateTime       @default(now())
 
   @@index([merchantId, createdAt])
+}
+
+// ── Phase 7: plans, subscriptions, invoices (owner decisions 2026-12-13: local-currency
+// prices, Payvo invoices with a pay link, reminders then Past Due; see docs/api/phase-7-billing.md)
+
+/// A plan. Standard plans are offered in onboarding; custom plans are assigned by admins.
+model Plan {
+  id                      String         @id // "starter", "growth", "business", or "plan_…"
+  name                    String
+  custom                  Boolean        @default(false)
+  popular                 Boolean        @default(false)
+  active                  Boolean        @default(true)
+  /// [{text, included}] in display order.
+  features                Json           @default("[]")
+  /// Shown on the plan; not enforced yet.
+  monthlyTransactionLimit Int?
+  sortOrder               Int            @default(0)
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+  prices                  PlanPrice[]
+  subscriptions           Subscription[]
+}
+
+/// One price per plan per local currency, in minor units. A plan without a price in a
+/// merchant's currency is not offered to that merchant.
+model PlanPrice {
+  planId   String
+  plan     Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  currency String @db.Char(3)
+  monthly  BigInt
+  annual   BigInt
+
+  @@id([planId, currency])
+}
+
+enum BillingCycle {
+  monthly
+  annual
+}
+
+enum SubscriptionStatus {
+  active
+  past_due
+  canceled
+}
+
+/// One per merchant. The price is a snapshot taken when the plan or cycle is set: later plan
+/// price changes apply to new subscriptions only.
+model Subscription {
+  id                 String             @id @default(cuid())
+  merchantId         String             @unique
+  merchant           Merchant           @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  planId             String
+  plan               Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
+  cycle              BillingCycle
+  currency           String             @db.Char(3)
+  amount             BigInt
+  status             SubscriptionStatus @default(active)
+  startDate          DateTime
+  /// Day of month periods start on (1–31, clamped to short months).
+  anchorDay          Int
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  /// Start of the next period to invoice; null once canceled.
+  nextBillingAt      DateTime?
+  pastDueAt          DateTime?
+  canceledAt         DateTime?
+  createdById        String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  invoices           Invoice[]
+
+  @@index([status, nextBillingAt])
+}
+
+enum InvoiceStatus {
+  open
+  paid
+  void
+}
+
+enum InvoicePaidVia {
+  checkout
+  bank_transfer
+  other
+}
+
+model Invoice {
+  /// Public id (`inv_` + 120 random bits): also the capability for the hosted invoice page.
+  id               String            @id
+  seq              Int               @unique @default(autoincrement())
+  merchantId       String
+  merchant         Merchant          @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  subscriptionId   String
+  subscription     Subscription      @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  status           InvoiceStatus     @default(open)
+  currency         String            @db.Char(3)
+  amount           BigInt
+  description      String
+  periodStart      DateTime
+  periodEnd        DateTime
+  issuedAt         DateTime
+  dueAt            DateTime
+  paidAt           DateTime?
+  paidVia          InvoicePaidVia?
+  paymentId        String?
+  paidReference    String?
+  voidedAt         DateTime?
+  voidReason       String?
+  remindersSent    Int               @default(0)
+  issuedEmailAt    DateTime?
+  receiptEmailAt   DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  checkoutSessions CheckoutSession[]
+
+  @@unique([subscriptionId, periodStart])
+  @@index([merchantId, issuedAt])
+  @@index([status, dueAt])
 }
