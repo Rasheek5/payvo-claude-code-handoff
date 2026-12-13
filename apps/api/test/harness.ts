@@ -18,6 +18,8 @@ import type { HttpRequest, HttpResponse } from '../src/common/http-client.js';
 import { VendorHttp, type VendorHttpRequest, type VendorHttpResponse } from '../src/vendors/adapters/vendor-http.js';
 import { HealthCheckScheduler } from '../src/vendors/health-check-scheduler.js';
 import { CheckoutService } from '../src/checkout/checkout.service.js';
+import { WebsiteFetchError, WebsiteFetcher, type FetchedPage } from '../src/onboarding/website-fetcher.js';
+import { FileStorage } from '../src/storage/file-storage.js';
 import { WebhookDispatcher } from '../src/webhooks/webhook-dispatcher.js';
 import { WebhookHttp } from '../src/webhooks/webhook-http.js';
 
@@ -57,6 +59,32 @@ const MIGRATIONS = join(import.meta.dirname, '../../../packages/db/prisma/migrat
  * Boots the real AppModule against an in-process Postgres (PGlite over the wire protocol),
  * with the real migrations applied. Email, sessions and time are in-memory fakes.
  */
+/** In-memory object storage: tests can inspect exactly what a provider would hold. */
+export class MemoryFileStorage extends FileStorage {
+  readonly objects = new Map<string, Buffer>();
+  async put(key: string, body: Buffer) {
+    this.objects.set(key, Buffer.from(body));
+  }
+  async get(key: string) {
+    return this.objects.get(key) ?? null;
+  }
+  async delete(key: string) {
+    this.objects.delete(key);
+  }
+}
+
+/** Website stub: `pages` maps URL -> page; anything else throws like an unreachable host. */
+export class FakeWebsiteFetcher extends WebsiteFetcher {
+  readonly pages = new Map<string, FetchedPage>();
+  readonly requested: string[] = [];
+  async fetchPage(url: string): Promise<FetchedPage> {
+    this.requested.push(url);
+    const page = this.pages.get(url);
+    if (!page) throw new WebsiteFetchError('Could not connect to the website');
+    return page;
+  }
+}
+
 export async function startApp() {
   const pg = await PGlite.create();
   for (const dir of readdirSync(MIGRATIONS).filter((d) => /^\d+_/.test(d)).sort()) {
@@ -79,6 +107,8 @@ export async function startApp() {
   const clock = new FakeClock();
   const vendorHttp = new FakeVendorHttp();
   const webhookHttp = new FakeWebhookHttp();
+  const storage = new MemoryFileStorage();
+  const websites = new FakeWebsiteFetcher();
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(ENV)
@@ -93,6 +123,10 @@ export async function startApp() {
     .useValue(vendorHttp)
     .overrideProvider(WebhookHttp)
     .useValue(webhookHttp)
+    .overrideProvider(FileStorage)
+    .useValue(storage)
+    .overrideProvider(WebsiteFetcher)
+    .useValue(websites)
     .compile();
 
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createAdapter(false), APP_OPTIONS);
@@ -113,6 +147,8 @@ export async function startApp() {
     dispatcher: app.get(WebhookDispatcher),
     healthChecks: app.get(HealthCheckScheduler),
     checkout: app.get(CheckoutService),
+    storage,
+    websites,
     /** JSON request helper; pass `cookie` to act as a signed-in user. */
     async req(
       method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
@@ -124,17 +160,26 @@ export async function startApp() {
       const res = await app.inject({
         method,
         url,
-        ...(body !== undefined ? { payload: typeof body === 'string' ? body : (body as object) } : {}),
+        ...(body !== undefined ? { payload: typeof body === 'string' || Buffer.isBuffer(body) ? body : (body as object) } : {}),
         headers: { ...(cookie ? { cookie } : {}), ...(typeof body === 'string' ? { 'content-type': 'application/json' } : {}), ...headers },
       });
       const setCookie = res.cookies.map((c) => `${c.name}=${c.value}`).join('; ');
-      return { status: res.statusCode, body: res.body ? res.json() : undefined, cookie: setCookie, raw: res };
+      const json = String(res.headers['content-type'] ?? '').includes('application/json');
+      return { status: res.statusCode, body: res.body && json ? res.json() : undefined, cookie: setCookie, raw: res };
     },
     /** Creates an ACTIVE admin directly in the DB (bypasses invite) for test setup. */
     async createActiveAdmin(email: string, role: AdminRole, password = 'Correct-Horse9!') {
       return prisma.adminUser.create({
         data: { email, role, status: 'ACTIVE', emailVerifiedAt: clock.now(), passwordHash: await crypto.hashPassword(password) },
       });
+    },
+    /** Creates a merchant with an ACTIVE owner directly in the DB (bypasses invite) for test setup. */
+    async createActiveMerchant(email: string, legalName = 'Acme Trading Pte Ltd', password = 'Correct-Horse9!') {
+      const merchant = await prisma.merchant.create({ data: { legalName, country: 'SG', status: 'EMAIL_OPENED' } });
+      await prisma.merchantUser.create({
+        data: { merchantId: merchant.id, email, fullName: 'Wei Lim', role: 'OWNER', status: 'ACTIVE', emailVerifiedAt: clock.now(), passwordHash: await crypto.hashPassword(password) },
+      });
+      return merchant;
     },
     /** Pulls the 6-digit code from the newest OTP email to `to`. */
     otpFor(to: string): string {

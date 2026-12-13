@@ -4,7 +4,7 @@
  * and host-only on each app's domain.
  */
 const FORWARD_REQUEST = ['content-type', 'cookie', 'user-agent', 'accept', 'x-forwarded-for', 'idempotency-key'];
-const FORWARD_RESPONSE = ['content-type', 'retry-after', 'cache-control'];
+const FORWARD_RESPONSE = ['content-type', 'retry-after', 'cache-control', 'content-disposition', 'x-content-type-options'];
 
 export async function proxyToApi(req: Request, path: string[]): Promise<Response> {
   const base = process.env.API_URL ?? 'http://localhost:4000';

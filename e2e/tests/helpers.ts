@@ -95,3 +95,23 @@ export async function createCheckoutSession(api: APIRequestContext, merchantKey:
   expect(res.status(), await res.text()).toBe(201);
   return (await res.json()) as { id: string; url: string };
 }
+
+/**
+ * Admin (signed in on `admin`) invites a merchant; the owner completes account setup on `page`
+ * and lands on onboarding.
+ */
+export async function merchantFromInvite(admin: Page, page: Page, invite: { email: string; legalName: string; country: string }, password = 'Lumen-Owner-2026!') {
+  const res = await admin.request.post(`${ADMIN}/api/admin/merchants/invites`, { data: invite });
+  expect(res.status()).toBe(201);
+  await page.goto(`${MERCHANT}${setupPathOf(await waitForMail(invite.email, 'merchant-invite'))}`);
+  await page.getByLabel('First Name *').fill('Mei');
+  await page.getByLabel('Last Name *').fill('Lim');
+  await page.getByLabel('New Password *').fill(password);
+  await page.getByLabel('Confirm Password *').fill(password);
+  const before = await mailCount(invite.email);
+  await page.getByRole('button', { name: 'Continue →' }).click();
+  await typeOtp(page, otpOf(await waitForMail(invite.email, 'otp', before)));
+  await page.getByRole('button', { name: 'Continue →' }).click();
+  await page.getByRole('link', { name: 'Start Onboarding →' }).click();
+  await expect(page).toHaveURL(`${MERCHANT}/onboarding`);
+}

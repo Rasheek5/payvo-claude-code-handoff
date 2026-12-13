@@ -5,7 +5,8 @@
  * Never used in production. Run `pnpm build` first.
  */
 import 'reflect-metadata';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
@@ -14,7 +15,7 @@ import { Test } from '@nestjs/testing';
 
 const API = new URL('../apps/api/dist/', import.meta.url);
 const imp = (p) => import(new URL(p, API).href);
-const [{ AppModule }, { APP_OPTIONS, configureApp, createAdapter }, { ENV, loadEnv }, { EmailTransport, MemoryEmailTransport }, { SessionStore, MemorySessionStore }, { PrismaService }, { CryptoService }, { VendorHttp }] =
+const [{ AppModule }, { APP_OPTIONS, configureApp, createAdapter }, { ENV, loadEnv }, { EmailTransport, MemoryEmailTransport }, { SessionStore, MemorySessionStore }, { PrismaService }, { CryptoService }, { VendorHttp }, { WebsiteFetcher, WebsiteFetchError }] =
   await Promise.all([
     imp('app.module.js'),
     imp('bootstrap.js'),
@@ -24,6 +25,7 @@ const [{ AppModule }, { APP_OPTIONS, configureApp, createAdapter }, { ENV, loadE
     imp('prisma/prisma.service.js'),
     imp('crypto/crypto.service.js'),
     imp('vendors/adapters/vendor-http.js'),
+    imp('onboarding/website-fetcher.js'),
   ]);
 
 const API_PORT = Number(process.env.E2E_API_PORT ?? 4100);
@@ -50,12 +52,24 @@ const env = loadEnv({
   CHECKOUT_APP_URL: process.env.CHECKOUT_APP_URL ?? 'http://localhost:3103',
   // Deliver merchant webhooks quickly so specs don't wait.
   WEBHOOK_POLL_MS: '300',
+  // KYC files (encrypted) in a throwaway directory.
+  STORAGE_DRIVER: 'local',
+  STORAGE_DIR: mkdtempSync(join(tmpdir(), 'payvo-e2e-kyc-')),
 });
 const email = new MemoryEmailTransport();
 let builder = Test.createTestingModule({ imports: [AppModule] })
   .overrideProvider(ENV).useValue(env)
   .overrideProvider(EmailTransport).useValue(email)
-  .overrideProvider(SessionStore).useValue(new MemorySessionStore());
+  .overrideProvider(SessionStore).useValue(new MemorySessionStore())
+  // No internet: any *.e2e.test site has every policy page linked from its home page.
+  .overrideProvider(WebsiteFetcher).useValue({
+    fetchPage: async (url) => {
+      const u = new URL(url);
+      if (!u.hostname.endsWith('.e2e.test')) throw new WebsiteFetchError('Could not connect to the website');
+      const links = '<a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="/refunds">Refund Policy</a><a href="/contact">Contact us</a>';
+      return { url, status: 200, html: u.pathname === '/' ? `<html><body>${links}</body></html>` : '<html></html>' };
+    },
+  });
 // E2E_FAKE_VENDORS=1: never call real vendors. Credentials whose secret contains "bad" get a 401;
 // creating a Stripe PaymentIntent or a Razorpay Order returns a fresh id.
 if (process.env.E2E_FAKE_VENDORS === '1') {

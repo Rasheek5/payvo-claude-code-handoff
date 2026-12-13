@@ -37,6 +37,10 @@ export class CryptoService {
     return createHash('sha256').update(value).digest('hex');
   }
 
+  sha256Bytes(value: Buffer): string {
+    return createHash('sha256').update(value).digest('hex');
+  }
+
   generateOtp(): string {
     return randomInt(0, 10 ** OTP_LENGTH).toString().padStart(OTP_LENGTH, '0');
   }

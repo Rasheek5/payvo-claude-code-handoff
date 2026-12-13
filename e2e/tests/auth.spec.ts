@@ -110,8 +110,9 @@ test('merchant invite -> setup with profile step -> merchant app', async ({ page
   await page.getByRole('button', { name: 'Continue →' }).click();
   await expect(page.getByRole('heading', { name: "You're all set!" })).toBeVisible();
   await page.getByRole('link', { name: 'Start Onboarding →' }).click();
-  await expect(page).toHaveURL(`${MERCHANT}/`);
-  await expect(page.getByRole('heading', { name: 'Signed in as Ann Tan' })).toBeVisible();
+  // Not yet approved: home sends the merchant to onboarding.
+  await expect(page).toHaveURL(`${MERCHANT}/onboarding`);
+  await expect(page.getByRole('heading', { name: 'Business Details' })).toBeVisible();
 
   // The merchant session is not an admin session. (Locally both apps share the localhost
   // cookie jar, so drop the admin cookie from the earlier sign-in; in prod they are separate hosts.)
@@ -146,7 +147,7 @@ test('forgot password -> reset link -> new password -> sign in', async ({ page }
   const before = await mailCount('owner@kopi.sg');
   await page.getByRole('button', { name: 'Sign In →' }).click();
   await typeOtp(page, otpOf(await waitForMail('owner@kopi.sg', 'otp', before)));
-  await expect(page.getByRole('heading', { name: 'Signed in as Ann Tan' })).toBeVisible();
+  await expect(page).toHaveURL(`${MERCHANT}/onboarding`);
 });
 
 test('unknown email on forgot shows the same screen (no account enumeration)', async ({ page }) => {

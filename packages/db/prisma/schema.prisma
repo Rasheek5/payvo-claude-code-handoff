@@ -83,21 +83,24 @@ model AdminUser {
 }
 
 model Merchant {
-  id                    String            @id @default(cuid())
+  id                    String              @id @default(cuid())
   legalName             String
-  country               String            @db.Char(2) // ISO 3166-1 alpha-2
-  status                MerchantStatus    @default(INVITED)
-  onboardingStep        Int               @default(1)
+  country               String              @db.Char(2) // ISO 3166-1 alpha-2
+  status                MerchantStatus      @default(INVITED)
+  onboardingStep        Int                 @default(1)
   /// From the setup profile step. Values: MONTHLY_VOLUMES / REFERRAL_SOURCES in @payvo/schemas.
   expectedMonthlyVolume String?
   referralSource        String?
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
   users                 MerchantUser[]
   apiKeys               MerchantApiKey[]
   payments              Payment[]
   webhookEndpoints      WebhookEndpoint[]
   checkoutSessions      CheckoutSession[]
+  onboarding            MerchantOnboarding?
+  kycFiles              KycFile[]
+  reviews               MerchantReview[]
 }
 
 model MerchantUser {
@@ -517,4 +520,61 @@ model CheckoutSession {
 
   @@unique([merchantId, mode, idempotencyKey])
   @@index([status, expiresAt])
+}
+
+// ─── Phase 6: merchant onboarding + KYC ───
+
+/// The merchant's application (payvo-onboarding.html). Step drafts are stored as entered and
+/// validated on completion/submit. Director and bank details are encrypted (SecretBox, context
+/// "MerchantOnboarding:<merchantId>:<field>") because they hold ID and account numbers.
+model MerchantOnboarding {
+  merchantId      String    @id
+  merchant        Merchant  @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  business        Json      @default("{}")
+  directorsSealed String?
+  bankSealed      String?
+  plan            Json      @default("{}")
+  paymentConfig   Json      @default("{}")
+  /// Last website verification ({url, checkedAt, results}).
+  website         Json?
+  submittedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+/// One uploaded KYC file. Bytes live in object storage, encrypted by Payvo before upload.
+model KycFile {
+  id           String    @id
+  merchantId   String
+  merchant     Merchant  @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  documentType String
+  fileName     String
+  contentType  String
+  size         Int
+  sha256       String
+  storageKey   String    @unique
+  uploadedBy   String
+  createdAt    DateTime  @default(now())
+  /// Removed by the merchant (kept for the audit trail; bytes are deleted).
+  deletedAt    DateTime?
+
+  @@index([merchantId, deletedAt])
+}
+
+enum ReviewDecision {
+  APPROVED
+  REJECTED
+}
+
+/// Every approve/reject decision on an application, newest last.
+model MerchantReview {
+  id         String         @id @default(cuid())
+  merchantId String
+  merchant   Merchant       @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  decision   ReviewDecision
+  reason     String?
+  reviewerId String
+  createdAt  DateTime       @default(now())
+
+  @@index([merchantId, createdAt])
 }

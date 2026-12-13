@@ -29,4 +29,16 @@ describe('SecretBox', () => {
     const other = new SecretBox({ SECRETS_ENCRYPTION_KEY: Buffer.alloc(32, 2).toString('base64') } as Env);
     expect(() => other.open(box.seal('secret', 'c'), 'c')).toThrow();
   });
+
+  it('seals bytes bound to their context', () => {
+    const bytes = Buffer.from([0x25, 0x50, 0x44, 0x46, 0, 255, 7]);
+    const sealed = box.sealBytes(bytes, 'KycFile:a');
+    expect(sealed.includes(bytes)).toBe(false);
+    expect(box.openBytes(sealed, 'KycFile:a').equals(bytes)).toBe(true);
+    expect(() => box.openBytes(sealed, 'KycFile:b')).toThrow();
+    const tampered = Buffer.from(sealed);
+    tampered[tampered.length - 1]! ^= 1;
+    expect(() => box.openBytes(tampered, 'KycFile:a')).toThrow();
+    expect(() => box.openBytes(Buffer.from('nope'), 'KycFile:a')).toThrow('Unsupported secret format');
+  });
 });

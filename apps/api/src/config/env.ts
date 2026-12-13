@@ -24,23 +24,39 @@ export const envSchema = z
     SESSION_TTL_HOURS: z.coerce.number().positive().default(12),
     /** Public base URL of this API (vendor webhook URLs are built from it). */
     API_PUBLIC_URL: z.url().default('http://localhost:4000'),
-    /**
-     * 32-byte key (base64) for encrypting vendor secrets at rest (AES-256-GCM). Keep it in a secrets
-     * manager, separate from the database. Generate: `openssl rand -base64 32`.
-     */
     /** Run background jobs (webhook delivery, vendor health checks) in this process. */
     BACKGROUND_JOBS: bool.default(true),
     /** How often the webhook worker polls the outbox when idle. */
     WEBHOOK_POLL_MS: z.coerce.number().int().min(100).default(2000),
     /** Each active vendor credential is tested this often. */
     VENDOR_HEALTH_INTERVAL_MINUTES: z.coerce.number().int().min(1).default(5),
+    /**
+     * Where KYC files go (encrypted by Payvo before they are stored). `s3` = any S3-compatible
+     * bucket (AWS S3, Cloudflare R2, MinIO), credentials from the standard AWS environment/role.
+     * `local` = a directory on this server, for development only.
+     */
+    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    STORAGE_DIR: z.string().default('.data/uploads'),
+    S3_BUCKET: z.string().optional(),
+    S3_REGION: z.string().default('us-east-1'),
+    /** For non-AWS providers (R2, MinIO). */
+    S3_ENDPOINT: z.url().optional(),
+    S3_FORCE_PATH_STYLE: bool.default(false),
+    /**
+     * 32-byte key (base64) for encrypting secrets and KYC data at rest (AES-256-GCM). Keep it in a
+     * secrets manager, separate from the database. Generate: `openssl rand -base64 32`.
+     */
     SECRETS_ENCRYPTION_KEY: z
       .string()
       .refine((v) => Buffer.from(v, 'base64').length === 32, 'SECRETS_ENCRYPTION_KEY must be 32 bytes, base64-encoded'),
   })
   .refine((e) => e.NODE_ENV !== 'production' || e.COOKIE_SECURE, {
     message: 'COOKIE_SECURE must be true in production',
-  });
+  })
+  .refine((e) => e.NODE_ENV !== 'production' || e.STORAGE_DRIVER === 's3', {
+    message: 'STORAGE_DRIVER must be s3 in production (local disk is for development)',
+  })
+  .refine((e) => e.STORAGE_DRIVER !== 's3' || e.S3_BUCKET, { message: 'S3_BUCKET is required when STORAGE_DRIVER=s3' });
 
 export type Env = z.infer<typeof envSchema>;
 export const ENV = Symbol('ENV');

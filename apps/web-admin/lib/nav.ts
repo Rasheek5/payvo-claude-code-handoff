@@ -27,7 +27,7 @@ export const NAV: NavGroup[] = [
     label: 'Management',
     items: [
       { module: 'merchants', href: '/merchants', icon: '◫' },
-      { module: 'confirmations', href: '/confirmations', icon: '✓', comingInPhase: 6 },
+      { module: 'confirmations', href: '/confirmations', icon: '✓' },
       { module: 'refunds', href: '/refunds', icon: '↩', comingInPhase: 8 },
       { module: 'settlements', href: '/settlements', icon: '⇄', comingInPhase: 8 },
       { module: 'mandates', href: '/mandates', icon: '▣', comingInPhase: 8 },

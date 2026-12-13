@@ -86,3 +86,39 @@ export function passwordChangedEmail(): Rendered {
     ),
   };
 }
+
+export function applicationReceivedEmail(legalName: string, reference: string): Rendered {
+  return {
+    subject: `We received your Payvo application (${reference})`,
+    text: `Thanks for applying, ${legalName}. Your reference is ${reference}. Our compliance team reviews applications within 1–2 business days and will email you with the outcome.`,
+    html: layout(
+      'Application received',
+      `<p style="font-size:14px;color:#374151">Thanks for applying, ${esc(legalName)}. Our compliance team reviews applications within <strong>1–2 business days</strong> and will email you with the outcome.</p>
+<p style="font-size:13px;color:#6B7280">Reference: <span style="font-family:'JetBrains Mono',monospace;color:${VIOLET}">${esc(reference)}</span></p>`,
+    ),
+  };
+}
+
+export function applicationApprovedEmail(legalName: string, link: string): Rendered {
+  return {
+    subject: `${legalName} is approved on Payvo`,
+    text: `Good news: ${legalName} has been approved on Payvo. Your subscription starts now. Sign in: ${link}`,
+    html: layout(
+      'Your account is approved',
+      `<p style="font-size:14px;color:#374151">Good news: <strong>${esc(legalName)}</strong> has been approved on Payvo. Your subscription starts now and live payments can be switched on.</p>${button(link, 'Sign in to Payvo')}`,
+    ),
+  };
+}
+
+export function applicationRejectedEmail(legalName: string, reason: string, link: string): Rendered {
+  return {
+    subject: `Action needed on your Payvo application`,
+    text: `We could not approve ${legalName} yet. What to fix:\n\n${reason}\n\nUpdate your application and submit it again: ${link}`,
+    html: layout(
+      'Your application needs changes',
+      `<p style="font-size:14px;color:#374151">We could not approve <strong>${esc(legalName)}</strong> yet. Here is what to fix:</p>
+<p style="font-size:14px;color:#111827;background:#F9F9FA;border:1px solid #E5E7EB;border-radius:8px;padding:12px;white-space:pre-wrap">${esc(reason)}</p>
+<p style="font-size:14px;color:#374151">Update your application and submit it again.</p>${button(link, 'Update application')}`,
+    ),
+  };
+}

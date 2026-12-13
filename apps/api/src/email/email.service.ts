@@ -46,6 +46,18 @@ export class EmailService {
     return this.deliver(to, 'password-changed', t.passwordChangedEmail());
   }
 
+  sendApplicationReceived(to: string, legalName: string, reference: string) {
+    return this.deliver(to, 'application-received', t.applicationReceivedEmail(legalName, reference));
+  }
+
+  sendApplicationApproved(to: string, legalName: string) {
+    return this.deliver(to, 'application-approved', t.applicationApprovedEmail(legalName, this.appUrl('merchant')));
+  }
+
+  sendApplicationRejected(to: string, legalName: string, reason: string) {
+    return this.deliver(to, 'application-rejected', t.applicationRejectedEmail(legalName, reason, `${this.appUrl('merchant')}/onboarding`));
+  }
+
   private async deliver(to: string, template: string, r: t.Rendered): Promise<void> {
     try {
       await this.transport.send({ to, template, ...r });

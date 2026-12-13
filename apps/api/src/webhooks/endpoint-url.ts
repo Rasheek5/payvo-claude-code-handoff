@@ -1,17 +1,10 @@
 import { isIP } from 'node:net';
+import { isPublicIp } from '../common/public-network.js';
 
 /** Hostnames that must never receive webhooks in production (SSRF into our own network). */
 const BLOCKED_HOSTS = new Set(['localhost', 'metadata.google.internal']);
 
-function isPrivateIp(host: string): boolean {
-  const ip = host.replace(/^\[|\]$/g, '');
-  if (isIP(ip) === 4) {
-    const [a, b] = ip.split('.').map(Number) as [number, number];
-    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
-  }
-  if (isIP(ip) === 6) return ip === '::1' || ip === '::' || /^f[cd]/i.test(ip) || /^fe80/i.test(ip) || /^::ffff:/i.test(ip);
-  return false;
-}
+const isPrivateIp = (host: string) => isIP(host.replace(/^\[|\]$/g, '')) !== 0 && !isPublicIp(host);
 
 /**
  * Why a webhook URL is not allowed, or null. In production endpoints must be public HTTPS.

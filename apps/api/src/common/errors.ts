@@ -35,7 +35,9 @@ export type ErrorCode =
   | 'CHECKOUT_CLOSED'
   | 'METHOD_UNAVAILABLE'
   | 'PROCESSOR_UNAVAILABLE'
-  | 'TOO_MANY_ATTEMPTS';
+  | 'TOO_MANY_ATTEMPTS'
+  | 'UNSUPPORTED_MEDIA_TYPE'
+  | 'FILE_TOO_LARGE';
 
 export function apiError(
   status: number,

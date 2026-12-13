@@ -4,7 +4,7 @@
  */
 import { test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { ADMIN, MERCHANT, adminSignIn, createCheckoutSession, seedTestCheckout, mailCount, otpOf, setupPathOf, waitForMail } from './helpers';
+import { ADMIN, MERCHANT, adminSignIn, createCheckoutSession, merchantFromInvite, seedTestCheckout, mailCount, otpOf, setupPathOf, waitForMail } from './helpers';
 
 const proto = (f: string) => `file://${fileURLToPath(new URL(`../../docs/design/prototypes/${f}`, import.meta.url))}`;
 const shot = (name: string) => ({ path: `screenshots/${name}.png`, fullPage: false, animations: 'disabled' as const });
@@ -188,4 +188,29 @@ test('@visual checkout', async ({ page }) => {
   await page.goto(proto('payvo-checkout.html'));
   await page.getByRole('button', { name: 'Failure' }).click();
   await page.screenshot(shot('checkout-proto-failure-mobile'));
+});
+
+test('@visual onboarding', async ({ page, browser }) => {
+  const steps = ['Business Details', 'Director / UBO', 'KYC Documents', 'Bank Accounts', 'Choose a Plan', 'Website Verification', 'Payment Config', 'Review & Submit'];
+  await page.goto(proto('payvo-onboarding.html'));
+  for (const [i, name] of steps.entries()) {
+    await page.locator('.step-item', { hasText: name }).click();
+    await page.screenshot(shot(`onboarding-proto-${i + 1}`));
+  }
+  await page.goto(proto('payvo-admin-v3.html'));
+  await page.locator('.nav-item', { hasText: 'Confirmations' }).click();
+  await page.screenshot(shot('proto-confirmations'));
+
+  await adminSignIn(page);
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const m = await ctx.newPage();
+  await merchantFromInvite(page, m, { email: 'visual@techstore.sg', legalName: 'TechStore Pte Ltd', country: 'SG' });
+  for (const [i, name] of steps.entries()) {
+    await m.getByRole('button', { name: new RegExp(name.replace(/[/&]/g, '.')) }).click();
+    await m.getByRole('heading', { level: 1 }).waitFor();
+    await m.screenshot(shot(`onboarding-app-${i + 1}`));
+  }
+  await ctx.close();
+  await page.goto(`${ADMIN}/confirmations`);
+  await page.screenshot(shot('app-confirmations'));
 });

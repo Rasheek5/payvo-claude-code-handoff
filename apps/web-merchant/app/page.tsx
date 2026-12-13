@@ -1,23 +1,11 @@
 import { redirect } from 'next/navigation';
-import { getSession } from '@/lib/session';
-import { SignOut } from './SignOut';
+import { ApplicationStatus } from '@/components/onboarding/ApplicationStatus';
+import { getOnboarding, getSession } from '@/lib/session';
 
-/** Placeholder until onboarding (Phase 6: port payvo-onboarding.html) and the merchant dashboard. */
+/** Home: onboarding until the application is submitted, then its status (dashboard: Phase 9). */
 export default async function Home() {
-  const me = await getSession();
-  if (!me) redirect('/login');
-  return (
-    <main className="setup-state">
-      <div className="setup-state-card">
-        <div className="suc-icon merchant" aria-hidden>✓</div>
-        <h1 className="suc-title">Signed in as {me.user.fullName ?? me.user.email}</h1>
-        <p className="suc-sub">
-          <span className="mono">{me.user.email}</span>
-          <br />
-          Merchant onboarding arrives in Phase 6.
-        </p>
-        <SignOut />
-      </div>
-    </main>
-  );
+  const [me, view] = await Promise.all([getSession(), getOnboarding()]);
+  if (!me || !view) redirect('/login');
+  if (view.editable) redirect('/onboarding');
+  return <ApplicationStatus view={view} email={me.user.email} />;
 }

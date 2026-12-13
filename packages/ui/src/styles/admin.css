@@ -339,3 +339,38 @@ a.fbtn{text-decoration:none;display:inline-block}
 .md-email{font-size:12px;color:var(--text-4)}
 .md-badges{display:flex;gap:.5rem;align-items:center;margin-left:auto}
 .td-sub .mpill{margin-left:.35rem}
+
+/* ── Confirmations (payvo-admin-v3 #panel-confirmations) ── */
+.btn-success-soft{background:var(--emerald-soft);color:var(--emerald)}
+.btn-success-soft:hover{background:#D1FAE5}
+.btn-success-soft .spin{border-color:rgba(0,0,0,.12);border-top-color:currentColor}
+.conf-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.25rem;margin-bottom:.75rem;display:flex;align-items:center;gap:1rem;transition:box-shadow .15s}
+.conf-card:hover{box-shadow:0 2px 8px rgba(0,0,0,.07)}
+.conf-card.hi-risk{border-color:#FECACA;background:#FFFAFA}
+.conf-amt{font-size:16px;font-weight:700;color:var(--text);letter-spacing:-.03em;min-width:110px}
+.conf-amt.mono{font-family:var(--font-mono);font-size:13px;letter-spacing:0;color:var(--violet)}
+.conf-amt-sub{font-size:11px;color:var(--text-4);margin-top:2px}
+.conf-meta{flex:1;min-width:0}
+.conf-merch{font-size:13px;font-weight:600;color:var(--text);margin-bottom:2px;display:flex;align-items:center;gap:.4rem}
+.conf-detail{font-size:12px;color:var(--text-3)}
+.conf-actions{display:flex;gap:.4rem;flex-shrink:0}
+.conf-empty{background:var(--surface);border:1px dashed var(--border2);border-radius:var(--radius-lg);padding:2rem;text-align:center;font-size:13px;color:var(--text-4)}
+
+/* Application review */
+.app-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:1.25rem;align-items:start}
+.app-side{position:sticky;top:1rem}
+.app-sub{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-4);margin:1rem 0 .5rem}
+.app-sub:first-child{margin-top:0}
+.app-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.app-list li{display:flex;align-items:center;gap:.75rem;padding:.6rem 0;border-bottom:1px solid var(--border);font-size:13px;min-width:0}
+.app-list li:last-child{border-bottom:none}
+.app-list .grow{flex:1;min-width:0}
+.app-list .name{font-weight:500;color:var(--text-2)}
+.app-list .sub{font-size:11px;color:var(--text-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-list .file{font-family:var(--font-mono);font-size:12px;color:var(--violet);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:var(--border2)}
+.app-dot.pass{background:var(--emerald)}.app-dot.fail{background:var(--coral)}.app-dot.manual{background:var(--blue)}
+.app-history{font-size:12px;color:var(--text-3);line-height:1.5}
+.app-history .reason{white-space:pre-wrap;color:var(--text-2);margin-top:.25rem}
+.app-decide{display:flex;flex-direction:column;gap:.5rem}
+@media(max-width:1100px){.app-grid{grid-template-columns:1fr}.app-side{position:static}}
