@@ -26,7 +26,7 @@ pnpm build && pnpm test             # tests use an in-process Postgres; no Docke
 ## Run the API locally
 ```sh
 docker compose -f infra/docker-compose.yml up -d
-cp .env.example .env                # set APP_SECRET (openssl rand -base64 48) and SEED_SUPER_ADMIN_EMAIL
+cp .env.example .env                # set APP_SECRET (openssl rand -base64 48), SECRETS_ENCRYPTION_KEY (openssl rand -base64 32), SEED_SUPER_ADMIN_EMAIL
 set -a; . ./.env; set +a
 pnpm --filter @payvo/db migrate:deploy
 pnpm db:seed                        # prints a one-time setup link for the first Super Admin
