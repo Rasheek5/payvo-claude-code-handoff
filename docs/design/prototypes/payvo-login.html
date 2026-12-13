@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Payvo Admin — Sign In</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --violet:     #6C47FF;
+    --violet-mid: #A48FFF;
+    --violet-soft:#EEF0FF;
+    --emerald:    #059669;
+    --coral:      #EF4444;
+    --amber:      #D97706;
+    --text:       #0F0F10;
+    --text-2:     #2D2D35;
+    --text-3:     #6B6B7A;
+    --text-4:     #9E9EAA;
+    --border:     #E4E4EA;
+    --surface:    #FFFFFF;
+    --bg:         #F4F3FF;
+  }
+
+  html, body {
+    height: 100%;
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── LAYOUT ── */
+  .shell {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  /* ── LEFT PANEL — brand ── */
+  .brand-panel {
+    background: var(--violet);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 3rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Mesh background */
+  .brand-panel::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 10%, rgba(255,255,255,0.10) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 80% at 80% 90%, rgba(0,0,0,0.20) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,255,255,0.04) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  /* Grid lines */
+  .brand-panel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+  }
+
+  .brand-top { position: relative; z-index: 1; }
+
+  .brand-logo {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin-bottom: 4rem;
+  }
+  .brand-logo-icon {
+    width: 36px; height: 36px;
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-size: 14px; font-weight: 800;
+    color: #fff; letter-spacing: -0.04em;
+  }
+  .brand-logo-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px; font-weight: 700;
+    color: #fff; letter-spacing: -0.03em;
+  }
+  .brand-logo-env {
+    font-size: 10px; font-weight: 600;
+    background: rgba(255,255,255,0.15);
+    color: rgba(255,255,255,0.8);
+    padding: 2px 7px; border-radius: 4px;
+    text-transform: uppercase; letter-spacing: 0.06em;
+  }
+
+  .brand-headline {
+    font-family: 'Syne', sans-serif;
+    font-size: 2.75rem;
+    font-weight: 800;
+    color: #fff;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+    margin-bottom: 1.25rem;
+  }
+  .brand-headline em {
+    font-style: normal;
+    color: rgba(255,255,255,0.5);
+  }
+  .brand-sub {
+    font-size: 15px;
+    color: rgba(255,255,255,0.65);
+    line-height: 1.6;
+    max-width: 320px;
+  }
+
+  /* Feature pills */
+  .brand-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 2.5rem;
+    position: relative; z-index: 1;
+  }
+  .brand-pill {
+    display: flex; align-items: center; gap: 0.35rem;
+    font-size: 12px; font-weight: 500;
+    background: rgba(255,255,255,0.10);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: rgba(255,255,255,0.85);
+    padding: 5px 11px;
+    border-radius: 100px;
+  }
+  .brand-pill span { font-size: 0.8rem; }
+
+    /* ── RIGHT PANEL — form ── */
+  .form-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 2rem;
+    background: var(--surface);
+    position: relative;
+  }
+
+  .form-panel::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 60% 50% at 50% 0%, #F0EDFF 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .form-box {
+    width: 100%;
+    max-width: 400px;
+    position: relative; z-index: 1;
+  }
+
+  /* Screens */
+  .screen { display: none; animation: fadeUp 0.3s ease; }
+  .screen.active { display: block; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Screen header */
+  .form-eyebrow {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--violet);
+    margin-bottom: 0.5rem;
+  }
+  .form-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.875rem;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    margin-bottom: 0.5rem;
+  }
+  .form-sub {
+    font-size: 14px;
+    color: var(--text-3);
+    line-height: 1.5;
+    margin-bottom: 2rem;
+  }
+  .form-sub strong { color: var(--text-2); font-weight: 600; }
+
+  /* Field */
+  .field { margin-bottom: 1rem; }
+  .field label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-3);
+    margin-bottom: 6px;
+  }
+  .field-wrap { position: relative; }
+  .field input {
+    width: 100%;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 0.75rem 0.875rem;
+    background: #FAFAFA;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .field input:focus {
+    border-color: var(--violet);
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(108,71,255,0.08);
+  }
+  .field input.error {
+    border-color: var(--coral);
+    box-shadow: 0 0 0 3px rgba(239,68,68,0.08);
+  }
+  .field input::placeholder { color: var(--text-4); }
+  .field-icon {
+    position: absolute;
+    right: 0.875rem; top: 50%;
+    transform: translateY(-50%);
+    font-size: 15px; color: var(--text-4);
+    cursor: pointer;
+    user-select: none;
+  }
+  .field-error {
+    font-size: 11px;
+    color: var(--coral);
+    margin-top: 4px;
+    display: none;
+  }
+  .field-error.show { display: block; }
+
+  /* Row helpers */
+  .row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+  }
+  .row-between label { margin: 0; }
+
+  /* Checkbox */
+  .check-row {
+    display: flex; align-items: center; gap: 0.5rem;
+    font-size: 13px; color: var(--text-3); cursor: pointer;
+  }
+  .check-row input[type="checkbox"] { accent-color: var(--violet); width: 15px; height: 15px; cursor: pointer; }
+
+  /* Text link */
+  .txt-link {
+    font-size: 13px;
+    color: var(--violet);
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    transition: opacity 0.15s;
+  }
+  .txt-link:hover { opacity: 0.7; }
+
+  /* Primary button */
+  .btn-primary {
+    width: 100%;
+    background: var(--violet);
+    color: #fff;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    border: none;
+    border-radius: 10px;
+    padding: 0.8rem 1.5rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-top: 0.25rem;
+    display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+    letter-spacing: -0.01em;
+    position: relative; overflow: hidden;
+  }
+  .btn-primary:hover { background: #5535E8; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(108,71,255,0.3); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-primary .spinner {
+    display: none; width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .btn-primary.loading .spinner { display: block; }
+  .btn-primary.loading .btn-label { display: none; }
+
+  /* Back button */
+  .btn-back {
+    display: flex; align-items: center; gap: 0.4rem;
+    font-size: 13px; font-weight: 500; color: var(--text-3);
+    background: none; border: none; cursor: pointer;
+    padding: 0; margin-bottom: 1.5rem;
+    transition: color 0.15s;
+  }
+  .btn-back:hover { color: var(--text); }
+
+  /* Divider */
+  .divider {
+    display: flex; align-items: center; gap: 0.75rem;
+    margin: 1.25rem 0;
+    font-size: 12px; color: var(--text-4);
+  }
+  .divider::before, .divider::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  /* Alert box */
+  .alert {
+    border-radius: 10px;
+    padding: 0.875rem 1rem;
+    font-size: 13px;
+    margin-bottom: 1.25rem;
+    display: flex; align-items: flex-start; gap: 0.5rem;
+    display: none;
+  }
+  .alert.show { display: flex; }
+  .alert-error { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; }
+  .alert-info  { background: var(--violet-soft); border: 1px solid var(--violet-mid); color: var(--violet); }
+  .alert-success { background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; }
+  .alert-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+
+  /* OTP / Code input */
+  .otp-wrap {
+    display: flex; gap: 0.625rem;
+    margin-bottom: 1.25rem;
+  }
+  .otp-input {
+    flex: 1;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.25rem;
+    font-weight: 600;
+    text-align: center;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 0.75rem 0;
+    background: #FAFAFA;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    width: 48px; height: 56px;
+  }
+  .otp-input:focus { border-color: var(--violet); box-shadow: 0 0 0 3px rgba(108,71,255,0.08); background: #fff; }
+
+  /* Email sent illustration */
+  .email-illus {
+    width: 72px; height: 72px;
+    background: var(--violet-soft);
+    border: 1.5px solid var(--violet-mid);
+    border-radius: 18px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2rem;
+    margin-bottom: 1.25rem;
+    animation: pop 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes pop {
+    from { transform: scale(0.7); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+  }
+
+  /* Success state */
+  .success-icon {
+    width: 72px; height: 72px;
+    background: #ECFDF5;
+    border: 1.5px solid #A7F3D0;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2rem;
+    margin-bottom: 1.25rem;
+    animation: pop 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  }
+
+  /* Password strength */
+  .pw-strength { margin-top: 6px; }
+  .pw-strength-bar {
+    display: flex; gap: 3px;
+    margin-bottom: 4px;
+  }
+  .pw-strength-bar div {
+    flex: 1; height: 3px; border-radius: 2px;
+    background: var(--border);
+    transition: background 0.2s;
+  }
+  .pw-strength-label { font-size: 11px; color: var(--text-4); }
+
+  /* 2FA note */
+  .tfa-note {
+    display: flex; align-items: flex-start; gap: 0.5rem;
+    background: #FFFBEB;
+    border: 1px solid #FDE68A;
+    border-radius: 8px;
+    padding: 0.75rem 0.875rem;
+    font-size: 12px;
+    color: #92400E;
+    margin-top: 1rem;
+  }
+  .tfa-note-icon { font-size: 0.9rem; flex-shrink: 0; margin-top: 1px; }
+
+  /* Step indicator */
+  .step-dots {
+    display: flex; gap: 6px; justify-content: center;
+    margin-bottom: 2rem;
+  }
+  .step-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--border);
+    transition: all 0.2s;
+  }
+  .step-dot.active { background: var(--violet); width: 20px; border-radius: 3px; }
+  .step-dot.done   { background: var(--violet); }
+
+  /* Footer note */
+  .form-footer {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-4);
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  /* Resend timer */
+  .resend-row {
+    display: flex; align-items: center; justify-content: center;
+    gap: 0.5rem; margin-top: 1rem;
+    font-size: 13px; color: var(--text-3);
+  }
+  #resend-timer { font-weight: 600; color: var(--text-2); font-family: 'JetBrains Mono', monospace; }
+
+  /* Bottom brand name */
+  .panel-bottom-brand {
+    position: absolute;
+    bottom: 1.5rem; left: 0; right: 0;
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-4);
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .shell { grid-template-columns: 1fr; }
+    .brand-panel { display: none; }
+    .form-panel { padding: 2rem 1.25rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- ══════════════════════════════════
+       LEFT — BRAND PANEL
+  ══════════════════════════════════ -->
+  <div class="brand-panel">
+    <div class="brand-top">
+      <div class="brand-logo">
+        <div class="brand-logo-icon">Pv</div>
+        <div class="brand-logo-name">Payvo</div>
+        <div class="brand-logo-env">Admin</div>
+      </div>
+
+      <div class="brand-headline">
+        One platform.<br/>
+        <em>Seven markets.</em><br/>
+        Full control.
+      </div>
+      <div class="brand-sub">
+        The payment orchestration layer for Southeast Asia and India. Route smarter, settle faster, see everything.
+      </div>
+
+      <div class="brand-pills">
+        <div class="brand-pill"><span>🇸🇬</span> Singapore</div>
+        <div class="brand-pill"><span>🇮🇳</span> India</div>
+        <div class="brand-pill"><span>🇲🇾</span> Malaysia</div>
+        <div class="brand-pill"><span>🇮🇩</span> Indonesia</div>
+        <div class="brand-pill"><span>🇹🇭</span> Thailand</div>
+        <div class="brand-pill"><span>🇵🇭</span> Philippines</div>
+        <div class="brand-pill"><span>🇻🇳</span> Vietnam</div>
+      </div>
+    </div>
+
+  <!-- ══════════════════════════════════
+       RIGHT — FORM PANEL
+  ══════════════════════════════════ -->
+  <div class="form-panel">
+    <div class="form-box">
+
+      <!-- ──────────────────────────
+           SCREEN 1: SIGN IN
+      ────────────────────────── -->
+      <div class="screen active" id="screen-login">
+
+        <div class="form-eyebrow">Admin Portal</div>
+        <div class="form-title">Welcome back</div>
+        <div class="form-sub">Sign in to your Payvo admin account.</div>
+
+        <div class="alert alert-error" id="login-error">
+          <span class="alert-icon">⚠</span>
+          <span id="login-error-msg">Incorrect email or password. Please try again.</span>
+        </div>
+
+        <div class="field">
+          <label>Email Address</label>
+          <div class="field-wrap">
+            <input type="email" id="login-email" placeholder="arjun@payvo.io" autocomplete="email"/>
+          </div>
+          <div class="field-error" id="login-email-err">Please enter a valid email address</div>
+        </div>
+
+        <div class="field">
+          <div class="row-between" style="margin-bottom:6px">
+            <label style="margin:0">Password</label>
+            <a class="txt-link" onclick="goTo('screen-forgot-email')">Forgot password?</a>
+          </div>
+          <div class="field-wrap">
+            <input type="password" id="login-password" placeholder="••••••••••••" autocomplete="current-password"/>
+            <span class="field-icon" onclick="togglePw('login-password',this)">👁</span>
+          </div>
+          <div class="field-error" id="login-pw-err">Password is required</div>
+        </div>
+
+        <div class="row-between" style="margin-bottom:1rem">
+          <label class="check-row">
+            <input type="checkbox" id="login-remember"/>
+            Remember this device for 30 days
+          </label>
+        </div>
+
+        <button class="btn-primary" onclick="doLogin()">
+          <div class="spinner"></div>
+          <span class="btn-label">Sign In →</span>
+        </button>
+
+        <div class="tfa-note">
+          <span class="tfa-note-icon">🔐</span>
+          <span>After signing in, you'll be asked for your <strong>two-factor authentication</strong> code.</span>
+        </div>
+
+        <div class="form-footer">
+          Payvo Admin Portal is for authorised personnel only.<br/>
+          Unauthorised access is monitored and logged.
+        </div>
+
+      </div>
+
+      <!-- ──────────────────────────
+           SCREEN 2: 2FA
+      ────────────────────────── -->
+      <div class="screen" id="screen-2fa">
+
+        <button class="btn-back" onclick="goTo('screen-login')">
+          ← Back to sign in
+        </button>
+
+        <div class="step-dots">
+          <div class="step-dot done"></div>
+          <div class="step-dot active"></div>
+        </div>
+
+        <div class="form-eyebrow">Two-factor Authentication</div>
+        <div class="form-title">Enter your code</div>
+        <div class="form-sub">
+          Enter the 6-digit code from your <strong>authenticator app</strong> or SMS sent to <strong id="tfa-email-display">arjun@payvo.io</strong>.
+        </div>
+
+        <div class="alert alert-error" id="tfa-error">
+          <span class="alert-icon">⚠</span>
+          <span>Incorrect code. Please try again. <span id="tfa-attempts"></span></span>
+        </div>
+
+        <div class="otp-wrap" id="otp-wrap">
+          <input class="otp-input" maxlength="1" type="text" inputmode="numeric" pattern="[0-9]" oninput="otpNext(this,0)" onkeydown="otpBack(event,this,0)"/>
+          <input class="otp-input" maxlength="1" type="text" inputmode="numeric" pattern="[0-9]" oninput="otpNext(this,1)" onkeydown="otpBack(event,this,1)"/>
+          <input class="otp-input" maxlength="1" type="text" inputmode="numeric" pattern="[0-9]" oninput="otpNext(this,2)" onkeydown="otpBack(event,this,2)"/>
+          <input class="otp-input" maxlength="1" type="text" inputmode="numeric" pattern="[0-9]" oninput="otpNext(this,3)" onkeydown="otpBack(event,this,3)"/>
+          <input class="otp-input" maxlength="1" type="text" inputmode="numeric" pattern="[0-9]" oninput="otpNext(this,4)" onkeydown="otpBack(event,this,4)"/>
+          <input class="otp-input" maxlength="1" type="text" inputmode="numeric" pattern="[0-9]" oninput="otpNext(this,5)" onkeydown="otpBack(event,this,5)"/>
+        </div>
+
+        <button class="btn-primary" onclick="do2FA()">
+          <div class="spinner"></div>
+          <span class="btn-label">Verify Code →</span>
+        </button>
+
+        <div class="resend-row">
+          <span>Didn't receive the code?</span>
+          <a class="txt-link" id="resend-code-btn" onclick="resendCode()" style="display:none">Resend code</a>
+          <span id="resend-timer">0:30</span>
+        </div>
+
+        <div class="form-footer">
+          Lost your authenticator? Contact your Super Admin<br/>to reset 2FA on your account.
+        </div>
+
+      </div>
+
+      <!-- ──────────────────────────
+           SCREEN 3: FORGOT — Enter Email
+      ────────────────────────── -->
+      <div class="screen" id="screen-forgot-email">
+
+        <button class="btn-back" onclick="goTo('screen-login')">
+          ← Back to sign in
+        </button>
+
+        <div class="step-dots">
+          <div class="step-dot active"></div>
+          <div class="step-dot"></div>
+          <div class="step-dot"></div>
+          <div class="step-dot"></div>
+        </div>
+
+        <div class="form-eyebrow">Password Reset</div>
+        <div class="form-title">Forgot your<br/>password?</div>
+        <div class="form-sub">
+          No problem. Enter your admin email and we'll send you a secure reset link valid for <strong>15 minutes</strong>.
+        </div>
+
+        <div class="alert alert-error" id="fe-error">
+          <span class="alert-icon">⚠</span>
+          <span>No admin account found with that email address.</span>
+        </div>
+
+        <div class="field">
+          <label>Admin Email Address</label>
+          <div class="field-wrap">
+            <input type="email" id="fe-email" placeholder="arjun@payvo.io" autocomplete="email"/>
+          </div>
+          <div class="field-error" id="fe-email-err">Please enter a valid email address</div>
+        </div>
+
+        <!-- Security note -->
+        <div style="background:var(--violet-soft);border:1px solid var(--violet-mid);border-radius:8px;padding:0.875rem 1rem;font-size:12px;color:var(--violet);display:flex;gap:0.5rem;align-items:flex-start;margin-bottom:1.25rem">
+          <span style="flex-shrink:0">🔒</span>
+          <span>For security, we <strong>never confirm</strong> whether an email exists. If it's registered, you'll receive a link shortly.</span>
+        </div>
+
+        <button class="btn-primary" onclick="doForgotEmail()">
+          <div class="spinner"></div>
+          <span class="btn-label">Send Reset Link →</span>
+        </button>
+
+        <div class="form-footer">
+          Only Payvo admin accounts can reset passwords here.<br/>
+          Merchant accounts have a separate portal.
+        </div>
+
+      </div>
+
+      <!-- ──────────────────────────
+           SCREEN 4: FORGOT — Check Email
+      ────────────────────────── -->
+      <div class="screen" id="screen-forgot-sent">
+
+        <div class="step-dots">
+          <div class="step-dot done"></div>
+          <div class="step-dot active"></div>
+          <div class="step-dot"></div>
+          <div class="step-dot"></div>
+        </div>
+
+        <div class="email-illus">📧</div>
+        <div class="form-title">Check your inbox</div>
+        <div class="form-sub">
+          We sent a password reset link to<br/><strong id="reset-email-display">arjun@payvo.io</strong><br/>
+          The link expires in <strong>15 minutes</strong>. Check your spam folder if you don't see it.
+        </div>
+
+        <div style="background:var(--violet-soft);border:1px solid var(--violet-mid);border-radius:10px;padding:1rem 1.125rem;margin-bottom:1.25rem">
+          <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--violet);margin-bottom:0.5rem">What happens next</div>
+          <div style="display:flex;flex-direction:column;gap:0.5rem">
+            <div style="display:flex;gap:0.5rem;font-size:13px;color:var(--text-2)">
+              <span style="font-weight:700;color:var(--violet);width:16px;flex-shrink:0">1</span>
+              <span>Open the email from <strong>noreply@payvo.io</strong></span>
+            </div>
+            <div style="display:flex;gap:0.5rem;font-size:13px;color:var(--text-2)">
+              <span style="font-weight:700;color:var(--violet);width:16px;flex-shrink:0">2</span>
+              <span>Click the <strong>Reset Password</strong> button</span>
+            </div>
+            <div style="display:flex;gap:0.5rem;font-size:13px;color:var(--text-2)">
+              <span style="font-weight:700;color:var(--violet);width:16px;flex-shrink:0">3</span>
+              <span>Set your new password — it'll be valid immediately</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="resend-row" style="margin-bottom:1.25rem">
+          <span>Didn't get the email?</span>
+          <a class="txt-link" id="fp-resend-btn" onclick="fpResend()" style="display:none">Resend link</a>
+          <span id="fp-resend-timer">Resend in 0:30</span>
+        </div>
+
+        <button class="btn-primary" style="background:#F4F3FF;color:var(--violet);border:1.5px solid var(--violet-mid)" onclick="goTo('screen-forgot-email')">
+          <span class="btn-label">Use a different email</span>
+        </button>
+
+        <div style="text-align:center;margin-top:0.875rem">
+          <a class="txt-link" onclick="goTo('screen-login')">← Back to sign in</a>
+        </div>
+
+      </div>
+
+      <!-- ──────────────────────────
+           SCREEN 5: NEW PASSWORD
+      ────────────────────────── -->
+      <div class="screen" id="screen-new-password">
+
+        <div class="step-dots">
+          <div class="step-dot done"></div>
+          <div class="step-dot done"></div>
+          <div class="step-dot active"></div>
+          <div class="step-dot"></div>
+        </div>
+
+        <div class="form-eyebrow">Password Reset</div>
+        <div class="form-title">Set new password</div>
+        <div class="form-sub">Choose a strong password for your Payvo admin account.</div>
+
+        <div class="field">
+          <label>New Password</label>
+          <div class="field-wrap">
+            <input type="password" id="np-password" placeholder="Min. 12 characters" oninput="checkStrength(this.value)" autocomplete="new-password"/>
+            <span class="field-icon" onclick="togglePw('np-password',this)">👁</span>
+          </div>
+          <div class="pw-strength">
+            <div class="pw-strength-bar">
+              <div id="ps-1"></div><div id="ps-2"></div>
+              <div id="ps-3"></div><div id="ps-4"></div>
+            </div>
+            <div class="pw-strength-label" id="ps-label">Enter a password</div>
+          </div>
+          <div class="field-error" id="np-pw-err">Password is too weak</div>
+        </div>
+
+        <div class="field">
+          <label>Confirm Password</label>
+          <div class="field-wrap">
+            <input type="password" id="np-confirm" placeholder="Repeat your password" autocomplete="new-password"/>
+            <span class="field-icon" onclick="togglePw('np-confirm',this)">👁</span>
+          </div>
+          <div class="field-error" id="np-confirm-err">Passwords do not match</div>
+        </div>
+
+        <!-- Password rules -->
+        <div style="background:#F9F9FA;border:1px solid var(--border);border-radius:8px;padding:0.75rem 1rem;margin-bottom:1.25rem">
+          <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-4);margin-bottom:6px">Password requirements</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px">
+            <div class="pw-rule" id="rule-len"  style="font-size:12px;color:var(--text-4)">○ 12+ characters</div>
+            <div class="pw-rule" id="rule-upper" style="font-size:12px;color:var(--text-4)">○ Uppercase letter</div>
+            <div class="pw-rule" id="rule-num"   style="font-size:12px;color:var(--text-4)">○ Number</div>
+            <div class="pw-rule" id="rule-spec"  style="font-size:12px;color:var(--text-4)">○ Special character</div>
+          </div>
+        </div>
+
+        <button class="btn-primary" onclick="doNewPassword()">
+          <div class="spinner"></div>
+          <span class="btn-label">Set New Password →</span>
+        </button>
+
+      </div>
+
+      <!-- ──────────────────────────
+           SCREEN 6: SUCCESS
+      ────────────────────────── -->
+      <div class="screen" id="screen-success">
+
+        <div class="step-dots">
+          <div class="step-dot done"></div>
+          <div class="step-dot done"></div>
+          <div class="step-dot done"></div>
+          <div class="step-dot active"></div>
+        </div>
+
+        <div class="success-icon">✓</div>
+        <div class="form-title">Password updated</div>
+        <div class="form-sub">
+          Your password has been reset successfully. All other active sessions have been <strong>signed out</strong> for security.
+        </div>
+
+        <div style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:10px;padding:1rem 1.125rem;margin-bottom:1.5rem">
+          <div style="display:flex;flex-direction:column;gap:0.4rem">
+            <div style="display:flex;gap:0.5rem;font-size:13px;color:#065F46">
+              <span style="font-weight:700">✓</span>
+              <span>New password saved and encrypted</span>
+            </div>
+            <div style="display:flex;gap:0.5rem;font-size:13px;color:#065F46">
+              <span style="font-weight:700">✓</span>
+              <span>All previous sessions invalidated</span>
+            </div>
+            <div style="display:flex;gap:0.5rem;font-size:13px;color:#065F46">
+              <span style="font-weight:700">✓</span>
+              <span>Confirmation email sent to your inbox</span>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn-primary" onclick="goTo('screen-login')">
+          <span class="btn-label">Back to Sign In →</span>
+        </button>
+
+        <div class="form-footer" style="margin-top:1.25rem">
+          This action has been recorded in the Audit Log.
+        </div>
+
+      </div>
+
+    </div><!-- /form-box -->
+
+    <div class="panel-bottom-brand">
+      © 2024 Payvo Technologies Pte Ltd · admin.payvo.io
+    </div>
+  </div>
+
+</div><!-- /shell -->
+
+<script>
+// ── Screen navigation ──
+function goTo(id) {
+  document.querySelectorAll('.screen').forEach(function(s) { s.classList.remove('active'); });
+  var target = document.getElementById(id);
+  if (target) { target.classList.add('active'); }
+
+  // Side effects
+  if (id === 'screen-2fa') {
+    var email = document.getElementById('login-email')?.value || '';
+    var el = document.getElementById('tfa-email-display');
+    if (el) el.textContent = email;
+    startResendTimer('resend-timer', 'resend-code-btn', 30);
+    setTimeout(function() {
+      var first = document.querySelector('.otp-input');
+      if (first) first.focus();
+    }, 100);
+  }
+  if (id === 'screen-forgot-sent') {
+    var email = document.getElementById('fe-email')?.value || '';
+    var el = document.getElementById('reset-email-display');
+    if (el) el.textContent = email;
+    startResendTimerFP(30);
+  }
+}
+
+// ── Password toggle ──
+function togglePw(inputId, btn) {
+  var input = document.getElementById(inputId);
+  if (!input) return;
+  input.type = input.type === 'password' ? 'text' : 'password';
+  btn.textContent = input.type === 'password' ? '👁' : '🙈';
+}
+
+// ── LOGIN ──
+function doLogin() {
+  var email = (document.getElementById('login-email')?.value || '').trim();
+  var pw    = (document.getElementById('login-password')?.value || '').trim();
+  var errBox = document.getElementById('login-error');
+
+  // Hide errors
+  if (errBox) errBox.classList.remove('show');
+  document.getElementById('login-email-err').classList.remove('show');
+  document.getElementById('login-pw-err').classList.remove('show');
+
+  var valid = true;
+  if (!email || !email.includes('@')) {
+    document.getElementById('login-email-err').classList.add('show');
+    document.getElementById('login-email').classList.add('error');
+    valid = false;
+  } else {
+    document.getElementById('login-email').classList.remove('error');
+  }
+  if (!pw) {
+    document.getElementById('login-pw-err').classList.add('show');
+    document.getElementById('login-password').classList.add('error');
+    valid = false;
+  } else {
+    document.getElementById('login-password').classList.remove('error');
+  }
+  if (!valid) return;
+
+  // Simulate loading
+  var btn = document.querySelector('#screen-login .btn-primary');
+  btn.classList.add('loading'); btn.disabled = true;
+  setTimeout(function() {
+    btn.classList.remove('loading'); btn.disabled = false;
+    // Demo: wrong password if pw is "wrong"
+    if (pw === 'wrong') {
+      if (errBox) errBox.classList.add('show');
+    } else {
+      goTo('screen-2fa');
+    }
+  }, 1200);
+}
+
+// ── 2FA OTP ──
+function otpNext(input, idx) {
+  input.value = input.value.replace(/[^0-9]/g, '');
+  var inputs = document.querySelectorAll('.otp-input');
+  if (input.value && idx < 5) inputs[idx + 1].focus();
+  // Auto-submit when all filled
+  var code = Array.from(inputs).map(function(i) { return i.value; }).join('');
+  if (code.length === 6) setTimeout(do2FA, 200);
+}
+
+function otpBack(e, input, idx) {
+  if (e.key === 'Backspace' && !input.value && idx > 0) {
+    document.querySelectorAll('.otp-input')[idx - 1].focus();
+  }
+}
+
+var tfaAttempts = 0;
+function do2FA() {
+  var inputs = document.querySelectorAll('.otp-input');
+  var code   = Array.from(inputs).map(function(i) { return i.value; }).join('');
+  var errBox = document.getElementById('tfa-error');
+  if (code.length < 6) return;
+
+  var btn = document.querySelector('#screen-2fa .btn-primary');
+  btn.classList.add('loading'); btn.disabled = true;
+
+  setTimeout(function() {
+    btn.classList.remove('loading'); btn.disabled = false;
+    // Demo: code "000000" fails, anything else succeeds
+    if (code === '000000') {
+      tfaAttempts++;
+      if (errBox) {
+        errBox.classList.add('show');
+        var attEl = document.getElementById('tfa-attempts');
+        if (attEl) attEl.textContent = (3 - tfaAttempts) + ' attempt(s) remaining.';
+      }
+      inputs.forEach(function(i) { i.value = ''; i.classList.add('error'); });
+      inputs[0].focus();
+      setTimeout(function() { inputs.forEach(function(i) { i.classList.remove('error'); }); }, 1000);
+    } else {
+      if (errBox) errBox.classList.remove('show');
+      // Redirect to admin panel (in real app)
+      window.location.href = 'payvo-admin-v3.html';
+    }
+  }, 900);
+}
+
+// ── RESEND TIMER ──
+function startResendTimer(timerId, btnId, seconds) {
+  var timerEl = document.getElementById(timerId);
+  var btnEl   = document.getElementById(btnId);
+  if (btnEl) btnEl.style.display = 'none';
+  var remaining = seconds;
+  var interval = setInterval(function() {
+    remaining--;
+    if (timerEl) timerEl.textContent = '0:' + (remaining < 10 ? '0' + remaining : remaining);
+    if (remaining <= 0) {
+      clearInterval(interval);
+      if (timerEl) timerEl.textContent = '';
+      if (btnEl)   btnEl.style.display = 'inline';
+    }
+  }, 1000);
+}
+
+function resendCode() {
+  startResendTimer('resend-timer', 'resend-code-btn', 30);
+  showToast('Code resent to your phone');
+}
+
+// ── FORGOT — Email step ──
+function doForgotEmail() {
+  var email  = (document.getElementById('fe-email')?.value || '').trim();
+  var errEl  = document.getElementById('fe-email-err');
+  var errBox = document.getElementById('fe-error');
+  if (errEl)  errEl.classList.remove('show');
+  if (errBox) errBox.classList.remove('show');
+  document.getElementById('fe-email').classList.remove('error');
+
+  if (!email || !email.includes('@')) {
+    if (errEl) errEl.classList.add('show');
+    document.getElementById('fe-email').classList.add('error');
+    return;
+  }
+
+  var btn = document.querySelector('#screen-forgot-email .btn-primary');
+  btn.classList.add('loading'); btn.disabled = true;
+  setTimeout(function() {
+    btn.classList.remove('loading'); btn.disabled = false;
+    goTo('screen-forgot-sent');
+  }, 1200);
+}
+
+// ── FORGOT — Resend timer ──
+function startResendTimerFP(seconds) {
+  var timerEl = document.getElementById('fp-resend-timer');
+  var btnEl   = document.getElementById('fp-resend-btn');
+  if (btnEl) btnEl.style.display = 'none';
+  var remaining = seconds;
+  if (timerEl) timerEl.style.display = 'inline';
+  var interval = setInterval(function() {
+    remaining--;
+    if (timerEl) timerEl.textContent = 'Resend in 0:' + (remaining < 10 ? '0' + remaining : remaining);
+    if (remaining <= 0) {
+      clearInterval(interval);
+      if (timerEl) timerEl.style.display = 'none';
+      if (btnEl)   btnEl.style.display = 'inline';
+    }
+  }, 1000);
+}
+
+function fpResend() {
+  startResendTimerFP(30);
+  showToast('Reset link resent');
+}
+
+// ── NEW PASSWORD ──
+var strengthScore = 0;
+function checkStrength(pw) {
+  var rules = [
+    { id:'rule-len',   pass: pw.length >= 12 },
+    { id:'rule-upper', pass: /[A-Z]/.test(pw) },
+    { id:'rule-num',   pass: /[0-9]/.test(pw) },
+    { id:'rule-spec',  pass: /[^A-Za-z0-9]/.test(pw) },
+  ];
+  strengthScore = rules.filter(function(r) { return r.pass; }).length;
+
+  rules.forEach(function(r) {
+    var el = document.getElementById(r.id);
+    if (el) {
+      el.textContent = (r.pass ? '✓ ' : '○ ') + el.textContent.replace(/^[✓○] /, '');
+      el.style.color = r.pass ? 'var(--emerald)' : 'var(--text-4)';
+    }
+  });
+
+  var bars = [document.getElementById('ps-1'),document.getElementById('ps-2'),document.getElementById('ps-3'),document.getElementById('ps-4')];
+  var colors = ['var(--coral)', 'var(--amber)', 'var(--amber)', 'var(--emerald)'];
+  var labels = ['', 'Weak', 'Fair', 'Good', 'Strong'];
+  bars.forEach(function(b, i) {
+    if (b) b.style.background = i < strengthScore ? colors[strengthScore - 1] : 'var(--border)';
+  });
+  var lbl = document.getElementById('ps-label');
+  if (lbl) {
+    lbl.textContent = labels[strengthScore] || 'Enter a password';
+    lbl.style.color = strengthScore >= 3 ? 'var(--emerald)' : strengthScore >= 2 ? 'var(--amber)' : 'var(--coral)';
+  }
+}
+
+function doNewPassword() {
+  var pw      = (document.getElementById('np-password')?.value || '');
+  var confirm = (document.getElementById('np-confirm')?.value  || '');
+  var pwErr   = document.getElementById('np-pw-err');
+  var cfErr   = document.getElementById('np-confirm-err');
+  if (pwErr)  pwErr.classList.remove('show');
+  if (cfErr)  cfErr.classList.remove('show');
+
+  var valid = true;
+  if (strengthScore < 2) {
+    if (pwErr) pwErr.classList.add('show');
+    document.getElementById('np-password').classList.add('error');
+    valid = false;
+  } else {
+    document.getElementById('np-password').classList.remove('error');
+  }
+  if (pw !== confirm || !confirm) {
+    if (cfErr) cfErr.classList.add('show');
+    document.getElementById('np-confirm').classList.add('error');
+    valid = false;
+  } else {
+    document.getElementById('np-confirm').classList.remove('error');
+  }
+  if (!valid) return;
+
+  var btn = document.querySelector('#screen-new-password .btn-primary');
+  btn.classList.add('loading'); btn.disabled = true;
+  setTimeout(function() {
+    btn.classList.remove('loading'); btn.disabled = false;
+    goTo('screen-success');
+  }, 1400);
+}
+
+// ── Toast ──
+function showToast(msg) {
+  var t = document.getElementById('payvo-toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'payvo-toast';
+    t.style.cssText = 'position:fixed;bottom:24px;right:24px;background:#0F0F10;color:#fff;font-family:"DM Sans",sans-serif;font-size:13px;font-weight:500;padding:0.65rem 1.1rem;border-radius:9px;z-index:9999;opacity:0;transition:opacity 0.2s;pointer-events:none;max-width:320px';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(function() { t.style.opacity = '0'; }, 3000);
+}
+
+// ── DEMO SHORTCUTS ── (shown only in dev)
+// Type "demo" anywhere to auto-fill login
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') {
+    var activeScreen = document.querySelector('.screen.active');
+    if (activeScreen && activeScreen.id === 'screen-login') doLogin();
+  }
+});
+
+// Simulate: clicking forgot on login sends to forgot email
+// Clicking on email sent page → for demo, show new password screen button
+document.addEventListener('DOMContentLoaded', function() {
+  // Demo: add a "Simulate link click" button on sent screen
+  var sentScreen = document.getElementById('screen-forgot-sent');
+  if (sentScreen) {
+    var demoBtn = document.createElement('button');
+    demoBtn.className = 'btn-primary';
+    demoBtn.style.cssText = 'background:var(--violet-soft);color:var(--violet);border:1.5px dashed var(--violet-mid);margin-top:0.75rem';
+    demoBtn.innerHTML = '<span class="btn-label">🔗 Simulate clicking email link (demo)</span>';
+    demoBtn.onclick = function() { goTo('screen-new-password'); };
+    sentScreen.querySelector('.form-box, .form-panel') || sentScreen.appendChild(demoBtn);
+    // Actually append to the inner form-box
+    var box = document.querySelector('.form-box');
+    if (box) {
+      var wrapper = document.createElement('div');
+      wrapper.id = 'demo-link-btn-wrap';
+      wrapper.style.display = 'none';
+      wrapper.appendChild(demoBtn);
+      box.appendChild(wrapper);
+    }
+  }
+});
+
+// Show demo button when on sent screen
+var origGoTo = goTo;
+goTo = function(id) {
+  origGoTo(id);
+  var wrap = document.getElementById('demo-link-btn-wrap');
+  if (wrap) wrap.style.display = id === 'screen-forgot-sent' ? 'block' : 'none';
+};
+</script>
+
+</body>
+</html>

@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  '@prisma/engines': true
+  prisma: true
+  argon2: true
+  '@swc/core': true
+  '@nestjs/core': false

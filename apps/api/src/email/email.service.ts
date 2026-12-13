@@ -1,0 +1,54 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { OTP_TTL_SECONDS, SETUP_TOKEN_TTL_SECONDS, type Realm } from '@payvo/schemas';
+import { ENV, type Env } from '../config/env.js';
+import { apiError } from '../common/errors.js';
+import { EmailTransport } from './email.transport.js';
+import * as t from './templates.js';
+
+@Injectable()
+export class EmailService {
+  private readonly log = new Logger(EmailService.name);
+
+  constructor(
+    private readonly transport: EmailTransport,
+    @Inject(ENV) private readonly env: Env,
+  ) {}
+
+  appUrl(realm: Realm): string {
+    return realm === 'admin' ? this.env.ADMIN_APP_URL : this.env.MERCHANT_APP_URL;
+  }
+
+  setupLink(realm: Realm, token: string): string {
+    return `${this.appUrl(realm)}/setup/${encodeURIComponent(token)}`;
+  }
+
+  sendOtp(to: string, code: string) {
+    return this.deliver(to, 'otp', t.otpEmail(code, OTP_TTL_SECONDS / 60));
+  }
+
+  sendAdminInvite(to: string, token: string) {
+    return this.deliver(to, 'admin-invite', t.adminInviteEmail(this.setupLink('admin', token), SETUP_TOKEN_TTL_SECONDS.admin / 3600));
+  }
+
+  sendMerchantInvite(to: string, token: string, legalName: string) {
+    return this.deliver(
+      to,
+      'merchant-invite',
+      t.merchantInviteEmail(this.setupLink('merchant', token), legalName, SETUP_TOKEN_TTL_SECONDS.merchant / 3600),
+    );
+  }
+
+  sendPasswordReset(realm: Realm, to: string, token: string) {
+    return this.deliver(to, 'password-reset', t.passwordResetEmail(this.setupLink(realm, token), SETUP_TOKEN_TTL_SECONDS.reset / 60));
+  }
+
+  private async deliver(to: string, template: string, r: t.Rendered): Promise<void> {
+    try {
+      await this.transport.send({ to, template, ...r });
+    } catch (err) {
+      // Never log the body: it contains codes / links.
+      this.log.error(`Failed to send "${template}" email: ${(err as Error).message}`);
+      throw apiError(503, 'EMAIL_SEND_FAILED', 'We could not send the email. Please try again.');
+    }
+  }
+}

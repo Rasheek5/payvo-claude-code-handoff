@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Payvo — One API. Every Payment. Everywhere.</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --violet: #6C47FF;
+    --violet-light: #8A6BFF;
+    --violet-dim: #3a2799;
+    --emerald: #00D4AA;
+    --emerald-dim: #00a884;
+    --coral: #FF6B47;
+    --navy: #0D0D1A;
+    --navy2: #13131f;
+    --navy3: #1a1a2e;
+    --surface: #16162a;
+    --surface2: #1e1e36;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(108,71,255,0.3);
+    --text: #F0EEFF;
+    --text-muted: #8B8BA8;
+    --text-dim: #5a5a75;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Sora', sans-serif;
+    background: var(--navy);
+    color: var(--text);
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* Grid bg */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(108,71,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(108,71,255,0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glow orbs */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .orb1 { width: 600px; height: 600px; background: rgba(108,71,255,0.15); top: -200px; left: -200px; }
+  .orb2 { width: 500px; height: 500px; background: rgba(0,212,170,0.08); bottom: 100px; right: -200px; }
+  .orb3 { width: 400px; height: 400px; background: rgba(255,107,71,0.06); top: 50%; left: 50%; transform: translate(-50%,-50%); }
+
+  section, nav, footer { position: relative; z-index: 1; }
+
+  /* NAV */
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.25rem 6rem;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(13,13,26,0.8);
+  }
+
+  .logo {
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .logo span { color: var(--violet-light); }
+
+  .nav-links {
+    display: flex;
+    gap: 2.5rem;
+    list-style: none;
+  }
+  .nav-links a {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 400;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--text); }
+
+  .nav-actions { display: flex; gap: 1rem; align-items: center; }
+
+  .btn {
+    padding: 0.6rem 1.4rem;
+    border-radius: 10px;
+    font-family: 'Sora', sans-serif;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border: none;
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+
+  .btn-primary {
+    background: var(--violet);
+    color: #fff;
+    box-shadow: 0 0 30px rgba(108,71,255,0.4);
+  }
+  .btn-primary:hover {
+    background: var(--violet-light);
+    box-shadow: 0 0 40px rgba(108,71,255,0.6);
+    transform: translateY(-1px);
+  }
+
+  .btn-outline {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border2);
+  }
+  .btn-outline:hover { background: rgba(108,71,255,0.1); }
+
+  .btn-lg {
+    padding: 0.9rem 2rem;
+    font-size: 1rem;
+    border-radius: 12px;
+  }
+
+  /* HERO */
+  .hero {
+    padding: 7rem 6rem 5rem;
+    max-width: 1200px;
+    margin: 0 auto;
+    text-align: center;
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(108,71,255,0.15);
+    border: 1px solid rgba(108,71,255,0.3);
+    border-radius: 100px;
+    padding: 0.4rem 1rem;
+    font-size: 0.8rem;
+    color: var(--violet-light);
+    margin-bottom: 2rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .hero-badge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--emerald);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  h1 {
+    font-size: clamp(2.8rem, 6vw, 5rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+    margin-bottom: 1.5rem;
+  }
+
+  .gradient-text {
+    background: linear-gradient(135deg, var(--violet-light) 0%, var(--emerald) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero p {
+    font-size: 1.2rem;
+    color: var(--text-muted);
+    max-width: 600px;
+    margin: 0 auto 2.5rem;
+    font-weight: 300;
+    line-height: 1.7;
+  }
+
+  .hero-cta {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 4rem;
+  }
+
+  .hero-flags {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-bottom: 5rem;
+    flex-wrap: wrap;
+  }
+
+  .flag-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 0.35rem 0.9rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+  .flag-chip span:first-child { font-size: 1rem; }
+
+  /* CODE PREVIEW */
+  .code-preview {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    overflow: hidden;
+    max-width: 800px;
+    margin: 0 auto;
+    text-align: left;
+    box-shadow: 0 0 80px rgba(108,71,255,0.15);
+  }
+
+  .code-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .dot-r { background: #FF5F56; }
+  .dot-y { background: #FFBD2E; }
+  .dot-g { background: #27C93F; }
+
+  .code-tab {
+    margin-left: 1rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+  }
+
+  .code-body {
+    padding: 1.5rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    line-height: 1.8;
+    overflow-x: auto;
+  }
+
+  .c-import { color: #C792EA; }
+  .c-const { color: #82AAFF; }
+  .c-string { color: #C3E88D; }
+  .c-key { color: #89DDFF; }
+  .c-val { color: #F78C6C; }
+  .c-comment { color: var(--text-dim); }
+  .c-method { color: var(--emerald); }
+
+  /* STATS */
+  .stats {
+    padding: 5rem 6rem;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.5rem;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2rem;
+    text-align: center;
+    transition: border-color 0.3s, transform 0.3s;
+  }
+  .stat-card:hover { border-color: var(--border2); transform: translateY(-4px); }
+
+  .stat-num {
+    font-size: 2.5rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    background: linear-gradient(135deg, var(--violet-light), var(--emerald));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .stat-label {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-top: 0.4rem;
+  }
+
+  /* FEATURES */
+  .features {
+    padding: 5rem 6rem;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .section-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--violet-light);
+    margin-bottom: 1rem;
+  }
+
+  .section-title {
+    font-size: clamp(2rem, 3.5vw, 3rem);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+    margin-bottom: 1rem;
+  }
+
+  .section-sub {
+    font-size: 1.05rem;
+    color: var(--text-muted);
+    max-width: 500px;
+    line-height: 1.7;
+    margin-bottom: 3.5rem;
+    font-weight: 300;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+  }
+
+  .feature-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2rem;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+  .feature-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--violet), var(--emerald));
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .feature-card:hover { border-color: rgba(108,71,255,0.4); transform: translateY(-4px); }
+  .feature-card:hover::before { opacity: 1; }
+
+  .feature-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .icon-violet { background: rgba(108,71,255,0.2); }
+  .icon-emerald { background: rgba(0,212,170,0.15); }
+  .icon-coral { background: rgba(255,107,71,0.15); }
+
+  .feature-title {
+    font-size: 1rem;
+    font-weight: 700;
+    margin-bottom: 0.6rem;
+    letter-spacing: -0.02em;
+  }
+
+  .feature-desc {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    line-height: 1.7;
+    font-weight: 300;
+  }
+
+  /* MAPPER SECTION */
+  .mapper-section {
+    padding: 5rem 6rem;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .mapper-demo {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    overflow: hidden;
+    margin-top: 3rem;
+    box-shadow: 0 0 60px rgba(108,71,255,0.1);
+  }
+
+  .mapper-header {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .mapper-tabs {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .mapper-tab {
+    padding: 0.4rem 1rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: var(--text-muted);
+  }
+  .mapper-tab.active {
+    background: rgba(108,71,255,0.2);
+    color: var(--violet-light);
+  }
+
+  .mapper-body {
+    padding: 2rem;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .mapper-col-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mapper-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 1rem;
+    background: var(--navy3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 0.6rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+  }
+
+  .field-key { color: var(--violet-light); }
+  .field-type {
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    background: rgba(255,255,255,0.05);
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+  }
+
+  .mapper-arrows {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+    padding-top: 2.5rem;
+    align-items: center;
+  }
+
+  .mapper-arrow {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--emerald);
+    font-size: 1rem;
+  }
+
+  .vendor-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 1rem;
+    background: rgba(0,212,170,0.06);
+    border: 1px solid rgba(0,212,170,0.15);
+    border-radius: 10px;
+    margin-bottom: 0.6rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+  }
+
+  .vendor-key { color: var(--emerald); }
+
+  .transform-badge {
+    font-size: 0.65rem;
+    background: rgba(255,107,71,0.15);
+    color: var(--coral);
+    border-radius: 4px;
+    padding: 0.15rem 0.5rem;
+  }
+
+  /* PRICING */
+  .pricing {
+    padding: 5rem 6rem;
+    max-width: 1200px;
+    margin: 0 auto;
+    text-align: center;
+  }
+
+  .pricing-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+    margin-top: 3.5rem;
+    text-align: left;
+  }
+
+  .price-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 2.5rem;
+    position: relative;
+    transition: all 0.3s;
+  }
+  .price-card:hover { transform: translateY(-6px); }
+
+  .price-card.featured {
+    border-color: var(--violet);
+    background: linear-gradient(135deg, rgba(108,71,255,0.15), rgba(0,212,170,0.05));
+    box-shadow: 0 0 60px rgba(108,71,255,0.2);
+  }
+
+  .popular-badge {
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--violet);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.3rem 1rem;
+    border-radius: 100px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .plan-name {
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+  }
+
+  .plan-price {
+    font-size: 3rem;
+    font-weight: 800;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    margin-bottom: 0.3rem;
+  }
+
+  .plan-period {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-bottom: 1.5rem;
+  }
+
+  .plan-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 1.5rem 0;
+  }
+
+  .plan-features {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+  }
+
+  .plan-features li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    font-weight: 300;
+  }
+
+  .check {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(0,212,170,0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    color: var(--emerald);
+    flex-shrink: 0;
+  }
+
+  /* COUNTRIES */
+  .countries {
+    padding: 5rem 6rem;
+    max-width: 1200px;
+    margin: 0 auto;
+    text-align: center;
+  }
+
+  .countries-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 1rem;
+    margin-top: 3rem;
+  }
+
+  .country-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem 1rem;
+    text-align: center;
+    transition: all 0.3s;
+    cursor: default;
+  }
+  .country-card:hover { border-color: var(--border2); transform: translateY(-4px); }
+
+  .country-flag { font-size: 2rem; margin-bottom: 0.5rem; }
+  .country-name { font-size: 0.75rem; color: var(--text-muted); font-weight: 400; }
+
+  /* CTA */
+  .cta-section {
+    padding: 5rem 6rem;
+    max-width: 900px;
+    margin: 0 auto;
+    text-align: center;
+  }
+
+  .cta-box {
+    background: linear-gradient(135deg, rgba(108,71,255,0.2), rgba(0,212,170,0.1));
+    border: 1px solid rgba(108,71,255,0.3);
+    border-radius: 32px;
+    padding: 5rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cta-box::before {
+    content: '';
+    position: absolute;
+    width: 400px;
+    height: 400px;
+    background: rgba(108,71,255,0.15);
+    border-radius: 50%;
+    filter: blur(80px);
+    top: -100px;
+    left: -100px;
+  }
+
+  .cta-box h2 {
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    margin-bottom: 1.5rem;
+    position: relative;
+  }
+
+  .cta-box p {
+    color: var(--text-muted);
+    margin-bottom: 2.5rem;
+    font-size: 1.1rem;
+    font-weight: 300;
+    position: relative;
+  }
+
+  .cta-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    position: relative;
+  }
+
+  /* SDK SECTION */
+  .sdk-section {
+    padding: 5rem 6rem;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .sdk-cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.5rem;
+    margin-top: 3rem;
+  }
+
+  .sdk-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2rem;
+    text-align: center;
+    transition: all 0.3s;
+  }
+  .sdk-card:hover { border-color: var(--border2); transform: translateY(-4px); }
+
+  .sdk-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    margin: 0 auto 1.25rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+  }
+
+  .sdk-name {
+    font-weight: 700;
+    margin-bottom: 0.4rem;
+    font-size: 0.95rem;
+  }
+
+  .sdk-pkg {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--emerald);
+    background: rgba(0,212,170,0.08);
+    padding: 0.3rem 0.75rem;
+    border-radius: 6px;
+    display: inline-block;
+    margin-top: 0.5rem;
+  }
+
+  /* FOOTER */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 3rem 6rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .footer-logo {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .footer-logo span { color: var(--violet-light); }
+
+  .footer-links {
+    display: flex;
+    gap: 2rem;
+    list-style: none;
+  }
+  .footer-links a {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 0.85rem;
+    transition: color 0.2s;
+  }
+  .footer-links a:hover { color: var(--text); }
+
+  .footer-copy {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+  }
+
+  /* Animations */
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .hero > * {
+    animation: fadeInUp 0.8s ease both;
+  }
+  .hero > *:nth-child(1) { animation-delay: 0.1s; }
+  .hero > *:nth-child(2) { animation-delay: 0.2s; }
+  .hero > *:nth-child(3) { animation-delay: 0.3s; }
+  .hero > *:nth-child(4) { animation-delay: 0.4s; }
+  .hero > *:nth-child(5) { animation-delay: 0.5s; }
+  .hero > *:nth-child(6) { animation-delay: 0.6s; }
+
+  /* Responsive tweaks */
+  @media (max-width: 900px) {
+    nav, .hero, .stats, .features, .pricing,
+    .countries, .cta-section, .sdk-section,
+    .mapper-section, footer {
+      padding-left: 2rem;
+      padding-right: 2rem;
+    }
+    .stats-grid, .features-grid, .pricing-grid,
+    .sdk-cards, .countries-grid { grid-template-columns: 1fr 1fr; }
+    .countries-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="logo">Pay<span>vo</span></a>
+  <ul class="nav-links">
+    <li><a href="#">Product</a></li>
+    <li><a href="#">Docs</a></li>
+    <li><a href="#">Pricing</a></li>
+    <li><a href="#">Countries</a></li>
+    <li><a href="#">Blog</a></li>
+  </ul>
+  <div class="nav-actions">
+    <a href="#" class="btn btn-ghost">Sign in</a>
+    <a href="#" class="btn btn-primary">Start for free →</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge">Now live in SG &amp; India</div>
+  <h1>One API.<br><span class="gradient-text">Every Payment.</span><br>Everywhere.</h1>
+  <p>Accept PayNow, UPI, FPX, GoPay and 50+ payment methods across SEA &amp; India with a single integration. Flat monthly pricing. Zero per-transaction fees.</p>
+  <div class="hero-cta">
+    <a href="#" class="btn btn-primary btn-lg">Start free trial →</a>
+    <a href="#" class="btn btn-outline btn-lg">View documentation</a>
+  </div>
+
+  <div class="hero-flags">
+    <span style="font-size:0.8rem;color:var(--text-dim);margin-right:0.5rem;">Supports</span>
+    <div class="flag-chip"><span>🇸🇬</span><span>PayNow</span></div>
+    <div class="flag-chip"><span>🇮🇳</span><span>UPI</span></div>
+    <div class="flag-chip"><span>🇲🇾</span><span>DuitNow</span></div>
+    <div class="flag-chip"><span>🇮🇩</span><span>GoPay</span></div>
+    <div class="flag-chip"><span>🇹🇭</span><span>PromptPay</span></div>
+    <div class="flag-chip"><span>🇵🇭</span><span>GCash</span></div>
+    <div class="flag-chip"><span>🇻🇳</span><span>MoMo</span></div>
+    <span style="font-size:0.8rem;color:var(--text-dim);margin-left:0.25rem;">+ 43 more</span>
+  </div>
+
+  <!-- Code preview -->
+  <div class="code-preview">
+    <div class="code-header">
+      <div class="dot dot-r"></div>
+      <div class="dot dot-y"></div>
+      <div class="dot dot-g"></div>
+      <span class="code-tab">payvo-quickstart.js</span>
+    </div>
+    <div class="code-body">
+      <span class="c-import">import</span> Payvo <span class="c-import">from</span> <span class="c-string">'@payvo/js'</span><br><br>
+      <span class="c-const">const</span> payvo = <span class="c-import">new</span> <span class="c-method">Payvo</span>({ <span class="c-key">apiKey:</span> <span class="c-string">'pk_live_xxx'</span> })<br><br>
+      <span class="c-comment">// Initiate any payment — one standard payload</span><br>
+      <span class="c-const">const</span> payment = <span class="c-import">await</span> payvo.payments.<span class="c-method">initiate</span>({<br>
+      &nbsp;&nbsp;<span class="c-key">payment:</span> { <span class="c-key">amount:</span> <span class="c-val">5000</span>, <span class="c-key">currency:</span> <span class="c-string">'INR'</span>, <span class="c-key">method:</span> <span class="c-string">'upi'</span> },<br>
+      &nbsp;&nbsp;<span class="c-key">customer:</span> { <span class="c-key">name:</span> <span class="c-string">'Priya Shah'</span>, <span class="c-key">email:</span> <span class="c-string">'priya@co.in'</span> },<br>
+      &nbsp;&nbsp;<span class="c-key">order:</span> { <span class="c-key">id:</span> <span class="c-string">'ord_8821'</span> }<br>
+      })<br><br>
+      <span class="c-comment">// Same API — different country, different method</span><br>
+      <span class="c-const">const</span> sgPayment = <span class="c-import">await</span> payvo.payments.<span class="c-method">initiate</span>({<br>
+      &nbsp;&nbsp;<span class="c-key">payment:</span> { <span class="c-key">amount:</span> <span class="c-val">2000</span>, <span class="c-key">currency:</span> <span class="c-string">'SGD'</span>, <span class="c-key">method:</span> <span class="c-string">'paynow'</span> },<br>
+      &nbsp;&nbsp;<span class="c-comment">// ... same structure ✓</span><br>
+      })
+    </div>
+  </div>
+</section>
+
+<!-- STATS -->
+<section class="stats">
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-num">50+</div>
+      <div class="stat-label">Payment methods</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">7</div>
+      <div class="stat-label">Countries covered</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">99.9%</div>
+      <div class="stat-label">Uptime SLA</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num">$0</div>
+      <div class="stat-label">Per-transaction fee</div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features">
+  <p class="section-label">Why Payvo</p>
+  <h2 class="section-title">Built different.<br>Priced different.</h2>
+  <p class="section-sub">Everything you need to accept payments across Southeast Asia and India — in one flat monthly plan.</p>
+
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feature-icon icon-violet">🔌</div>
+      <h3 class="feature-title">One Standard API</h3>
+      <p class="feature-desc">Single payload format across all countries. Integrate once and support every payment method from PayNow to UPI.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon icon-emerald">⚡</div>
+      <h3 class="feature-title">Smart Routing Engine</h3>
+      <p class="feature-desc">Automatically routes each transaction to the optimal vendor. Swap vendors silently without any merchant code changes.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon icon-coral">🗺️</div>
+      <h3 class="feature-title">No-Code Vendor Mapper</h3>
+      <p class="feature-desc">Add new payment vendors in minutes with our visual drag-and-drop field mapper. Zero code required.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon icon-violet">🔄</div>
+      <h3 class="feature-title">Recurring Payments</h3>
+      <p class="feature-desc">Full mandate and subscription support across NACH, eGIRO, UPI Autopay and more. Built-in retry and dunning logic.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon icon-emerald">📱</div>
+      <h3 class="feature-title">4 Platform SDKs</h3>
+      <p class="feature-desc">Native SDKs for Android, iOS, React Native and Flutter. WebView-powered for seamless cross-platform updates.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon icon-coral">💰</div>
+      <h3 class="feature-title">Flat Monthly Pricing</h3>
+      <p class="feature-desc">Pay one predictable monthly fee. No per-transaction surprises. The more you process, the more you save.</p>
+    </div>
+  </div>
+</section>
+
+<!-- MAPPER DEMO -->
+<section class="mapper-section">
+  <p class="section-label">Vendor Mapper</p>
+  <h2 class="section-title">Add any vendor.<br>No code needed.</h2>
+  <p class="section-sub">Map your standard Payvo fields to any vendor's API format visually. New vendor live in minutes, not weeks.</p>
+
+  <div class="mapper-demo">
+    <div class="mapper-header">
+      <div class="mapper-tabs">
+        <div class="mapper-tab active">Request Mapper</div>
+        <div class="mapper-tab">Response Mapper</div>
+        <div class="mapper-tab">Webhook Mapper</div>
+      </div>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:0.5rem;font-size:0.8rem;color:var(--text-muted);">
+        <span style="width:8px;height:8px;border-radius:50%;background:var(--emerald);display:inline-block;"></span>
+        Razorpay — India
+      </div>
+    </div>
+
+    <div class="mapper-body">
+      <!-- Our fields -->
+      <div>
+        <div class="mapper-col-label">Payvo standard field</div>
+        <div class="mapper-field"><span class="field-key">payment.amount</span><span class="field-type">number</span></div>
+        <div class="mapper-field"><span class="field-key">payment.currency</span><span class="field-type">string</span></div>
+        <div class="mapper-field"><span class="field-key">customer.name</span><span class="field-type">string</span></div>
+        <div class="mapper-field"><span class="field-key">customer.email</span><span class="field-type">string</span></div>
+        <div class="mapper-field"><span class="field-key">order.id</span><span class="field-type">string</span></div>
+      </div>
+
+      <!-- Arrows -->
+      <div class="mapper-arrows">
+        <div class="mapper-arrow">→</div>
+        <div class="mapper-arrow">→</div>
+        <div class="mapper-arrow">→</div>
+        <div class="mapper-arrow">→</div>
+        <div class="mapper-arrow">→</div>
+      </div>
+
+      <!-- Vendor fields -->
+      <div>
+        <div class="mapper-col-label">Razorpay vendor field</div>
+        <div class="vendor-field"><span class="vendor-key">amount</span><span class="transform-badge">÷ 100</span></div>
+        <div class="vendor-field"><span class="vendor-key">currency</span><span class="transform-badge">UPPERCASE</span></div>
+        <div class="vendor-field"><span class="vendor-key">payer_name</span></div>
+        <div class="vendor-field"><span class="vendor-key">payer_email</span></div>
+        <div class="vendor-field"><span class="vendor-key">receipt</span></div>
+      </div>
+    </div>
+
+    <div style="padding:1.25rem 2rem;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:0.8rem;color:var(--text-dim);">5 fields mapped · 2 transforms applied</span>
+      <div style="display:flex;gap:0.75rem;">
+        <button class="btn btn-ghost" style="font-size:0.8rem;padding:0.45rem 1rem;">Test Connection</button>
+        <button class="btn btn-primary" style="font-size:0.8rem;padding:0.45rem 1rem;">Go Live →</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- COUNTRIES -->
+<section class="countries">
+  <p class="section-label">Coverage</p>
+  <h2 class="section-title">7 countries.<br>50+ methods.</h2>
+
+  <div class="countries-grid">
+    <div class="country-card">
+      <div class="country-flag">🇸🇬</div>
+      <div class="country-name">Singapore</div>
+    </div>
+    <div class="country-card">
+      <div class="country-flag">🇮🇳</div>
+      <div class="country-name">India</div>
+    </div>
+    <div class="country-card">
+      <div class="country-flag">🇲🇾</div>
+      <div class="country-name">Malaysia</div>
+    </div>
+    <div class="country-card">
+      <div class="country-flag">🇮🇩</div>
+      <div class="country-name">Indonesia</div>
+    </div>
+    <div class="country-card">
+      <div class="country-flag">🇹🇭</div>
+      <div class="country-name">Thailand</div>
+    </div>
+    <div class="country-card">
+      <div class="country-flag">🇵🇭</div>
+      <div class="country-name">Philippines</div>
+    </div>
+    <div class="country-card">
+      <div class="country-flag">🇻🇳</div>
+      <div class="country-name">Vietnam</div>
+    </div>
+  </div>
+</section>
+
+<!-- SDK -->
+<section class="sdk-section">
+  <p class="section-label">Developer SDKs</p>
+  <h2 class="section-title">Integrate anywhere.</h2>
+  <p class="section-sub">Official SDKs for every platform. WebView-powered — update your checkout UI without releasing new SDK versions.</p>
+
+  <div class="sdk-cards">
+    <div class="sdk-card">
+      <div class="sdk-icon">🤖</div>
+      <div class="sdk-name">Android</div>
+      <div style="font-size:0.8rem;color:var(--text-muted);margin-top:0.3rem;">Kotlin / Java</div>
+      <div class="sdk-pkg">io.payvo:android</div>
+    </div>
+    <div class="sdk-card">
+      <div class="sdk-icon">🍎</div>
+      <div class="sdk-name">iOS</div>
+      <div style="font-size:0.8rem;color:var(--text-muted);margin-top:0.3rem;">Swift</div>
+      <div class="sdk-pkg">pod 'PayvoSDK'</div>
+    </div>
+    <div class="sdk-card">
+      <div class="sdk-icon">⚛️</div>
+      <div class="sdk-name">React Native</div>
+      <div style="font-size:0.8rem;color:var(--text-muted);margin-top:0.3rem;">JavaScript</div>
+      <div class="sdk-pkg">@payvo/react-native</div>
+    </div>
+    <div class="sdk-card">
+      <div class="sdk-icon">💙</div>
+      <div class="sdk-name">Flutter</div>
+      <div style="font-size:0.8rem;color:var(--text-muted);margin-top:0.3rem;">Dart</div>
+      <div class="sdk-pkg">payvo_flutter</div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="pricing">
+  <p class="section-label">Pricing</p>
+  <h2 class="section-title">Flat monthly. Always.</h2>
+  <p class="section-sub" style="margin:0 auto 0;">No per-transaction fees. No surprises. Just one predictable monthly cost that scales with your business.</p>
+
+  <div class="pricing-grid">
+    <div class="price-card">
+      <div class="plan-name">Starter</div>
+      <div class="plan-price">$99</div>
+      <div class="plan-period">per month</div>
+      <div class="plan-divider"></div>
+      <ul class="plan-features">
+        <li><div class="check">✓</div>1 country</li>
+        <li><div class="check">✓</div>3 payment methods</li>
+        <li><div class="check">✓</div>1,000 transactions/mo</li>
+        <li><div class="check">✓</div>Basic webhooks</li>
+        <li><div class="check">✓</div>Email support</li>
+      </ul>
+      <button class="btn btn-outline" style="width:100%;justify-content:center;">Get started</button>
+    </div>
+
+    <div class="price-card featured">
+      <div class="popular-badge">Most Popular</div>
+      <div class="plan-name">Growth</div>
+      <div class="plan-price" style="background:linear-gradient(135deg,var(--violet-light),var(--emerald));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">$299</div>
+      <div class="plan-period">per month</div>
+      <div class="plan-divider"></div>
+      <ul class="plan-features">
+        <li><div class="check">✓</div>3 countries</li>
+        <li><div class="check">✓</div>All payment methods</li>
+        <li><div class="check">✓</div>10,000 transactions/mo</li>
+        <li><div class="check">✓</div>Recurring payments</li>
+        <li><div class="check">✓</div>Priority support</li>
+      </ul>
+      <button class="btn btn-primary" style="width:100%;justify-content:center;">Start free trial</button>
+    </div>
+
+    <div class="price-card">
+      <div class="plan-name">Business</div>
+      <div class="plan-price">$799</div>
+      <div class="plan-period">per month</div>
+      <div class="plan-divider"></div>
+      <ul class="plan-features">
+        <li><div class="check">✓</div>All 7 countries</li>
+        <li><div class="check">✓</div>All payment methods</li>
+        <li><div class="check">✓</div>100,000 transactions/mo</li>
+        <li><div class="check">✓</div>Multi-currency</li>
+        <li><div class="check">✓</div>Dedicated support</li>
+      </ul>
+      <button class="btn btn-outline" style="width:100%;justify-content:center;">Contact sales</button>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section" style="max-width:1200px;padding:3rem 6rem;">
+  <div class="cta-box">
+    <h2>Ready to accept<br><span class="gradient-text">every payment?</span></h2>
+    <p>Join hundreds of merchants across SEA &amp; India who have simplified their payment stack with Payvo.</p>
+    <div class="cta-actions">
+      <a href="#" class="btn btn-primary btn-lg">Start free trial →</a>
+      <a href="#" class="btn btn-outline btn-lg">Talk to us</a>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">Pay<span>vo</span></div>
+  <ul class="footer-links">
+    <li><a href="#">Product</a></li>
+    <li><a href="#">Pricing</a></li>
+    <li><a href="#">Docs</a></li>
+    <li><a href="#">Privacy</a></li>
+    <li><a href="#">Terms</a></li>
+  </ul>
+  <div class="footer-copy">© 2024 Payvo. All rights reserved.</div>
+</footer>
+
+</body>
+</html>

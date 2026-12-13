@@ -1,0 +1,87 @@
+import { z } from 'zod';
+
+/** Auth timings — CLAUDE.md / docs/05. Shared by API and UI (countdowns). */
+export const OTP_LENGTH = 6;
+export const OTP_TTL_SECONDS = 10 * 60;
+export const OTP_RESEND_COOLDOWN_SECONDS = 30;
+export const OTP_MAX_ATTEMPTS = 5;
+export const OTP_MAX_SENDS = 5;
+
+export const SETUP_TOKEN_TTL_SECONDS = {
+  admin: 48 * 60 * 60,
+  merchant: 72 * 60 * 60,
+  reset: 15 * 60,
+} as const;
+
+export const realmSchema = z.enum(['admin', 'merchant']);
+export type Realm = z.infer<typeof realmSchema>;
+
+export const setupTokenTypeSchema = z.enum(['admin', 'merchant', 'reset']);
+export type SetupTokenType = z.infer<typeof setupTokenTypeSchema>;
+
+/** Setup page steps per context (payvo-setup.html). */
+export type SetupStep = 'pw' | '2fa' | 'profile' | 'ok';
+export const SETUP_STEPS: Record<SetupTokenType, readonly SetupStep[]> = {
+  admin: ['pw', '2fa', 'ok'],
+  merchant: ['pw', '2fa', 'profile', 'ok'],
+  reset: ['pw', 'ok'],
+};
+
+// ---- Password policy: 12+ chars, an upper-case letter, a number, a special char ----
+export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MAX_LENGTH = 128;
+
+export interface PasswordCheck {
+  length: boolean;
+  upper: boolean;
+  number: boolean;
+  special: boolean;
+}
+
+export function checkPassword(pw: string): PasswordCheck {
+  return {
+    length: pw.length >= PASSWORD_MIN_LENGTH,
+    upper: /[A-Z]/.test(pw),
+    number: /[0-9]/.test(pw),
+    special: /[^A-Za-z0-9]/.test(pw),
+  };
+}
+
+/** 0–4, for the strength meter: one point per rule met. */
+export function passwordStrength(pw: string): 0 | 1 | 2 | 3 | 4 {
+  return Object.values(checkPassword(pw)).filter(Boolean).length as 0 | 1 | 2 | 3 | 4;
+}
+
+export const passwordSchema = z
+  .string()
+  .max(PASSWORD_MAX_LENGTH, `Password must be at most ${PASSWORD_MAX_LENGTH} characters`)
+  .superRefine((pw, ctx) => {
+    const c = checkPassword(pw);
+    if (!c.length) ctx.addIssue({ code: 'custom', message: `At least ${PASSWORD_MIN_LENGTH} characters` });
+    if (!c.upper) ctx.addIssue({ code: 'custom', message: 'At least one upper-case letter' });
+    if (!c.number) ctx.addIssue({ code: 'custom', message: 'At least one number' });
+    if (!c.special) ctx.addIssue({ code: 'custom', message: 'At least one special character' });
+  });
+
+const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
+export const otpCodeSchema = z.string().regex(/^[0-9]{6}$/, 'Enter the 6-digit code');
+
+export const loginBodySchema = z.object({ email, password: z.string().min(1).max(PASSWORD_MAX_LENGTH) });
+export const otpVerifyBodySchema = z.object({ challengeId: z.string().min(1), code: otpCodeSchema });
+export const otpResendBodySchema = z.object({ challengeId: z.string().min(1) });
+export const forgotBodySchema = z.object({ email });
+export const setupPasswordBodySchema = z.object({ password: passwordSchema });
+export const setupProfileBodySchema = z.object({
+  fullName: z.string().trim().min(1).max(120),
+  jobTitle: z.string().trim().max(120).optional(),
+  phone: z.string().trim().max(32).optional(),
+});
+
+export type LoginBody = z.infer<typeof loginBodySchema>;
+export type OtpVerifyBody = z.infer<typeof otpVerifyBodySchema>;
+export type OtpResendBody = z.infer<typeof otpResendBodySchema>;
+export type ForgotBody = z.infer<typeof forgotBodySchema>;
+export type SetupPasswordBody = z.infer<typeof setupPasswordBodySchema>;
+export type SetupProfileBody = z.infer<typeof setupProfileBodySchema>;
+
+export const emailSchema = email;

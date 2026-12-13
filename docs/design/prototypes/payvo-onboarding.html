@@ -1,0 +1,2399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Payvo — Merchant Onboarding</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --violet:#6C47FF;--violet-soft:#EEF0FF;--violet-mid:#C7CAFF;
+  --emerald:#059669;--emerald-soft:#ECFDF5;
+  --coral:#DC2626;--coral-soft:#FEF2F2;
+  --amber:#D97706;--amber-soft:#FFFBEB;
+  --blue:#2563EB;--blue-soft:#EFF6FF;
+  --bg:#F7F7F8;--surface:#FFFFFF;--surface2:#F9F9FA;
+  --border:#E5E7EB;--border2:#D1D5DB;
+  --text:#111827;--text-2:#374151;--text-3:#6B7280;--text-4:#9CA3AF;
+  --radius:8px;--radius-lg:12px;
+}
+html,body{min-height:100%;font-family:"Inter",sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;font-size:14px;}
+
+/* ── TOP BAR ── */
+.topbar{
+  height:52px;background:var(--surface);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 1.5rem;gap:0.75rem;
+  position:sticky;top:0;z-index:50;
+}
+.tb-logo{display:flex;align-items:center;gap:8px;}
+.tb-logo-icon{width:28px;height:28px;border-radius:7px;background:var(--violet);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;letter-spacing:-0.03em;}
+.tb-logo-name{font-size:15px;font-weight:700;color:var(--text);letter-spacing:-0.02em;}
+.tb-sep{width:1px;height:20px;background:var(--border);margin:0 0.25rem;}
+.tb-merchant{font-size:13px;color:var(--text-3);font-weight:500;}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:0.75rem;}
+.tb-save{font-size:12px;color:var(--text-4);display:flex;align-items:center;gap:5px;}
+.tb-save-dot{width:6px;height:6px;border-radius:50%;background:var(--emerald);}
+.tb-exit{font-size:12px;color:var(--text-3);cursor:pointer;padding:0.3rem 0.65rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);font-family:"Inter",sans-serif;transition:all 0.12s;}
+.tb-exit:hover{background:var(--surface2);}
+
+/* ── SHELL ── */
+.shell{display:grid;grid-template-columns:280px 1fr;min-height:calc(100vh - 52px);}
+
+/* ── LEFT SIDEBAR ── */
+.sidebar{
+  background:var(--surface);border-right:1px solid var(--border);
+  padding:2rem 1.5rem;display:flex;flex-direction:column;
+  position:sticky;top:52px;height:calc(100vh - 52px);overflow-y:auto;
+}
+.sb-head{margin-bottom:1.75rem;}
+.sb-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:3px;}
+.sb-sub{font-size:11px;color:var(--text-4);line-height:1.5;}
+
+/* Step list */
+.step-list{display:flex;flex-direction:column;gap:0;}
+.step-item{display:flex;align-items:flex-start;gap:0.75rem;padding:0.625rem 0;position:relative;cursor:pointer;}
+.step-item:not(:last-child)::after{content:"";position:absolute;left:13px;top:34px;width:1.5px;height:calc(100% - 14px);background:var(--border);}
+.step-item.done::after{background:var(--emerald);}
+.step-item.active::after{background:linear-gradient(to bottom,var(--violet),var(--border));}
+.step-num{
+  width:26px;height:26px;border-radius:50%;
+  border:1.5px solid var(--border);
+  background:var(--surface);
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:700;color:var(--text-4);
+  flex-shrink:0;transition:all 0.2s;position:relative;z-index:1;
+}
+.step-item.active .step-num{border-color:var(--violet);background:var(--violet);color:#fff;box-shadow:0 0 0 3px var(--violet-soft);}
+.step-item.done   .step-num{border-color:var(--emerald);background:var(--emerald);color:#fff;}
+.step-item.error  .step-num{border-color:var(--coral);background:var(--coral-soft);color:var(--coral);}
+.step-info{padding-top:3px;}
+.step-name{font-size:12px;font-weight:600;color:var(--text-4);transition:color 0.15s;}
+.step-item.active .step-name{color:var(--violet);}
+.step-item.done   .step-name{color:var(--text-2);}
+.step-item.error  .step-name{color:var(--coral);}
+.step-desc{font-size:11px;color:var(--text-4);margin-top:1px;line-height:1.4;}
+
+.sb-progress{margin-top:auto;padding-top:1.5rem;border-top:1px solid var(--border);}
+.sb-prog-label{display:flex;justify-content:space-between;font-size:11px;color:var(--text-4);margin-bottom:6px;}
+.sb-prog-bar{height:4px;background:var(--border);border-radius:2px;overflow:hidden;}
+.sb-prog-fill{height:100%;background:var(--violet);border-radius:2px;transition:width 0.4s ease;}
+.sb-prog-note{font-size:11px;color:var(--text-4);margin-top:0.5rem;line-height:1.4;}
+
+/* ── FORM AREA ── */
+.form-area{display:flex;flex-direction:column;}
+.form-scroll{flex:1;padding:2.5rem 2rem 5rem;display:flex;justify-content:center;}
+.form-wrap{width:100%;max-width:580px;}
+
+/* Screen */
+.screen{display:none;}
+.screen.active{display:block;animation:fadeUp 0.25s ease;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* Screen header */
+.scr-head{margin-bottom:2rem;padding-bottom:1.5rem;border-bottom:1px solid var(--border);}
+.scr-step-tag{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.07em;color:var(--violet);background:var(--violet-soft);border:1px solid var(--violet-mid);border-radius:4px;padding:2px 8px;margin-bottom:0.625rem;}
+.scr-title{font-size:20px;font-weight:700;color:var(--text);letter-spacing:-0.025em;line-height:1.2;margin-bottom:0.35rem;}
+.scr-sub{font-size:13px;color:var(--text-3);line-height:1.6;}
+.scr-sub strong{color:var(--text-2);font-weight:600;}
+
+/* Section */
+.section{margin-bottom:1.75rem;}
+.section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:var(--text-4);margin-bottom:0.875rem;padding-bottom:0.5rem;border-bottom:1px solid var(--border);}
+
+/* Field */
+.field{margin-bottom:1rem;}
+.field-grid{display:grid;gap:0.75rem;}
+.fg-2{grid-template-columns:1fr 1fr;}
+.fg-3{grid-template-columns:1fr 1fr 1fr;}
+.field label{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-4);margin-bottom:5px;}
+.field label .req{color:var(--coral);}
+.field label .opt{color:var(--text-4);font-weight:400;text-transform:none;letter-spacing:0;}
+.field input,.field select,.field textarea{
+  width:100%;font-family:"Inter",sans-serif;font-size:13px;
+  border:1.5px solid var(--border);border-radius:var(--radius);
+  padding:0.55rem 0.75rem;background:var(--surface2);
+  color:var(--text-2);outline:none;transition:border-color 0.12s,box-shadow 0.12s;
+}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--violet);background:var(--surface);box-shadow:0 0 0 3px rgba(108,71,255,0.08);}
+.field input.err{border-color:var(--coral);box-shadow:0 0 0 3px rgba(220,38,38,0.08);}
+.field input[readonly]{background:var(--violet-soft);border-color:var(--violet-mid);color:var(--violet);}
+.field input::placeholder,.field textarea::placeholder{color:var(--text-4);}
+.field textarea{resize:vertical;min-height:80px;line-height:1.5;}
+.field-wrap{position:relative;}
+.field-icon{position:absolute;right:0.7rem;top:50%;transform:translateY(-50%);font-size:14px;color:var(--text-4);}
+.field-hint{font-size:11px;color:var(--text-4);margin-top:3px;line-height:1.4;}
+.field-err{font-size:11px;color:var(--coral);margin-top:3px;display:none;}
+.field-err.show{display:block;}
+
+/* Phone prefix row */
+.phone-row{display:flex;gap:0.5rem;}
+.phone-prefix{width:90px;flex-shrink:0;font-family:"Inter",sans-serif;font-size:13px;background:var(--surface2);border:1.5px solid var(--border);border-radius:var(--radius);padding:0.55rem 0.75rem;color:var(--text-2);outline:none;cursor:pointer;}
+.phone-prefix:focus{border-color:var(--violet);}
+
+/* Info box */
+.info-box{border-radius:var(--radius);padding:0.75rem 1rem;font-size:12px;line-height:1.6;display:flex;gap:0.5rem;align-items:flex-start;margin-bottom:1.25rem;}
+.info-box.violet{background:var(--violet-soft);border:1px solid var(--violet-mid);color:var(--violet);}
+.info-box.amber {background:var(--amber-soft); border:1px solid #FDE68A;color:#92400E;}
+.info-box.green {background:var(--emerald-soft);border:1px solid #A7F3D0;color:#065F46;}
+.info-box.blue  {background:var(--blue-soft);  border:1px solid #BFDBFE;color:#1E40AF;}
+.info-icon{flex-shrink:0;margin-top:1px;}
+.info-text strong{font-weight:600;}
+
+/* Upload zone */
+.upload-zone{
+  border:2px dashed var(--border);border-radius:var(--radius-lg);
+  background:var(--surface2);padding:1.5rem;text-align:center;
+  cursor:pointer;transition:all 0.15s;position:relative;overflow:hidden;
+}
+.upload-zone:hover{border-color:var(--violet-mid);background:var(--violet-soft);}
+.upload-zone.has-file{border-color:var(--emerald);border-style:solid;background:var(--emerald-soft);}
+.upload-zone.has-file:hover{background:var(--emerald-soft);}
+.upload-icon{font-size:1.5rem;margin-bottom:0.4rem;}
+.upload-label{font-size:13px;font-weight:600;color:var(--text-2);margin-bottom:2px;}
+.upload-hint{font-size:11px;color:var(--text-4);}
+.upload-zone input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer;}
+.upload-zone.has-file .upload-icon{font-size:1.2rem;}
+.upload-zone.has-file .upload-label{color:var(--emerald);}
+.upload-file-name{font-size:11px;font-family:"JetBrains Mono",monospace;color:var(--emerald);margin-top:3px;}
+
+/* Doc upload grid */
+.doc-grid{display:flex;flex-direction:column;gap:0.75rem;}
+.doc-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.125rem;}
+.doc-item-head{display:flex;align-items:center;gap:0.75rem;margin-bottom:0.625rem;}
+.doc-item-icon{width:32px;height:32px;border-radius:7px;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:0.9rem;flex-shrink:0;}
+.doc-item-info{flex:1;}
+.doc-item-name{font-size:13px;font-weight:600;color:var(--text);}
+.doc-item-note{font-size:11px;color:var(--text-4);margin-top:1px;}
+.doc-item-status{flex-shrink:0;}
+.doc-upload-btn{
+  width:100%;font-family:"Inter",sans-serif;font-size:12px;font-weight:500;
+  background:var(--surface2);border:1.5px dashed var(--border);
+  color:var(--text-3);border-radius:var(--radius);padding:0.45rem;
+  cursor:pointer;transition:all 0.12s;position:relative;overflow:hidden;
+}
+.doc-upload-btn:hover{border-color:var(--violet-mid);color:var(--violet);background:var(--violet-soft);}
+.doc-upload-btn input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer;}
+.doc-uploaded{display:none;align-items:center;gap:0.5rem;background:var(--emerald-soft);border:1px solid #A7F3D0;border-radius:var(--radius);padding:0.4rem 0.75rem;}
+.doc-uploaded.show{display:flex;}
+.doc-up-name{font-size:11px;font-family:"JetBrains Mono",monospace;color:var(--emerald);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.doc-up-remove{font-size:11px;color:var(--text-3);cursor:pointer;flex-shrink:0;}
+.doc-up-remove:hover{color:var(--coral);}
+
+/* Website check list */
+.check-grid{display:flex;flex-direction:column;gap:0.5rem;}
+.check-item{
+  display:flex;align-items:center;gap:0.75rem;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:0.75rem 1rem;
+}
+.check-item.pass{border-color:#A7F3D0;background:var(--emerald-soft);}
+.check-item.fail{border-color:#FECACA;background:var(--coral-soft);}
+.check-item.checking{border-color:var(--violet-mid);background:var(--violet-soft);}
+.ci-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.ci-dot.pass{background:var(--emerald);}
+.ci-dot.fail{background:var(--coral);}
+.ci-dot.check{background:var(--violet);animation:pulse 1s infinite;}
+.ci-dot.pending{background:var(--border2);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+.ci-label{font-size:13px;font-weight:500;color:var(--text-2);flex:1;}
+.ci-status{font-size:11px;font-weight:600;flex-shrink:0;}
+.ci-status.pass{color:var(--emerald);}
+.ci-status.fail{color:var(--coral);}
+.ci-status.check{color:var(--violet);}
+.ci-status.pending{color:var(--text-4);}
+
+/* Method pills */
+.method-grid{display:flex;flex-wrap:wrap;gap:0.5rem;}
+.method-pill{
+  display:flex;align-items:center;gap:6px;
+  font-size:12px;font-weight:500;
+  background:var(--surface2);border:1.5px solid var(--border);
+  border-radius:var(--radius);padding:0.4rem 0.75rem;
+  cursor:pointer;transition:all 0.12s;user-select:none;
+}
+.method-pill:hover{border-color:var(--violet-mid);}
+.method-pill.sel{background:var(--violet-soft);border-color:var(--violet);color:var(--violet);}
+.method-pill input[type="checkbox"]{accent-color:var(--violet);width:13px;height:13px;cursor:pointer;}
+
+/* Bank card */
+.bank-card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.125rem;margin-bottom:0.75rem;transition:border-color 0.12s;}
+.bank-card.primary-bank{border-color:var(--violet-mid);background:var(--violet-soft);}
+.bank-card-head{display:flex;align-items:center;gap:0.625rem;margin-bottom:0.875rem;}
+.bank-icon{width:32px;height:32px;border-radius:7px;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;}
+
+/* Review summary cards */
+.review-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:0.875rem;}
+.review-section-head{display:flex;align-items:center;justify-content:space-between;padding:0.875rem 1.125rem;border-bottom:1px solid var(--border);background:var(--surface2);}
+.review-section-title{font-size:12px;font-weight:700;color:var(--text);text-transform:uppercase;letter-spacing:0.05em;}
+.review-edit-btn{font-size:11px;font-weight:600;color:var(--violet);background:none;border:none;cursor:pointer;font-family:"Inter",sans-serif;}
+.review-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;}
+.review-field{padding:0.75rem 1.125rem;border-bottom:1px solid var(--border);}
+.review-field:nth-child(even){border-left:1px solid var(--border);}
+.review-field:nth-last-child(-n+2){border-bottom:none;}
+.review-field:last-child:nth-child(odd){grid-column:1/-1;border-left:none;}
+.rf-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-4);margin-bottom:3px;}
+.rf-val{font-size:13px;font-weight:500;color:var(--text-2);}
+.rf-val.mono{font-family:"JetBrains Mono",monospace;font-size:12px;}
+
+/* Declaration checkbox */
+.declaration{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.125rem;margin-bottom:1.25rem;}
+.decl-label{display:flex;align-items:flex-start;gap:0.625rem;font-size:13px;color:var(--text-2);cursor:pointer;line-height:1.55;}
+.decl-label input{accent-color:var(--violet);width:15px;height:15px;margin-top:2px;cursor:pointer;flex-shrink:0;}
+
+/* Bottom action bar */
+.action-bar{
+  position:sticky;bottom:0;
+  background:var(--surface);border-top:1px solid var(--border);
+  padding:1rem 2rem;
+  display:flex;align-items:center;justify-content:space-between;
+  gap:1rem;z-index:20;
+}
+.action-bar-left{display:flex;align-items:center;gap:0.5rem;}
+.action-bar-right{display:flex;align-items:center;gap:0.5rem;}
+
+/* Buttons — exact admin panel */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:0.35rem;padding:0.45rem 0.875rem;border-radius:var(--radius);font-family:"Inter",sans-serif;font-size:13px;font-weight:500;cursor:pointer;transition:all 0.12s;border:none;white-space:nowrap;text-decoration:none;}
+.btn-primary{background:var(--violet);color:#fff;}
+.btn-primary:hover{background:#5B3AE8;}
+.btn-primary:disabled{opacity:0.5;cursor:not-allowed;}
+.btn-default{background:var(--surface);color:var(--text-2);border:1px solid var(--border);}
+.btn-default:hover{background:var(--surface2);}
+.btn-lg{padding:0.6rem 1.25rem;font-size:14px;}
+.spin{display:none;width:13px;height:13px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 0.7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn.loading .spin{display:block;}
+.btn.loading .lbl{display:none;}
+
+/* Badge */
+.badge{display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:2px 8px;border-radius:100px;}
+.b-green{background:var(--emerald-soft);color:var(--emerald);}
+.b-amber{background:var(--amber-soft);color:var(--amber);}
+.b-violet{background:var(--violet-soft);color:var(--violet);}
+.b-red{background:var(--coral-soft);color:var(--coral);}
+
+/* Save indicator */
+.save-indicator{font-size:11px;color:var(--text-4);display:flex;align-items:center;gap:4px;}
+.save-dot{width:5px;height:5px;border-radius:50%;background:var(--emerald);}
+
+@media(max-width:720px){
+  .shell{grid-template-columns:1fr;}
+  .sidebar{display:none;}
+  .action-bar{padding:0.75rem 1rem;}
+}
+
+/* ── BANK ACCOUNT CARDS ── */
+.bank-account-card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius-lg);margin-bottom:0.75rem;overflow:hidden;transition:border-color 0.15s;}
+.bank-account-card.is-primary{border-color:var(--violet-mid);}
+.bac-header{display:flex;align-items:center;padding:0.875rem 1.125rem;gap:0.75rem;background:var(--surface2);border-bottom:1px solid var(--border);}
+.bank-account-card.is-primary .bac-header{background:var(--violet-soft);}
+.bac-num{width:24px;height:24px;border-radius:50%;background:var(--border);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--text-3);flex-shrink:0;}
+.bank-account-card.is-primary .bac-num{background:var(--violet);color:#fff;}
+.bac-title{font-size:13px;font-weight:600;color:var(--text);}
+.bac-sub{font-size:11px;color:var(--text-4);margin-top:1px;}
+.bank-account-card.is-primary .bac-sub{color:var(--violet);}
+.bac-collapse-btn{background:none;border:none;cursor:pointer;font-size:10px;color:var(--text-4);padding:3px 6px;border-radius:4px;font-family:"Inter",sans-serif;margin-left:auto;}
+.bac-collapse-btn:hover{background:var(--border);}
+.bac-body{padding:1rem 1.125rem;}
+.bac-body.collapsed{display:none;}
+.bac-primary-strip{display:flex;align-items:center;gap:0.5rem;background:var(--violet-soft);border:1px solid var(--violet-mid);border-radius:var(--radius);padding:0.5rem 0.75rem;font-size:12px;color:var(--violet);margin-bottom:1rem;}
+.bac-actions{display:flex;gap:0.5rem;margin-top:0.875rem;padding-top:0.875rem;border-top:1px solid var(--border);}
+
+/* ── PLAN CARDS ── */
+.cycle-toggle{width:40px;height:22px;border-radius:11px;background:var(--border);border:none;cursor:pointer;position:relative;transition:background 0.2s;padding:0;flex-shrink:0;}
+.cycle-toggle.on{background:var(--violet);}
+.cycle-knob{width:16px;height:16px;border-radius:50%;background:#fff;position:absolute;top:3px;left:3px;transition:transform 0.2s;box-shadow:0 1px 3px rgba(0,0,0,0.15);}
+.cycle-toggle.on .cycle-knob{transform:translateX(18px);}
+.plan-card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem;cursor:pointer;transition:all 0.15s;position:relative;overflow:visible;}
+.plan-card:hover{border-color:var(--violet-mid);box-shadow:0 2px 12px rgba(108,71,255,0.08);}
+.plan-card.selected{border-color:var(--violet);box-shadow:0 0 0 3px rgba(108,71,255,0.1);}
+.plan-card-featured{border-color:var(--emerald);background:var(--emerald-soft);}
+.plan-card-featured:hover{box-shadow:0 2px 12px rgba(5,150,105,0.12);}
+.plan-card-featured.selected{box-shadow:0 0 0 3px rgba(5,150,105,0.1);}
+.pc-recommended{position:absolute;top:-10px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;background:var(--emerald);color:#fff;padding:2px 10px;border-radius:100px;white-space:nowrap;}
+.pc-top{margin-bottom:0.75rem;}
+.pc-price{display:flex;align-items:baseline;gap:3px;margin-bottom:0.5rem;}
+.pc-amount{font-size:24px;font-weight:800;color:var(--text);letter-spacing:-0.03em;}
+.pc-period{font-size:12px;color:var(--text-4);}
+.pc-features{display:flex;flex-direction:column;gap:3px;margin-bottom:1rem;}
+.pc-feat{font-size:11px;color:var(--text-3);}
+.pc-no{color:var(--text-4);}
+.pc-select-btn{width:100%;font-family:"Inter",sans-serif;font-size:12px;font-weight:600;background:var(--surface2);border:1.5px solid var(--border);color:var(--text-2);border-radius:var(--radius);padding:0.45rem;cursor:pointer;text-align:center;transition:all 0.12s;}
+.plan-card:hover .pc-select-btn{background:var(--violet-soft);border-color:var(--violet-mid);color:var(--violet);}
+.plan-card.selected .pc-select-btn{background:var(--violet);border-color:var(--violet);color:#fff;}
+.plan-card-featured .pc-select-btn{background:var(--emerald-soft);border-color:#A7F3D0;color:var(--emerald);}
+.plan-card-featured.selected .pc-select-btn{background:var(--emerald);border-color:var(--emerald);color:#fff;}
+
+/* ── DIRECTOR CARDS ── */
+.dir-card{
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:var(--radius-lg);margin-bottom:0.75rem;
+  overflow:hidden;transition:border-color 0.15s;
+}
+.dir-card.is-primary-dir{border-color:var(--violet-mid);}
+.dir-header{
+  display:flex;align-items:center;gap:0.75rem;
+  padding:0.875rem 1.125rem;
+  background:var(--surface2);border-bottom:1px solid var(--border);
+  user-select:none;
+}
+.dir-card.is-primary-dir .dir-header{background:var(--violet-soft);}
+.dir-avatar{
+  width:34px;height:34px;border-radius:50%;
+  background:var(--border);border:1.5px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:700;color:var(--text-3);flex-shrink:0;
+}
+.dir-card.is-primary-dir .dir-avatar{background:var(--violet-soft);border-color:var(--violet-mid);color:var(--violet);}
+.dir-name{font-size:13px;font-weight:600;color:var(--text);}
+.dir-meta{font-size:11px;color:var(--text-4);margin-top:1px;}
+.dir-card.is-primary-dir .dir-meta{color:var(--violet);opacity:0.8;}
+.dir-header-actions{margin-left:auto;display:flex;align-items:center;gap:0.4rem;flex-shrink:0;}
+.dir-edit-btn{
+  font-size:11px;font-weight:600;color:var(--violet);
+  background:var(--violet-soft);border:1px solid var(--violet-mid);
+  border-radius:5px;padding:3px 9px;cursor:pointer;
+  font-family:"Inter",sans-serif;transition:all 0.12s;
+}
+.dir-edit-btn:hover{background:var(--violet);color:#fff;}
+.dir-remove-btn{
+  font-size:11px;color:var(--text-3);
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:5px;padding:3px 9px;cursor:pointer;
+  font-family:"Inter",sans-serif;transition:all 0.12s;
+}
+.dir-remove-btn:hover{border-color:var(--coral);color:var(--coral);}
+.dir-collapse-btn{background:none;border:none;cursor:pointer;font-size:10px;color:var(--text-4);padding:3px 5px;font-family:"Inter",sans-serif;}
+
+.dir-body{padding:1rem 1.125rem;}
+.dir-body.collapsed{display:none;}
+
+.dir-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;margin-bottom:0.875rem;}
+.dir-sum-item{background:var(--surface2);border-radius:var(--radius);padding:0.5rem 0.75rem;}
+.dir-sum-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-4);margin-bottom:2px;}
+.dir-sum-val{font-size:12px;font-weight:500;color:var(--text-2);}
+
+/* Inline edit form inside director card */
+.dir-edit-form{
+  background:var(--bg);border:1px solid var(--border);
+  border-radius:var(--radius);padding:1rem;margin-top:0.875rem;
+  display:none;
+}
+.dir-edit-form.open{display:block;animation:fadeUp 0.2s ease;}
+.dir-form-title{
+  font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;
+  color:var(--violet);margin-bottom:0.875rem;display:flex;align-items:center;gap:5px;
+}
+.dir-actions{
+  display:flex;gap:0.5rem;margin-top:0.875rem;
+  padding-top:0.875rem;border-top:1px solid var(--border);
+  align-items:center;
+}
+.dir-actions-right{margin-left:auto;}
+
+/* Custom plan card */
+.plan-card-custom{border-style:dashed;border-color:var(--border2);}
+.plan-card-custom.selected{border-style:solid;border-color:var(--violet);box-shadow:0 0 0 3px rgba(108,71,255,0.1);}
+
+/* ── KYC MULTI-FILE ── */
+.kyc-doc-list{display:flex;flex-direction:column;gap:0.75rem;}
+.kyc-item{
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:var(--radius-lg);overflow:hidden;
+  transition:border-color 0.15s;
+}
+.kyc-item.has-files{border-color:#A7F3D0;}
+.kyc-optional{border-style:dashed;}
+.kyc-item-head{
+  display:flex;align-items:flex-start;gap:0.875rem;
+  padding:1rem 1.125rem;
+}
+.kyc-item-icon{
+  width:36px;height:36px;border-radius:9px;
+  background:var(--surface2);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.1rem;flex-shrink:0;margin-top:1px;
+}
+.kyc-item.has-files .kyc-item-icon{background:var(--emerald-soft);border-color:#A7F3D0;}
+.kyc-item-info{flex:1;min-width:0;}
+.kyc-item-name{font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px;}
+.kyc-item-note{font-size:11px;color:var(--text-4);line-height:1.45;}
+.kyc-item-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;}
+
+/* File list */
+.kyc-files-list{
+  display:flex;flex-direction:column;gap:0;
+  border-top:1px solid var(--border);
+}
+.kyc-files-list:empty{display:none;}
+.kyc-file-row{
+  display:flex;align-items:center;gap:0.625rem;
+  padding:0.5rem 1.125rem;
+  border-bottom:1px solid var(--border);
+  background:var(--surface);
+  animation:fadeUp 0.2s ease;
+}
+.kyc-file-row:last-child{border-bottom:none;}
+.kyc-file-icon{
+  width:28px;height:28px;border-radius:6px;
+  background:var(--violet-soft);border:1px solid var(--violet-mid);
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.75rem;color:var(--violet);flex-shrink:0;
+}
+.kyc-file-icon.pdf{background:var(--coral-soft);border-color:#FECACA;color:var(--coral);}
+.kyc-file-icon.img{background:var(--emerald-soft);border-color:#A7F3D0;color:var(--emerald);}
+.kyc-file-meta{flex:1;min-width:0;}
+.kyc-file-name{
+  font-size:12px;font-weight:500;color:var(--text-2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-family:"JetBrains Mono",monospace;
+}
+.kyc-file-size{font-size:10px;color:var(--text-4);margin-top:1px;}
+.kyc-file-status{
+  font-size:10px;font-weight:600;color:var(--emerald);
+  background:var(--emerald-soft);border:1px solid #A7F3D0;
+  border-radius:4px;padding:1px 6px;flex-shrink:0;white-space:nowrap;
+}
+.kyc-file-remove{
+  width:22px;height:22px;border-radius:50%;
+  background:none;border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;color:var(--text-4);font-size:10px;
+  flex-shrink:0;transition:all 0.12s;
+}
+.kyc-file-remove:hover{background:var(--coral-soft);border-color:#FECACA;color:var(--coral);}
+
+/* Upload button */
+.kyc-upload-btn{
+  display:flex;align-items:center;gap:0.5rem;
+  padding:0.6rem 1.125rem;
+  cursor:pointer;background:var(--surface2);
+  border-top:1px solid var(--border);
+  font-size:12px;font-weight:500;color:var(--text-3);
+  transition:all 0.12s;
+}
+.kyc-upload-btn:hover{background:var(--violet-soft);color:var(--violet);}
+.kyc-upload-btn input[type="file"]{display:none;}
+.kyc-btn-icon{
+  width:18px;height:18px;border-radius:50%;
+  background:var(--border);
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:700;color:var(--text-3);
+  flex-shrink:0;transition:all 0.12s;
+}
+.kyc-upload-btn:hover .kyc-btn-icon{background:var(--violet);color:#fff;}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="tb-logo">
+    <div class="tb-logo-icon">Pv</div>
+    <div class="tb-logo-name">Payvo</div>
+  </div>
+  <div class="tb-sep"></div>
+  <div class="tb-merchant">TechStore SG — Onboarding</div>
+  <div class="tb-right">
+    <div class="tb-save"><div class="tb-save-dot"></div>Progress saved automatically</div>
+    <button class="tb-exit" onclick="showToast('Progress saved. You can continue later.')">Save &amp; Exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+  <!-- ══ SIDEBAR ══ -->
+  <div class="sidebar">
+    <div class="sb-head">
+      <div class="sb-title">Merchant Onboarding</div>
+      <div class="sb-sub">Complete all 7 steps to get your account approved and go live.</div>
+    </div>
+
+    <div class="step-list" id="step-list"></div>
+
+    <div class="sb-progress">
+      <div class="sb-prog-label">
+        <span>Overall progress</span>
+        <span id="prog-pct">0%</span>
+      </div>
+      <div class="sb-prog-bar"><div class="sb-prog-fill" id="prog-fill" style="width:0%"></div></div>
+      <div class="sb-prog-note" id="prog-note">Complete all steps to submit for review</div>
+    </div>
+  </div>
+
+  <!-- ══ FORM AREA ══ -->
+  <div class="form-area">
+    <div class="form-scroll">
+      <div class="form-wrap">
+
+        <!-- ═══════════════════════════
+             STEP 1 — BUSINESS DETAILS
+        ═══════════════════════════ -->
+        <div class="screen active" id="s1">
+          <div class="scr-head">
+            <div class="scr-step-tag">Step 1 of 8</div>
+            <div class="scr-title">Business Details</div>
+            <div class="scr-sub">Tell us about your company. Enter details exactly as they appear on your official registration documents.</div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Company Information</div>
+            <div class="field-grid fg-2">
+              <div class="field" style="grid-column:1/-1">
+                <label>Legal Business Name <span class="req">*</span></label>
+                <input type="text" placeholder="e.g. TechStore Pte Ltd" id="biz-name"/>
+                <div class="field-hint">Exactly as on your business registration certificate</div>
+              </div>
+              <div class="field">
+                <label>Trading / Brand Name <span class="opt">(if different)</span></label>
+                <input type="text" placeholder="e.g. TechStore"/>
+              </div>
+              <div class="field">
+                <label>Registration Number <span class="req">*</span></label>
+                <input type="text" placeholder="e.g. 202300012Z" id="biz-reg"/>
+              </div>
+              <div class="field">
+                <label>Business Entity Type <span class="req">*</span></label>
+                <select>
+                  <option value="">Select type...</option>
+                  <option>Private Limited (Pte Ltd)</option>
+                  <option>Public Limited (Ltd)</option>
+                  <option>Sole Proprietorship</option>
+                  <option>Partnership</option>
+                  <option>Limited Liability Partnership</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Date of Incorporation <span class="req">*</span></label>
+                <input type="date"/>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Business Category</div>
+            <div class="field-grid fg-2">
+              <div class="field">
+                <label>Industry <span class="req">*</span></label>
+                <select>
+                  <option value="">Select industry...</option>
+                  <option>E-commerce / Retail</option>
+                  <option>Food &amp; Beverage</option>
+                  <option>Travel &amp; Hospitality</option>
+                  <option>SaaS / Software</option>
+                  <option>Education</option>
+                  <option>Healthcare</option>
+                  <option>Financial Services</option>
+                  <option>Logistics</option>
+                  <option>Other</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Business Description <span class="req">*</span></label>
+                <input type="text" placeholder="e.g. Online electronics retailer"/>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Registered Address</div>
+            <div class="field-grid fg-2">
+              <div class="field" style="grid-column:1/-1">
+                <label>Street Address <span class="req">*</span></label>
+                <input type="text" placeholder="e.g. 10 Anson Road, #10-01"/>
+              </div>
+              <div class="field">
+                <label>City <span class="req">*</span></label>
+                <input type="text" placeholder="Singapore"/>
+              </div>
+              <div class="field">
+                <label>Postal Code <span class="req">*</span></label>
+                <input type="text" placeholder="079903"/>
+              </div>
+              <div class="field">
+                <label>Country <span class="req">*</span></label>
+                <select>
+                  <option>🇸🇬 Singapore</option><option>🇮🇳 India</option>
+                  <option>🇲🇾 Malaysia</option><option>🇮🇩 Indonesia</option>
+                  <option>🇹🇭 Thailand</option><option>🇵🇭 Philippines</option>
+                  <option>🇻🇳 Vietnam</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>State / Province <span class="opt">(optional)</span></label>
+                <input type="text" placeholder="—"/>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Contact Information</div>
+            <div class="field-grid fg-2">
+              <div class="field">
+                <label>Business Email <span class="req">*</span></label>
+                <input type="email" placeholder="hello@techstore.sg"/>
+              </div>
+              <div class="field">
+                <label>Business Phone <span class="req">*</span></label>
+                <div class="phone-row">
+                  <select class="phone-prefix"><option>+65</option><option>+91</option><option>+60</option><option>+62</option></select>
+                  <input type="tel" placeholder="6123 4567" style="flex:1"/>
+                </div>
+              </div>
+              <div class="field">
+                <label>Website URL <span class="req">*</span></label>
+                <input type="url" placeholder="https://techstore.sg" id="biz-url"/>
+              </div>
+              <div class="field">
+                <label>Support Email <span class="opt">(optional)</span></label>
+                <input type="email" placeholder="support@techstore.sg"/>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════
+             STEP 2 — DIRECTOR / OWNER
+        ═══════════════════════════ -->
+        <div class="screen" id="s2">
+          <div class="scr-head">
+            <div class="scr-step-tag">Step 2 of 8</div>
+            <div class="scr-title">Directors &amp; Owners</div>
+            <div class="scr-sub">Add all directors and UBOs (Ultimate Beneficial Owners) who own <strong>25% or more</strong> of the business. At least one is required.</div>
+          </div>
+
+          <div class="info-box blue">
+            <span class="info-icon">ℹ</span>
+            <span class="info-text">A UBO is any individual who ultimately owns or controls <strong>25%+ of the business</strong>. Required for AML/KYC compliance. If no single person owns 25%+, add the most senior director.</span>
+          </div>
+
+          <!-- Directors list -->
+          <div id="directors-list"></div>
+
+          <!-- Add Director button -->
+          <button class="btn btn-default" style="width:100%;border-style:dashed" onclick="addDirector()" id="add-director-btn">
+            + Add Another Director / UBO
+          </button>
+        </div>
+
+        <!-- ═══════════════════════════
+             STEP 3 — KYC DOCUMENTS
+        ═══════════════════════════ -->
+        <div class="screen" id="s3">
+          <div class="scr-head">
+            <div class="scr-step-tag">Step 3 of 8</div>
+            <div class="scr-title">KYC Documents</div>
+            <div class="scr-sub">Upload all required documents for each category. You can add <strong>multiple files</strong> per document type — e.g. front and back of an ID, or multiple bank statements.</div>
+          </div>
+
+          <div class="info-box amber">
+            <span class="info-icon">⚠</span>
+            <span class="info-text">Files must be <strong>PDF, JPG or PNG · max 10 MB each</strong>. Documents must be in English or officially translated. Blurry or cropped scans will be rejected. Our compliance team reviews within 1–2 business days.</span>
+          </div>
+
+          <!-- ── Business Documents ── -->
+          <div class="section">
+            <div class="section-title">Business Documents</div>
+            <div class="kyc-doc-list">
+
+              <div class="kyc-item" id="kyc-brc">
+                <div class="kyc-item-head">
+                  <div class="kyc-item-icon">🏢</div>
+                  <div class="kyc-item-info">
+                    <div class="kyc-item-name">Business Registration Certificate <span class="req">*</span></div>
+                    <div class="kyc-item-note">ACRA BizFile, Companies House, SSM or equivalent · All pages required</div>
+                  </div>
+                  <div class="kyc-item-right">
+                    <span class="badge b-amber kyc-status" id="kyc-status-brc">Required</span>
+                    <span class="badge b-green kyc-count" id="kyc-count-brc" style="display:none">0 files</span>
+                  </div>
+                </div>
+                <div class="kyc-files-list" id="kyc-files-brc"></div>
+                <label class="kyc-upload-btn" id="kyc-btn-brc">
+                  <span class="kyc-btn-icon">+</span>
+                  <span>Add file</span>
+                  <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" onchange="handleKycUpload(this,'brc')"/>
+                </label>
+              </div>
+
+              <div class="kyc-item" id="kyc-maa">
+                <div class="kyc-item-head">
+                  <div class="kyc-item-icon">📄</div>
+                  <div class="kyc-item-info">
+                    <div class="kyc-item-name">Memorandum &amp; Articles of Association <span class="req">*</span></div>
+                    <div class="kyc-item-note">Constitution document of the company · Upload all pages as one PDF if possible</div>
+                  </div>
+                  <div class="kyc-item-right">
+                    <span class="badge b-amber kyc-status" id="kyc-status-maa">Required</span>
+                    <span class="badge b-green kyc-count" id="kyc-count-maa" style="display:none">0 files</span>
+                  </div>
+                </div>
+                <div class="kyc-files-list" id="kyc-files-maa"></div>
+                <label class="kyc-upload-btn" id="kyc-btn-maa">
+                  <span class="kyc-btn-icon">+</span>
+                  <span>Add file</span>
+                  <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" onchange="handleKycUpload(this,'maa')"/>
+                </label>
+              </div>
+
+              <div class="kyc-item" id="kyc-bs">
+                <div class="kyc-item-head">
+                  <div class="kyc-item-icon">📑</div>
+                  <div class="kyc-item-info">
+                    <div class="kyc-item-name">Bank Statements <span class="req">*</span></div>
+                    <div class="kyc-item-note">Latest 6 months · Upload each month separately or as one merged PDF · Must show company name</div>
+                  </div>
+                  <div class="kyc-item-right">
+                    <span class="badge b-amber kyc-status" id="kyc-status-bs">Required</span>
+                    <span class="badge b-green kyc-count" id="kyc-count-bs" style="display:none">0 files</span>
+                  </div>
+                </div>
+                <div class="kyc-files-list" id="kyc-files-bs"></div>
+                <label class="kyc-upload-btn" id="kyc-btn-bs">
+                  <span class="kyc-btn-icon">+</span>
+                  <span>Add file</span>
+                  <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" onchange="handleKycUpload(this,'bs')"/>
+                </label>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- ── Director / UBO Identity ── -->
+          <div class="section">
+            <div class="section-title">Director / UBO Identity</div>
+            <div class="kyc-doc-list">
+
+              <div class="kyc-item" id="kyc-gid">
+                <div class="kyc-item-head">
+                  <div class="kyc-item-icon">🪪</div>
+                  <div class="kyc-item-info">
+                    <div class="kyc-item-name">Government-Issued Photo ID <span class="req">*</span></div>
+                    <div class="kyc-item-note">Passport, NRIC, MyKad · Upload <strong>front and back</strong> as separate files if applicable</div>
+                  </div>
+                  <div class="kyc-item-right">
+                    <span class="badge b-amber kyc-status" id="kyc-status-gid">Required</span>
+                    <span class="badge b-green kyc-count" id="kyc-count-gid" style="display:none">0 files</span>
+                  </div>
+                </div>
+                <div class="kyc-files-list" id="kyc-files-gid"></div>
+                <label class="kyc-upload-btn" id="kyc-btn-gid">
+                  <span class="kyc-btn-icon">+</span>
+                  <span>Add file</span>
+                  <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" onchange="handleKycUpload(this,'gid')"/>
+                </label>
+              </div>
+
+              <div class="kyc-item" id="kyc-selfie">
+                <div class="kyc-item-head">
+                  <div class="kyc-item-icon">🤳</div>
+                  <div class="kyc-item-info">
+                    <div class="kyc-item-name">Selfie with ID <span class="req">*</span></div>
+                    <div class="kyc-item-note">Director holding their ID document · Must be clear and well-lit · Face and ID number both visible</div>
+                  </div>
+                  <div class="kyc-item-right">
+                    <span class="badge b-amber kyc-status" id="kyc-status-selfie">Required</span>
+                    <span class="badge b-green kyc-count" id="kyc-count-selfie" style="display:none">0 files</span>
+                  </div>
+                </div>
+                <div class="kyc-files-list" id="kyc-files-selfie"></div>
+                <label class="kyc-upload-btn" id="kyc-btn-selfie">
+                  <span class="kyc-btn-icon">+</span>
+                  <span>Add file</span>
+                  <input type="file" multiple accept=".jpg,.jpeg,.png" onchange="handleKycUpload(this,'selfie')"/>
+                </label>
+              </div>
+
+              <div class="kyc-item" id="kyc-poa">
+                <div class="kyc-item-head">
+                  <div class="kyc-item-icon">📮</div>
+                  <div class="kyc-item-info">
+                    <div class="kyc-item-name">Proof of Address <span class="req">*</span></div>
+                    <div class="kyc-item-note">Utility bill or bank statement · Dated within 3 months · Must show full name and address</div>
+                  </div>
+                  <div class="kyc-item-right">
+                    <span class="badge b-amber kyc-status" id="kyc-status-poa">Required</span>
+                    <span class="badge b-green kyc-count" id="kyc-count-poa" style="display:none">0 files</span>
+                  </div>
+                </div>
+                <div class="kyc-files-list" id="kyc-files-poa"></div>
+                <label class="kyc-upload-btn" id="kyc-btn-poa">
+                  <span class="kyc-btn-icon">+</span>
+                  <span>Add file</span>
+                  <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" onchange="handleKycUpload(this,'poa')"/>
+                </label>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- ── Optional Documents ── -->
+          <div class="section">
+            <div class="section-title">Optional — Speeds Up Approval</div>
+            <div class="kyc-doc-list">
+
+              <div class="kyc-item kyc-optional" id="kyc-fin">
+                <div class="kyc-item-head">
+                  <div class="kyc-item-icon">📊</div>
+                  <div class="kyc-item-info">
+                    <div class="kyc-item-name">Audited Financial Statements</div>
+                    <div class="kyc-item-note">Last 1–2 fiscal years · Speeds up approval for accounts expecting over $200K/mo</div>
+                  </div>
+                  <div class="kyc-item-right">
+                    <span class="badge b-green kyc-status" id="kyc-status-fin">Optional</span>
+                    <span class="badge b-green kyc-count" id="kyc-count-fin" style="display:none">0 files</span>
+                  </div>
+                </div>
+                <div class="kyc-files-list" id="kyc-files-fin"></div>
+                <label class="kyc-upload-btn" id="kyc-btn-fin">
+                  <span class="kyc-btn-icon">+</span>
+                  <span>Add file</span>
+                  <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" onchange="handleKycUpload(this,'fin')"/>
+                </label>
+              </div>
+
+              <div class="kyc-item kyc-optional" id="kyc-license">
+                <div class="kyc-item-head">
+                  <div class="kyc-item-icon">🏛</div>
+                  <div class="kyc-item-info">
+                    <div class="kyc-item-name">Business / Industry License</div>
+                    <div class="kyc-item-note">Required for regulated industries: financial services, healthcare, travel, education · Upload all pages</div>
+                  </div>
+                  <div class="kyc-item-right">
+                    <span class="badge b-green kyc-status" id="kyc-status-license">Optional</span>
+                    <span class="badge b-green kyc-count" id="kyc-count-license" style="display:none">0 files</span>
+                  </div>
+                </div>
+                <div class="kyc-files-list" id="kyc-files-license"></div>
+                <label class="kyc-upload-btn" id="kyc-btn-license">
+                  <span class="kyc-btn-icon">+</span>
+                  <span>Add file</span>
+                  <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" onchange="handleKycUpload(this,'license')"/>
+                </label>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Upload summary -->
+          <div id="kyc-summary-bar" style="display:none;background:var(--emerald-soft);border:1px solid #A7F3D0;border-radius:var(--radius);padding:0.75rem 1rem;display:flex;align-items:center;gap:0.625rem;margin-top:0.5rem">
+            <span style="color:var(--emerald);font-size:0.9rem">✓</span>
+            <span style="font-size:13px;font-weight:600;color:var(--emerald)">All required documents uploaded</span>
+            <span style="font-size:12px;color:var(--text-3);margin-left:auto" id="kyc-total-label">0 files total</span>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════
+             STEP 4 — BANK ACCOUNTS
+        ═══════════════════════════ -->
+        <div class="screen" id="s4">
+          <div class="scr-head">
+            <div class="scr-step-tag">Step 4 of 8</div>
+            <div class="scr-title">Bank Accounts</div>
+            <div class="scr-sub">Add one or more bank accounts for settlement. Mark one as <strong>Primary</strong> — funds settle there by default. Additional accounts can be used for specific payment methods or currencies.</div>
+          </div>
+
+          <div class="info-box violet">
+            <span class="info-icon">🔒</span>
+            <span class="info-text">Payvo verifies each account with a <strong>micro-deposit of $0.01</strong> after approval. This takes 1–2 business days and does not require any action from you.</span>
+          </div>
+
+          <!-- Bank accounts container -->
+          <div id="bank-accounts-list">
+
+            <!-- Account 1 — Primary -->
+            <div class="bank-account-card" id="bank-card-1" data-id="1">
+              <div class="bac-header">
+                <div style="display:flex;align-items:center;gap:0.625rem;flex:1">
+                  <div class="bac-num">1</div>
+                  <div>
+                    <div class="bac-title" id="bac-title-1">Bank Account 1</div>
+                    <div class="bac-sub">Primary settlement account</div>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.5rem">
+                  <span class="badge b-violet bac-primary-badge" id="bac-badge-1">⭐ Primary</span>
+                  <button class="bac-collapse-btn" onclick="toggleBankCard(1)">▲</button>
+                </div>
+              </div>
+
+              <div class="bac-body" id="bac-body-1">
+                <div class="bac-primary-strip" id="bac-strip-1">
+                  <span style="font-size:1rem">⭐</span>
+                  <span>This is your <strong>primary settlement account</strong>. All payments will be settled here by default.</span>
+                </div>
+
+                <div class="field-grid fg-2">
+                  <div class="field" style="grid-column:1/-1">
+                    <label>Account Holder Name <span class="req">*</span></label>
+                    <input type="text" placeholder="TechStore Pte Ltd" oninput="updateBacTitle(1,this.value)"/>
+                    <div class="field-hint">Must exactly match your business registration name</div>
+                  </div>
+                  <div class="field">
+                    <label>Bank Name <span class="req">*</span></label>
+                    <select>
+                      <option value="">Select bank...</option>
+                      <optgroup label="Singapore"><option>DBS Bank</option><option>OCBC Bank</option><option>UOB</option><option>Standard Chartered SG</option><option>HSBC Singapore</option><option>Maybank SG</option></optgroup>
+                      <optgroup label="India"><option>HDFC Bank</option><option>ICICI Bank</option><option>State Bank of India</option><option>Axis Bank</option></optgroup>
+                      <optgroup label="Malaysia"><option>Maybank</option><option>CIMB</option><option>Public Bank</option><option>RHB Bank</option></optgroup>
+                      <optgroup label="Indonesia"><option>BCA</option><option>Mandiri</option><option>BRI</option><option>BNI</option></optgroup>
+                      <optgroup label="Other"><option>Other</option></optgroup>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Account Currency <span class="req">*</span></label>
+                    <select>
+                      <option>SGD — Singapore Dollar</option><option>INR — Indian Rupee</option><option>MYR — Malaysian Ringgit</option>
+                      <option>IDR — Indonesian Rupiah</option><option>THB — Thai Baht</option><option>PHP — Philippine Peso</option>
+                      <option>VND — Vietnamese Dong</option><option>USD — US Dollar</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Account Number <span class="req">*</span></label>
+                    <input type="text" placeholder="0012345678" style="font-family:monospace"/>
+                  </div>
+                  <div class="field">
+                    <label>SWIFT / BIC Code <span class="req">*</span></label>
+                    <input type="text" placeholder="DBSSSGSG" style="font-family:monospace;text-transform:uppercase"/>
+                    <div class="field-hint">8 or 11 characters — on your bank statement</div>
+                  </div>
+                  <div class="field">
+                    <label>Branch Code <span class="opt">(optional)</span></label>
+                    <input type="text" placeholder="e.g. 7171" style="font-family:monospace"/>
+                  </div>
+                  <div class="field">
+                    <label>IBAN <span class="opt">(if applicable)</span></label>
+                    <input type="text" placeholder="—" style="font-family:monospace"/>
+                  </div>
+                  <div class="field" style="grid-column:1/-1">
+                    <label>Purpose / Label <span class="opt">(optional)</span></label>
+                    <input type="text" placeholder="e.g. Main SGD collection, SG PayNow only..."/>
+                  </div>
+                </div>
+
+                <!-- Primary toggle row (only shown for non-primary) -->
+                <div class="bac-actions" id="bac-actions-1" style="display:none">
+                  <button class="btn btn-default" onclick="setPrimary(1)">⭐ Set as Primary</button>
+                  <button class="btn btn-default" style="color:var(--coral)" onclick="removeBankAccount(1)">Remove account</button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Add account button -->
+          <button class="btn btn-default" style="width:100%;margin-top:0.5rem;border-style:dashed" onclick="addBankAccount()" id="add-bank-btn">
+            + Add Another Bank Account
+          </button>
+
+          <div style="margin-top:1rem;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:0.75rem 1rem">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-4);margin-bottom:0.5rem">How multiple accounts work</div>
+            <div style="display:flex;flex-direction:column;gap:0.375rem">
+              <div style="font-size:12px;color:var(--text-3)">⭐ <strong style="color:var(--text-2)">Primary</strong> — Default settlement destination for all transactions</div>
+              <div style="font-size:12px;color:var(--text-3)">➕ <strong style="color:var(--text-2)">Additional accounts</strong> — Assign to specific currencies, methods or merchant accounts</div>
+              <div style="font-size:12px;color:var(--text-3)">🔄 <strong style="color:var(--text-2)">Switch primary</strong> — You can change the primary account anytime from your dashboard</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════
+             STEP 5 — CHOOSE A PLAN
+        ═══════════════════════════ -->
+        <div class="screen" id="s5">
+          <div class="scr-head">
+            <div class="scr-step-tag">Step 5 of 8</div>
+            <div class="scr-title">Choose a Plan</div>
+            <div class="scr-sub">Select the subscription plan that fits your business. You can upgrade or downgrade anytime from your dashboard. No payment needed today — billing starts after your account is approved and goes live.</div>
+          </div>
+
+          <div class="info-box green">
+            <span class="info-icon">🎉</span>
+            <span class="info-text"><strong>No credit card required now.</strong> Your chosen plan activates only after our compliance team approves your account. You will be invoiced on your first billing date.</span>
+          </div>
+
+          <!-- Billing cycle toggle -->
+          <div style="display:flex;align-items:center;justify-content:center;gap:0.75rem;margin-bottom:1.5rem">
+            <span style="font-size:13px;font-weight:600;color:var(--text-2)" id="cycle-monthly-lbl">Monthly</span>
+            <button class="cycle-toggle" id="cycle-toggle" onclick="toggleCycle()">
+              <div class="cycle-knob" id="cycle-knob"></div>
+            </button>
+            <span style="font-size:13px;font-weight:600;color:var(--text-3)" id="cycle-annual-lbl">Annual</span>
+            <span class="badge b-green" id="cycle-save-badge" style="display:none">Save 17%</span>
+          </div>
+
+          <!-- Plan cards -->
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.875rem;margin-bottom:1.25rem" id="plan-cards-grid">
+
+            <!-- Starter -->
+            <div class="plan-card" id="pc-starter" onclick="selectPlan('starter')">
+              <div class="pc-top">
+                <span class="badge b-violet" style="font-size:10px">Starter</span>
+              </div>
+              <div class="pc-price">
+                <span class="pc-amount" id="price-starter">$99</span>
+                <span class="pc-period">/mo</span>
+              </div>
+              <div class="pc-annual-note" id="annual-starter" style="display:none;font-size:11px;color:var(--emerald);margin-bottom:0.5rem">$990/yr — 2 months free</div>
+              <div class="pc-features">
+                <div class="pc-feat">✓ Up to 100,000 transactions</div>
+                <div class="pc-feat">✓ 3 merchant accounts</div>
+                <div class="pc-feat">✓ UPI, PayNow, Cards</div>
+                <div class="pc-feat">✓ 2 countries</div>
+                <div class="pc-feat">✓ Email support</div>
+                <div class="pc-feat pc-no">✕ Priority routing</div>
+                <div class="pc-feat pc-no">✕ Dedicated manager</div>
+              </div>
+              <div class="pc-select-btn" id="pcbtn-starter">Select Starter</div>
+            </div>
+
+            <!-- Growth — recommended -->
+            <div class="plan-card plan-card-featured" id="pc-growth" onclick="selectPlan('growth')">
+              <div class="pc-recommended">Most Popular</div>
+              <div class="pc-top">
+                <span class="badge" style="font-size:10px;background:var(--emerald-soft);color:var(--emerald)">Growth</span>
+              </div>
+              <div class="pc-price">
+                <span class="pc-amount" id="price-growth">$299</span>
+                <span class="pc-period">/mo</span>
+              </div>
+              <div class="pc-annual-note" id="annual-growth" style="display:none;font-size:11px;color:var(--emerald);margin-bottom:0.5rem">$2,990/yr — 2 months free</div>
+              <div class="pc-features">
+                <div class="pc-feat">✓ Up to 500,000 transactions</div>
+                <div class="pc-feat">✓ 5 merchant accounts</div>
+                <div class="pc-feat">✓ All payment methods</div>
+                <div class="pc-feat">✓ 5 countries</div>
+                <div class="pc-feat">✓ Priority routing</div>
+                <div class="pc-feat">✓ Email + Chat support</div>
+                <div class="pc-feat pc-no">✕ Dedicated manager</div>
+              </div>
+              <div class="pc-select-btn" id="pcbtn-growth">Select Growth</div>
+            </div>
+
+            <!-- Business -->
+            <div class="plan-card" id="pc-business" onclick="selectPlan('business')">
+              <div class="pc-top">
+                <span class="badge b-amber" style="font-size:10px">Business</span>
+              </div>
+              <div class="pc-price">
+                <span class="pc-amount" id="price-business">$799</span>
+                <span class="pc-period">/mo</span>
+              </div>
+              <div class="pc-annual-note" id="annual-business" style="display:none;font-size:11px;color:var(--emerald);margin-bottom:0.5rem">$7,990/yr — 2 months free</div>
+              <div class="pc-features">
+                <div class="pc-feat">✓ Unlimited transactions</div>
+                <div class="pc-feat">✓ 20 merchant accounts</div>
+                <div class="pc-feat">✓ All payment methods</div>
+                <div class="pc-feat">✓ All 7 countries</div>
+                <div class="pc-feat">✓ Priority routing</div>
+                <div class="pc-feat">✓ Priority SLA support</div>
+                <div class="pc-feat">✓ Dedicated manager</div>
+              </div>
+              <div class="pc-select-btn" id="pcbtn-business">Select Business</div>
+            </div>
+
+          </div>
+
+          <!-- Custom Plan Card -->
+          <div class="plan-card plan-card-custom" id="pc-custom" onclick="selectPlan('custom')">
+            <div class="pc-top" style="display:flex;align-items:center;justify-content:space-between">
+              <span class="badge" style="font-size:10px;background:var(--surface2);color:var(--text-3);border:1px solid var(--border)">Custom</span>
+              <span style="font-size:10px;color:var(--text-4)">Tailored for you</span>
+            </div>
+            <div class="pc-price">
+              <span class="pc-amount" style="font-size:18px;color:var(--text-3)">Let's talk</span>
+            </div>
+            <div class="pc-features">
+              <div class="pc-feat">✓ Custom transaction volume</div>
+              <div class="pc-feat">✓ Negotiated fee rates</div>
+              <div class="pc-feat">✓ Custom countries &amp; methods</div>
+              <div class="pc-feat">✓ Dedicated account manager</div>
+              <div class="pc-feat">✓ Custom SLA &amp; support</div>
+              <div class="pc-feat">✓ Enterprise-grade setup</div>
+            </div>
+            <div class="pc-select-btn" id="pcbtn-custom">Request Custom Plan</div>
+          </div>
+
+          <!-- Enterprise CTA -->
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.25rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:0.5rem">
+            <div>
+              <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:2px">Need something different?</div>
+              <div style="font-size:12px;color:var(--text-3)">Talk to our team about volume discounts, custom methods, or multi-country enterprise setups.</div>
+            </div>
+            <button class="btn btn-default" style="flex-shrink:0" onclick="showToast('Our team will reach out within 24 hours')">Contact Sales</button>
+          </div>
+
+          <!-- Custom plan requirements form -->
+          <div id="custom-plan-form" style="display:none;margin-top:1rem;background:var(--surface);border:1.5px solid var(--violet-mid);border-radius:var(--radius-lg);overflow:hidden">
+            <div style="background:var(--violet-soft);padding:0.875rem 1.125rem;border-bottom:1px solid var(--violet-mid);display:flex;align-items:center;gap:0.5rem">
+              <span style="font-size:0.9rem">✏️</span>
+              <div>
+                <div style="font-size:13px;font-weight:600;color:var(--violet)">Tell us about your requirements</div>
+                <div style="font-size:11px;color:var(--violet);opacity:0.7;margin-top:1px">Our team will review and come back with a tailored plan within 1 business day</div>
+              </div>
+            </div>
+            <div style="padding:1rem 1.125rem;display:flex;flex-direction:column;gap:1rem">
+
+              <div class="field-grid fg-2">
+                <div class="field">
+                  <label>Expected Monthly Volume <span class="req">*</span></label>
+                  <select id="custom-volume">
+                    <option value="">Select range...</option>
+                    <option>$500K – $1M</option>
+                    <option>$1M – $5M</option>
+                    <option>$5M – $20M</option>
+                    <option>Over $20M</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Average Transaction Size <span class="req">*</span></label>
+                  <select id="custom-avg-txn">
+                    <option value="">Select range...</option>
+                    <option>Under $50</option>
+                    <option>$50 – $500</option>
+                    <option>$500 – $5,000</option>
+                    <option>Over $5,000</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Countries Needed <span class="req">*</span></label>
+                  <select id="custom-countries">
+                    <option value="">Select...</option>
+                    <option>All 7 SEA + India</option>
+                    <option>Specific countries (list below)</option>
+                    <option>Global</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Number of Merchant Accounts</label>
+                  <select id="custom-accounts">
+                    <option>20 – 50</option>
+                    <option>50 – 100</option>
+                    <option>100 – 500</option>
+                    <option>500+</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Special Payment Methods Required</label>
+                <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-top:2px" id="custom-methods-wrap">
+                  <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:3px 9px"><input type="checkbox" style="accent-color:var(--violet)"/> Buy Now Pay Later</label>
+                  <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:3px 9px"><input type="checkbox" style="accent-color:var(--violet)"/> Crypto payments</label>
+                  <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:3px 9px"><input type="checkbox" style="accent-color:var(--violet)"/> Multi-currency payouts</label>
+                  <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:3px 9px"><input type="checkbox" style="accent-color:var(--violet)"/> Real-time settlements</label>
+                  <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:3px 9px"><input type="checkbox" style="accent-color:var(--violet)"/> Custom reconciliation</label>
+                  <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:3px 9px"><input type="checkbox" style="accent-color:var(--violet)"/> Dedicated infrastructure</label>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Describe Your Requirements <span class="req">*</span></label>
+                <textarea id="custom-requirements" rows="4" placeholder="Tell us about your business, expected payment volumes, countries you operate in, any specific integrations or compliance requirements, SLA expectations, or anything else that would help us build the right plan for you..."></textarea>
+                <div class="field-hint">The more detail you give, the faster we can get back with a tailored quote</div>
+              </div>
+
+              <div class="field">
+                <label>Timeline to Go Live</label>
+                <select id="custom-timeline">
+                  <option>ASAP (within 1-2 weeks)</option>
+                  <option>Within a month</option>
+                  <option>1-3 months</option>
+                  <option>3-6 months</option>
+                  <option>Just exploring for now</option>
+                </select>
+              </div>
+
+              <div style="background:var(--amber-soft);border:1px solid #FDE68A;border-radius:var(--radius);padding:0.75rem 0.875rem;font-size:12px;color:#92400E;display:flex;gap:0.5rem">
+                <span style="flex-shrink:0">⏱</span>
+                <span>We will review your requirements and send a <strong>custom plan proposal</strong> to your business email within <strong>1 business day</strong>. You can still submit your application — we will finalise the plan before your account goes live.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Selected plan summary -->
+          <div id="custom-plan-form-placeholder" style="display:none"></div>
+
+          <!-- Selected plan summary -->
+
+          <div id="plan-summary" style="display:none;margin-top:1rem;background:var(--violet-soft);border:1.5px solid var(--violet-mid);border-radius:var(--radius-lg);padding:1rem 1.25rem">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div>
+                <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:var(--violet);margin-bottom:3px">Selected Plan</div>
+                <div style="font-size:15px;font-weight:700;color:var(--text)" id="summary-plan-name">Growth Plan</div>
+                <div style="font-size:12px;color:var(--text-3);margin-top:2px" id="summary-plan-price">$299/month · billed monthly</div>
+              </div>
+              <div style="text-align:right">
+                <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.07em;color:var(--text-4);margin-bottom:3px">Billing starts</div>
+                <div style="font-size:12px;font-weight:600;color:var(--text-2)">After account approval</div>
+                <div style="font-size:11px;color:var(--text-4)">No charge today</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════
+             STEP 5 — WEBSITE VERIFICATION
+        ═══════════════════════════ -->
+        <div class="screen" id="s6">
+          <div class="scr-head">
+            <div class="scr-step-tag">Step 5 of 8</div>
+            <div class="scr-title">Website Verification</div>
+            <div class="scr-sub">We need to verify that your website meets payment processor requirements. Enter your website URL and we'll check it automatically.</div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Your Website</div>
+            <div class="field">
+              <label>Website URL <span class="req">*</span></label>
+              <div style="display:flex;gap:0.5rem">
+                <input type="url" placeholder="https://techstore.sg" id="web-url" style="flex:1" value="https://techstore.sg"/>
+                <button class="btn btn-primary" onclick="runChecks()"><div class="spin" id="check-spin"></div><span class="lbl">Run checks</span></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Automated Checks</div>
+            <div class="check-grid" id="check-grid">
+              <div class="check-item" id="chk-ssl">
+                <div class="ci-dot pending" id="dot-ssl"></div>
+                <div class="ci-label">HTTPS / SSL Certificate</div>
+                <div class="ci-status pending" id="st-ssl">Not checked</div>
+              </div>
+              <div class="check-item" id="chk-pp">
+                <div class="ci-dot pending" id="dot-pp"></div>
+                <div class="ci-label">Privacy Policy page</div>
+                <div class="ci-status pending" id="st-pp">Not checked</div>
+              </div>
+              <div class="check-item" id="chk-tc">
+                <div class="ci-dot pending" id="dot-tc"></div>
+                <div class="ci-label">Terms &amp; Conditions page</div>
+                <div class="ci-status pending" id="st-tc">Not checked</div>
+              </div>
+              <div class="check-item" id="chk-rp">
+                <div class="ci-dot pending" id="dot-rp"></div>
+                <div class="ci-label">Refund / Return Policy</div>
+                <div class="ci-status pending" id="st-rp">Not checked</div>
+              </div>
+              <div class="check-item" id="chk-ct">
+                <div class="ci-dot pending" id="dot-ct"></div>
+                <div class="ci-label">Contact / Support page</div>
+                <div class="ci-status pending" id="st-ct">Not checked</div>
+              </div>
+              <div class="check-item" id="chk-pr">
+                <div class="ci-dot pending" id="dot-pr"></div>
+                <div class="ci-label">Products / Services clearly listed</div>
+                <div class="ci-status pending" id="st-pr">Not checked</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="check-result" style="display:none">
+            <div class="info-box green" id="check-ok" style="display:none">
+              <span class="info-icon">✓</span>
+              <span class="info-text"><strong>All checks passed.</strong> Your website meets payment processor requirements. You can continue to the next step.</span>
+            </div>
+            <div class="info-box amber" id="check-warn" style="display:none">
+              <span class="info-icon">⚠</span>
+              <span class="info-text"><strong>Some checks failed.</strong> Fix the flagged items on your website and re-run checks. You may continue but approval may be delayed.</span>
+            </div>
+          </div>
+
+          <div class="info-box blue" style="margin-top:0.75rem">
+            <span class="info-icon">ℹ</span>
+            <span class="info-text">Missing a policy page? You can use our <strong>free policy generator</strong> at <span style="font-family:'JetBrains Mono',monospace;font-size:11px">policies.payvo.io</span> to create compliant pages in under 5 minutes.</span>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════
+             STEP 6 — PAYMENT CONFIGURATION
+        ═══════════════════════════ -->
+        <div class="screen" id="s7">
+          <div class="scr-head">
+            <div class="scr-step-tag">Step 6 of 8</div>
+            <div class="scr-title">Payment Configuration</div>
+            <div class="scr-sub">Choose which payment methods to enable and configure your expected volumes. This helps us route transactions optimally.</div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Payment Methods to Enable</div>
+            <div style="font-size:12px;color:var(--text-4);margin-bottom:0.875rem">Select all methods you want to accept. Only methods available in your country will be activated.</div>
+
+            <div style="margin-bottom:1rem">
+              <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-4);margin-bottom:0.5rem">Digital Wallets &amp; UPI</div>
+              <div class="method-grid">
+                <label class="method-pill sel"><input type="checkbox" checked/> UPI</label>
+                <label class="method-pill sel"><input type="checkbox" checked/> PayNow</label>
+                <label class="method-pill sel"><input type="checkbox" checked/> GoPay</label>
+                <label class="method-pill"><input type="checkbox"/> OVO</label>
+                <label class="method-pill"><input type="checkbox"/> QRIS</label>
+                <label class="method-pill"><input type="checkbox"/> PromptPay</label>
+                <label class="method-pill"><input type="checkbox"/> GCash</label>
+                <label class="method-pill"><input type="checkbox"/> MoMo</label>
+                <label class="method-pill"><input type="checkbox"/> TrueMoney</label>
+              </div>
+            </div>
+
+            <div style="margin-bottom:1rem">
+              <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-4);margin-bottom:0.5rem">Cards</div>
+              <div class="method-grid">
+                <label class="method-pill sel"><input type="checkbox" checked/> Visa</label>
+                <label class="method-pill sel"><input type="checkbox" checked/> Mastercard</label>
+                <label class="method-pill sel"><input type="checkbox" checked/> Amex</label>
+                <label class="method-pill"><input type="checkbox"/> UnionPay</label>
+              </div>
+            </div>
+
+            <div style="margin-bottom:1rem">
+              <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-4);margin-bottom:0.5rem">Bank Transfer &amp; Direct Debit</div>
+              <div class="method-grid">
+                <label class="method-pill sel"><input type="checkbox" checked/> eGIRO</label>
+                <label class="method-pill"><input type="checkbox"/> FPX</label>
+                <label class="method-pill"><input type="checkbox"/> DuitNow</label>
+                <label class="method-pill"><input type="checkbox"/> Net Banking</label>
+                <label class="method-pill"><input type="checkbox"/> NACH</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Transaction Volumes</div>
+            <div class="field-grid fg-2">
+              <div class="field">
+                <label>Expected Monthly Volume <span class="req">*</span></label>
+                <select>
+                  <option>Under $10,000</option>
+                  <option>$10,000 – $50,000</option>
+                  <option selected>$50,000 – $200,000</option>
+                  <option>$200,000 – $500,000</option>
+                  <option>$500,000 – $1,000,000</option>
+                  <option>Over $1,000,000</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Average Transaction Value <span class="req">*</span></label>
+                <select>
+                  <option>Under $10</option>
+                  <option>$10 – $50</option>
+                  <option selected>$50 – $200</option>
+                  <option>$200 – $500</option>
+                  <option>Over $500</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Peak Transaction Currency <span class="req">*</span></label>
+                <select>
+                  <option>SGD</option><option>INR</option><option>MYR</option>
+                  <option>IDR</option><option>THB</option><option>PHP</option>
+                  <option>VND</option><option>USD</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Countries to Accept Payments From <span class="req">*</span></label>
+                <select>
+                  <option>Singapore only</option>
+                  <option>Singapore + India</option>
+                  <option selected>All SEA countries</option>
+                  <option>SEA + India</option>
+                  <option>Global</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">Refund &amp; Chargeback Policy</div>
+            <div class="field-grid fg-2">
+              <div class="field">
+                <label>Refund Window</label>
+                <select>
+                  <option>No refunds</option>
+                  <option>7 days</option>
+                  <option selected>14 days</option>
+                  <option>30 days</option>
+                  <option>60 days</option>
+                  <option>90 days</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Estimated Chargeback Rate</label>
+                <select>
+                  <option selected>Under 0.5%</option>
+                  <option>0.5% – 1%</option>
+                  <option>1% – 2%</option>
+                  <option>Over 2%</option>
+                </select>
+              </div>
+              <div class="field" style="grid-column:1/-1">
+                <label>Additional Notes <span class="opt">(optional)</span></label>
+                <textarea placeholder="Any special requirements, seasonal spikes, or notes for our compliance team..."></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════
+             STEP 7 — REVIEW & SUBMIT
+        ═══════════════════════════ -->
+        <div class="screen" id="s8">
+          <div class="scr-head">
+            <div class="scr-step-tag">Step 7 of 8</div>
+            <div class="scr-title">Review &amp; Submit</div>
+            <div class="scr-sub">Review everything before submitting. You can click <strong>Edit</strong> on any section to go back and make changes.</div>
+          </div>
+
+          <!-- Business -->
+          <div class="review-section">
+            <div class="review-section-head">
+              <div class="review-section-title">Business Details</div>
+              <button class="review-edit-btn" onclick="goStep(0)">Edit →</button>
+            </div>
+            <div class="review-grid">
+              <div class="review-field"><div class="rf-label">Legal Name</div><div class="rf-val">TechStore Pte Ltd</div></div>
+              <div class="review-field"><div class="rf-label">Reg Number</div><div class="rf-val mono">202300012Z</div></div>
+              <div class="review-field"><div class="rf-label">Entity Type</div><div class="rf-val">Private Limited (Pte Ltd)</div></div>
+              <div class="review-field"><div class="rf-label">Country</div><div class="rf-val">🇸🇬 Singapore</div></div>
+              <div class="review-field"><div class="rf-label">Industry</div><div class="rf-val">E-commerce / Retail</div></div>
+              <div class="review-field"><div class="rf-label">Website</div><div class="rf-val mono">techstore.sg</div></div>
+            </div>
+          </div>
+
+          <!-- Director -->
+          <div class="review-section">
+            <div class="review-section-head">
+              <div class="review-section-title">Director / UBO</div>
+              <button class="review-edit-btn" onclick="goStep(1)">Edit →</button>
+            </div>
+            <div class="review-grid">
+              <div class="review-field"><div class="rf-label">Name</div><div class="rf-val">Wei Chen</div></div>
+              <div class="review-field"><div class="rf-label">Role</div><div class="rf-val">Director / CEO</div></div>
+              <div class="review-field"><div class="rf-label">Nationality</div><div class="rf-val">Singaporean</div></div>
+              <div class="review-field"><div class="rf-label">Ownership</div><div class="rf-val">51%</div></div>
+              <div class="review-field"><div class="rf-label">ID Type</div><div class="rf-val">NRIC</div></div>
+              <div class="review-field"><div class="rf-label">ID Number</div><div class="rf-val mono">S1234567A</div></div>
+            </div>
+          </div>
+
+          <!-- Documents -->
+          <div class="review-section">
+            <div class="review-section-head">
+              <div class="review-section-title">KYC Documents</div>
+              <button class="review-edit-btn" onclick="goStep(2)">Edit →</button>
+            </div>
+            <div class="review-grid">
+              <div class="review-field"><div class="rf-label">Business Reg Certificate</div><div class="rf-val" style="display:flex;align-items:center;gap:5px"><span style="color:var(--emerald)">✓</span> Uploaded</div></div>
+              <div class="review-field"><div class="rf-label">M&amp;AA</div><div class="rf-val" style="display:flex;align-items:center;gap:5px"><span style="color:var(--emerald)">✓</span> Uploaded</div></div>
+              <div class="review-field"><div class="rf-label">Bank Statement</div><div class="rf-val" style="display:flex;align-items:center;gap:5px"><span style="color:var(--emerald)">✓</span> Uploaded</div></div>
+              <div class="review-field"><div class="rf-label">Photo ID</div><div class="rf-val" style="display:flex;align-items:center;gap:5px"><span style="color:var(--emerald)">✓</span> Uploaded</div></div>
+              <div class="review-field"><div class="rf-label">Proof of Address</div><div class="rf-val" style="display:flex;align-items:center;gap:5px"><span style="color:var(--emerald)">✓</span> Uploaded</div></div>
+              <div class="review-field"><div class="rf-label">Financial Statements</div><div class="rf-val" style="color:var(--text-4)">— Not uploaded (optional)</div></div>
+            </div>
+          </div>
+
+          <!-- Plan -->
+          <div class="review-section" style="margin-bottom:0.875rem">
+            <div class="review-section-head">
+              <div class="review-section-title">Subscription Plan</div>
+              <button class="review-edit-btn" onclick="goStep(4)">Edit &#8594;</button>
+            </div>
+            <div class="review-grid">
+              <div class="review-field"><div class="rf-label">Selected Plan</div><div class="rf-val" id="rev-plan-name">Growth Plan</div></div>
+              <div class="review-field"><div class="rf-label">Billing Cycle</div><div class="rf-val" id="rev-cycle">Monthly</div></div>
+              <div class="review-field"><div class="rf-label">Monthly Cost</div><div class="rf-val violet" id="rev-price" style="color:var(--violet);font-weight:700">$299/mo</div></div>
+              <div class="review-field"><div class="rf-label">First Payment</div><div class="rf-val" style="color:var(--text-3)">After account approval</div></div>
+            </div>
+          </div>
+
+          <!-- Bank -->
+          <div class="review-section">
+            <div class="review-section-head">
+              <div class="review-section-title">Bank Account</div>
+              <button class="review-edit-btn" onclick="goStep(3)">Edit →</button>
+            </div>
+            <div class="review-grid">
+              <div class="review-field"><div class="rf-label">Bank</div><div class="rf-val">DBS Bank</div></div>
+              <div class="review-field"><div class="rf-label">Currency</div><div class="rf-val">SGD</div></div>
+              <div class="review-field"><div class="rf-label">Account Number</div><div class="rf-val mono">••••••5678</div></div>
+              <div class="review-field"><div class="rf-label">SWIFT</div><div class="rf-val mono">DBSSSGSG</div></div>
+            </div>
+          </div>
+
+          <!-- Website -->
+          <div class="review-section">
+            <div class="review-section-head">
+              <div class="review-section-title">Website Verification</div>
+              <button class="review-edit-btn" onclick="goStep(4)">Edit →</button>
+            </div>
+            <div class="review-grid">
+              <div class="review-field"><div class="rf-label">URL</div><div class="rf-val mono">techstore.sg</div></div>
+              <div class="review-field"><div class="rf-label">SSL</div><div class="rf-val" style="color:var(--emerald)">✓ Valid</div></div>
+              <div class="review-field"><div class="rf-label">Required pages</div><div class="rf-val" style="color:var(--emerald)">✓ All found</div></div>
+              <div class="review-field"><div class="rf-label">Last checked</div><div class="rf-val" style="color:var(--text-3)">Just now</div></div>
+            </div>
+          </div>
+
+          <!-- Payment Config -->
+          <div class="review-section">
+            <div class="review-section-head">
+              <div class="review-section-title">Payment Configuration</div>
+              <button class="review-edit-btn" onclick="goStep(5)">Edit →</button>
+            </div>
+            <div class="review-grid">
+              <div class="review-field" style="grid-column:1/-1">
+                <div class="rf-label">Methods Enabled</div>
+                <div class="rf-val" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">
+                  <span style="font-size:11px;background:var(--violet-soft);color:var(--violet);border:1px solid var(--violet-mid);border-radius:4px;padding:1px 7px;font-weight:600">UPI</span>
+                  <span style="font-size:11px;background:var(--violet-soft);color:var(--violet);border:1px solid var(--violet-mid);border-radius:4px;padding:1px 7px;font-weight:600">PayNow</span>
+                  <span style="font-size:11px;background:var(--violet-soft);color:var(--violet);border:1px solid var(--violet-mid);border-radius:4px;padding:1px 7px;font-weight:600">Visa</span>
+                  <span style="font-size:11px;background:var(--violet-soft);color:var(--violet);border:1px solid var(--violet-mid);border-radius:4px;padding:1px 7px;font-weight:600">Mastercard</span>
+                  <span style="font-size:11px;background:var(--violet-soft);color:var(--violet);border:1px solid var(--violet-mid);border-radius:4px;padding:1px 7px;font-weight:600">Amex</span>
+                  <span style="font-size:11px;background:var(--violet-soft);color:var(--violet);border:1px solid var(--violet-mid);border-radius:4px;padding:1px 7px;font-weight:600">eGIRO</span>
+                  <span style="font-size:11px;background:var(--violet-soft);color:var(--violet);border:1px solid var(--violet-mid);border-radius:4px;padding:1px 7px;font-weight:600">GoPay</span>
+                </div>
+              </div>
+              <div class="review-field"><div class="rf-label">Monthly Volume</div><div class="rf-val">$50K – $200K</div></div>
+              <div class="review-field"><div class="rf-label">Avg Txn</div><div class="rf-val">$50 – $200</div></div>
+            </div>
+          </div>
+
+          <!-- Declaration -->
+          <div class="declaration">
+            <label class="decl-label">
+              <input type="checkbox" id="decl-chk"/>
+              I confirm that all information provided is accurate and complete to the best of my knowledge. I authorise Payvo Technologies to conduct identity verification and credit checks. I agree to the <a href="#" style="color:var(--violet)">Merchant Services Agreement</a> and <a href="#" style="color:var(--violet)">Privacy Policy</a>.
+            </label>
+          </div>
+
+          <div class="info-box violet">
+            <span class="info-icon">⏱</span>
+            <span class="info-text">After submission, our compliance team will review your application within <strong>1–2 business days</strong>. You'll receive an email when your account is approved or if additional information is needed.</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ACTION BAR -->
+    <div class="action-bar">
+      <div class="action-bar-left">
+        <button class="btn btn-default" id="btn-back" onclick="prevStep()">← Back</button>
+        <div class="save-indicator"><div class="save-dot"></div><span id="save-label">All changes saved</span></div>
+      </div>
+      <div class="action-bar-right">
+        <span style="font-size:12px;color:var(--text-4)" id="step-counter">Step 1 of 8</span>
+        <button class="btn btn-primary btn-lg" id="btn-next" onclick="nextStep()">
+          <div class="spin" id="next-spin"></div>
+          <span class="lbl" id="btn-next-lbl">Save &amp; Continue →</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+var steps=[
+  {id:'s1',name:'Business Details',     desc:'Company info & address'},
+  {id:'s2',name:'Director / UBO',       desc:'Identity of owners'},
+  {id:'s3',name:'KYC Documents',        desc:'Upload required files'},
+  {id:'s4',name:'Bank Accounts',        desc:'Add accounts & set primary'},
+  {id:'s5',name:'Choose a Plan',        desc:'Select your subscription'},
+  {id:'s6',name:'Website Verification', desc:'Automated compliance checks'},
+  {id:'s7',name:'Payment Config',       desc:'Methods & volume'},
+  {id:'s8',name:'Review & Submit',      desc:'Final check before sending'},
+];
+var cur=0;
+var completed={};
+var docUploaded={};
+
+// ── KYC MULTI-FILE JS ──
+var kycFiles = {};   // { docKey: [ {name, size, ext}, ... ] }
+var kycRequired = ['brc','maa','bs','gid','selfie','poa'];
+
+function handleKycUpload(input, key){
+  if(!input.files || !input.files.length) return;
+  if(!kycFiles[key]) kycFiles[key] = [];
+
+  Array.from(input.files).forEach(function(file){
+    // 10 MB limit
+    if(file.size > 10 * 1024 * 1024){
+      showToast(file.name + ' exceeds 10 MB limit — skipped');
+      return;
+    }
+    kycFiles[key].push({
+      name: file.name,
+      size: formatFileSize(file.size),
+      ext:  file.name.split('.').pop().toLowerCase()
+    });
+  });
+
+  // Reset input so same file can be re-added if needed
+  input.value = '';
+
+  renderKycFiles(key);
+  updateKycStatus(key);
+  updateKycSummary();
+  triggerSave();
+}
+
+function renderKycFiles(key){
+  var list = document.getElementById('kyc-files-' + key);
+  if(!list) return;
+  var files = kycFiles[key] || [];
+
+  list.innerHTML = files.map(function(f, idx){
+    var ext = f.ext;
+    var iconClass = ext === 'pdf' ? 'pdf' : 'img';
+    var iconLabel = ext === 'pdf' ? 'PDF' : ext.toUpperCase();
+    var row = document.createElement('div');
+    row.className = 'kyc-file-row';
+    row.innerHTML = '<div class="kyc-file-icon ' + iconClass + '">' + iconLabel + '</div>'
+      + '<div class="kyc-file-meta">'
+      + '<div class="kyc-file-name">' + escHtml(f.name) + '</div>'
+      + '<div class="kyc-file-size">' + f.size + '</div>'
+      + '</div>'
+      + '<div class="kyc-file-status">Ready</div>';
+    var removeBtn = document.createElement('button');
+    removeBtn.className = 'kyc-file-remove';
+    removeBtn.title = 'Remove';
+    removeBtn.textContent = '\u2715';
+    removeBtn.setAttribute('data-key', key);
+    removeBtn.setAttribute('data-idx', String(idx));
+    removeBtn.onclick = function(){ removeKycFile(this.dataset.key, parseInt(this.dataset.idx)); };
+    row.appendChild(removeBtn);
+    return row.outerHTML;
+  }).join('');
+
+  list.style.display = files.length ? '' : 'none';
+}
+
+
+function removeKycFileSelf(btn){
+  var key = btn.dataset.key;
+  var idx = parseInt(btn.dataset.idx);
+  removeKycFile(key, idx);
+}
+
+function removeKycFile(key, idx){
+  if(!kycFiles[key]) return;
+  var removed = kycFiles[key].splice(idx, 1);
+  renderKycFiles(key);
+  updateKycStatus(key);
+  updateKycSummary();
+  if(removed.length) showToast(removed[0].name + ' removed');
+}
+
+function updateKycStatus(key){
+  var files   = kycFiles[key] || [];
+  var count   = files.length;
+  var isReq   = kycRequired.indexOf(key) >= 0;
+  var statusEl = document.getElementById('kyc-status-' + key);
+  var countEl  = document.getElementById('kyc-count-'  + key);
+  var item     = document.getElementById('kyc-'        + key);
+
+  if(count > 0){
+    // Has files
+    if(statusEl){ statusEl.style.display = 'none'; }
+    if(countEl){
+      countEl.textContent = count + ' file' + (count > 1 ? 's' : '');
+      countEl.style.display = 'inline-flex';
+    }
+    if(item) item.classList.add('has-files');
+  } else {
+    // No files
+    if(statusEl){ statusEl.style.display = 'inline-flex'; }
+    if(countEl)  countEl.style.display   = 'none';
+    if(item)     item.classList.remove('has-files');
+  }
+}
+
+function updateKycSummary(){
+  var requiredDone = kycRequired.every(function(k){
+    return kycFiles[k] && kycFiles[k].length > 0;
+  });
+  var totalFiles = Object.values(kycFiles).reduce(function(sum, arr){ return sum + arr.length; }, 0);
+
+  var bar  = document.getElementById('kyc-summary-bar');
+  var lbl  = document.getElementById('kyc-total-label');
+  if(bar)  bar.style.display  = (totalFiles > 0) ? 'flex' : 'none';
+  if(lbl)  lbl.textContent    = totalFiles + ' file' + (totalFiles !== 1 ? 's' : '') + ' uploaded';
+
+  // Update bar color based on required completion
+  if(bar){
+    if(requiredDone){
+      bar.style.background    = 'var(--emerald-soft)';
+      bar.style.borderColor   = '#A7F3D0';
+      var icon = bar.querySelector('span');
+      if(icon) icon.style.color = 'var(--emerald)';
+      var txt  = bar.querySelectorAll('span')[1];
+      if(txt){ txt.textContent = 'All required documents uploaded'; txt.style.color = 'var(--emerald)'; }
+    } else if(totalFiles > 0){
+      bar.style.background    = 'var(--amber-soft)';
+      bar.style.borderColor   = '#FDE68A';
+      var icon = bar.querySelector('span');
+      if(icon) icon.style.color = 'var(--amber)';
+      var txt  = bar.querySelectorAll('span')[1];
+      var missing = kycRequired.filter(function(k){ return !kycFiles[k] || !kycFiles[k].length; }).length;
+      if(txt){ txt.textContent = missing + ' required document' + (missing > 1 ? 's' : '') + ' still missing'; txt.style.color = 'var(--amber)'; }
+    }
+  }
+}
+
+function formatFileSize(bytes){
+  if(bytes < 1024)     return bytes + ' B';
+  if(bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+  return (bytes/(1024*1024)).toFixed(1) + ' MB';
+}
+
+function escHtml(str){
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── BANK ACCOUNT JS ──
+var bankAccountCount = 1;
+var primaryBankId = 1;
+
+var bankAccountTemplate = function(id) {
+  return '<div class="bank-account-card" id="bank-card-'+id+'" data-id="'+id+'">'
+    + '<div class="bac-header">'
+    + '<div style="display:flex;align-items:center;gap:0.625rem;flex:1">'
+    + '<div class="bac-num">'+id+'</div>'
+    + '<div><div class="bac-title" id="bac-title-'+id+'">Bank Account '+id+'</div><div class="bac-sub" id="bac-sub-'+id+'">Additional account</div></div>'
+    + '</div>'
+    + '<div style="display:flex;align-items:center;gap:0.5rem">'
+    + '<span class="badge b-violet bac-primary-badge" id="bac-badge-'+id+'" style="display:none">&#11088; Primary</span>'
+    + '<button class="bac-collapse-btn" onclick="toggleBankCard('+id+')">&#9650;</button>'
+    + '</div></div>'
+    + '<div class="bac-body" id="bac-body-'+id+'">'
+    + '<div class="bac-primary-strip" id="bac-strip-'+id+'" style="display:none"><span>&#11088;</span><span>This is your <strong>primary settlement account</strong>.</span></div>'
+    + '<div class="field-grid fg-2">'
+    + '<div class="field" style="grid-column:1/-1"><label>Account Holder Name <span class="req">*</span></label><input type="text" placeholder="TechStore Pte Ltd" oninput="updateBacTitle('+id+',this.value)"/></div>'
+    + '<div class="field"><label>Bank Name <span class="req">*</span></label><select><option value="">Select bank...</option><optgroup label="Singapore"><option>DBS Bank</option><option>OCBC Bank</option><option>UOB</option><option>Standard Chartered SG</option></optgroup><optgroup label="India"><option>HDFC Bank</option><option>ICICI Bank</option><option>State Bank of India</option></optgroup><optgroup label="Malaysia"><option>Maybank</option><option>CIMB</option></optgroup><optgroup label="Indonesia"><option>BCA</option><option>Mandiri</option></optgroup><optgroup label="Other"><option>Other</option></optgroup></select></div>'
+    + '<div class="field"><label>Account Currency <span class="req">*</span></label><select><option>SGD</option><option>INR</option><option>MYR</option><option>IDR</option><option>THB</option><option>USD</option></select></div>'
+    + '<div class="field"><label>Account Number <span class="req">*</span></label><input type="text" placeholder="0012345678" style="font-family:monospace"/></div>'
+    + '<div class="field"><label>SWIFT / BIC <span class="req">*</span></label><input type="text" placeholder="DBSSSGSG" style="font-family:monospace;text-transform:uppercase"/></div>'
+    + '<div class="field"><label>Purpose / Label <span class="opt">(optional)</span></label><input type="text" placeholder="e.g. SGD PayNow collection"/></div>'
+    + '</div>'
+    + '<div class="bac-actions" id="bac-actions-'+id+'">'
+    + '<button class="btn btn-default" onclick="setPrimary('+id+')">&#11088; Set as Primary</button>'
+    + '<button class="btn btn-default" style="color:var(--coral)" onclick="removeBankAccount('+id+')">Remove account</button>'
+    + '</div></div></div>';
+};
+
+function addBankAccount() {
+  bankAccountCount++;
+  var id = bankAccountCount;
+  var list = document.getElementById('bank-accounts-list');
+  var div = document.createElement('div');
+  div.innerHTML = bankAccountTemplate(id);
+  list.appendChild(div.firstElementChild);
+  triggerSave();
+  showToast('Bank account '+id+' added');
+}
+
+function removeBankAccount(id) {
+  if(id === primaryBankId) { showToast('Cannot remove the primary account. Set another as primary first.'); return; }
+  var card = document.getElementById('bank-card-'+id);
+  if(card) { card.style.opacity='0'; card.style.transform='translateY(-6px)'; card.style.transition='all 0.2s'; setTimeout(function(){card.remove();},200); }
+  triggerSave();
+}
+
+function setPrimary(id) {
+  var oldPrimary = primaryBankId;
+  primaryBankId = id;
+
+  // Update old primary card
+  var oldCard = document.getElementById('bank-card-'+oldPrimary);
+  if(oldCard) {
+    oldCard.classList.remove('is-primary');
+    var oldBadge  = document.getElementById('bac-badge-'+oldPrimary);
+    var oldStrip  = document.getElementById('bac-strip-'+oldPrimary);
+    var oldSub    = document.getElementById('bac-sub-'+oldPrimary);
+    var oldActions= document.getElementById('bac-actions-'+oldPrimary);
+    if(oldBadge)  oldBadge.style.display='none';
+    if(oldStrip)  oldStrip.style.display='none';
+    if(oldSub)    oldSub.textContent='Additional account';
+    if(oldActions)oldActions.style.display='flex';
+  }
+
+  // Update new primary card
+  var newCard = document.getElementById('bank-card-'+id);
+  if(newCard) {
+    newCard.classList.add('is-primary');
+    var newBadge  = document.getElementById('bac-badge-'+id);
+    var newStrip  = document.getElementById('bac-strip-'+id);
+    var newSub    = document.getElementById('bac-sub-'+id);
+    var newActions= document.getElementById('bac-actions-'+id);
+    if(newBadge)  newBadge.style.display='inline-flex';
+    if(newStrip)  newStrip.style.display='flex';
+    if(newSub)    newSub.textContent='Primary settlement account';
+    if(newActions)newActions.style.display='none';
+  }
+  showToast('Bank account '+id+' set as primary');
+  triggerSave();
+}
+
+function updateBacTitle(id, val) {
+  var el = document.getElementById('bac-title-'+id);
+  if(el) el.textContent = val || ('Bank Account '+id);
+}
+
+function toggleBankCard(id) {
+  var body = document.getElementById('bac-body-'+id);
+  var btn  = document.querySelector('#bank-card-'+id+' .bac-collapse-btn');
+  if(!body) return;
+  var isCollapsed = body.classList.contains('collapsed');
+  body.classList.toggle('collapsed', !isCollapsed);
+  if(btn) btn.textContent = isCollapsed ? '\u25b2' : '\u25bc';
+}
+
+// Init first card as primary
+document.addEventListener('DOMContentLoaded', function(){
+  var firstCard = document.getElementById('bank-card-1');
+  if(firstCard) firstCard.classList.add('is-primary');
+  var firstBadge = document.getElementById('bac-badge-1');
+  if(firstBadge) firstBadge.style.display='inline-flex';
+  var firstStrip = document.getElementById('bac-strip-1');
+  if(firstStrip) firstStrip.style.display='flex';
+  var firstActions = document.getElementById('bac-actions-1');
+  if(firstActions) firstActions.style.display='none';
+});
+
+// ── PLAN SELECTION JS ──
+var selectedPlan = 'growth';
+var billingCycle = 'monthly';
+var planPrices = { starter:{mo:99,yr:990}, growth:{mo:299,yr:2990}, business:{mo:799,yr:7990} };
+var planNames  = { starter:'Starter', growth:'Growth', business:'Business' };
+
+function selectPlan(plan) {
+  selectedPlan = plan;
+  ['starter','growth','business'].forEach(function(p) {
+    var card = document.getElementById('pc-'+p);
+    var btn  = document.getElementById('pcbtn-'+p);
+    if(!card) return;
+    card.classList.toggle('selected', p===plan);
+    if(btn) btn.textContent = p===plan ? '&#10003; '+planNames[p]+' selected' : 'Select '+planNames[p];
+  });
+  updatePlanSummary();
+}
+
+function toggleCycle() {
+  var toggle = document.getElementById('cycle-toggle');
+  var isAnnual = !toggle.classList.contains('on');
+  toggle.classList.toggle('on', isAnnual);
+  billingCycle = isAnnual ? 'annual' : 'monthly';
+
+  var mLbl = document.getElementById('cycle-monthly-lbl');
+  var aLbl = document.getElementById('cycle-annual-lbl');
+  var saveBadge = document.getElementById('cycle-save-badge');
+  if(mLbl) mLbl.style.color = isAnnual ? 'var(--text-3)' : 'var(--text-2)';
+  if(aLbl) aLbl.style.color = isAnnual ? 'var(--violet)'  : 'var(--text-3)';
+  if(saveBadge) saveBadge.style.display = isAnnual ? 'inline-flex' : 'none';
+
+  // Update prices
+  ['starter','growth','business'].forEach(function(p) {
+    var el = document.getElementById('price-'+p);
+    var an = document.getElementById('annual-'+p);
+    var pr = planPrices[p];
+    if(el) el.textContent = isAnnual ? '$'+pr.yr : '$'+pr.mo;
+    if(an) an.style.display = isAnnual ? 'block' : 'none';
+    var period = document.querySelector('#pc-'+p+' .pc-period');
+    if(period) period.textContent = isAnnual ? '/yr' : '/mo';
+  });
+
+  updatePlanSummary();
+}
+
+function updatePlanSummary() {
+  var summary = document.getElementById('plan-summary');
+  var nameEl  = document.getElementById('summary-plan-name');
+  var priceEl = document.getElementById('summary-plan-price');
+  if(!summary || !selectedPlan) return;
+  summary.style.display = 'block';
+  var pr = planPrices[selectedPlan];
+  var isAnnual = billingCycle==='annual';
+  if(nameEl)  nameEl.textContent  = planNames[selectedPlan]+' Plan';
+  if(priceEl) priceEl.textContent = (isAnnual ? '$'+pr.yr+'/year' : '$'+pr.mo+'/month')+' · billed '+(isAnnual?'annually':'monthly');
+}
+
+
+// ═══════════════════════════════════════
+// DIRECTOR / UBO JS
+// ═══════════════════════════════════════
+var directorCount  = 0;
+var directors      = {};   // { id: { fname, lname, dob, nationality, idType, idNum, email, ownership, role, address, editing } }
+var primaryDirId   = null;
+
+var nationalities  = ['Singaporean','Indian','Malaysian','Indonesian','Thai','Filipino','Vietnamese','British','American','Australian','Other'];
+var idTypes        = ['NRIC (Singapore)','Passport','FIN (Foreign ID)','Aadhaar (India)','PAN Card (India)','MyKad (Malaysia)','KTP (Indonesia)','Other'];
+var dirRoles       = ['Director','CEO','CFO','COO','CTO','Founder','Shareholder','Managing Director','Other'];
+
+function initDirectors(){
+  // Add first director automatically
+  addDirector();
+}
+
+function addDirector(){
+  directorCount++;
+  var id = directorCount;
+  var isPrimary = (directorCount === 1);
+  if(isPrimary) primaryDirId = id;
+
+  directors[id] = {
+    fname:'', lname:'', dob:'', nationality:'',
+    idType:'', idNum:'', email:'', ownership:'',
+    role: isPrimary ? 'Director' : '',
+    address:'', editing: true
+  };
+
+  var list = document.getElementById('directors-list');
+  var div  = document.createElement('div');
+  div.id   = 'dir-card-' + id;
+  div.className = 'dir-card' + (isPrimary ? ' is-primary-dir' : '');
+  div.innerHTML  = buildDirCard(id, isPrimary, true);
+  list.appendChild(div);
+
+  if(!isPrimary) showToast('Director ' + id + ' added');
+  triggerSave();
+}
+
+function buildDirCard(id, isPrimary, startOpen){
+  var d = directors[id] || {};
+  var displayName = (d.fname && d.lname) ? d.fname + ' ' + d.lname : 'Director ' + id;
+  var initials    = (d.fname && d.lname) ? (d.fname[0]+d.lname[0]).toUpperCase() : String(id);
+  var metaText    = isPrimary ? 'Primary Director / UBO'
+    : (d.role ? d.role + ' / UBO' : 'Additional Director / UBO');
+
+  var summaryHtml = '';
+  if(d.fname){
+    summaryHtml = '<div class="dir-summary">'
+      + '<div class="dir-sum-item"><div class="dir-sum-label">Full Name</div><div class="dir-sum-val">' + displayName + '</div></div>'
+      + '<div class="dir-sum-item"><div class="dir-sum-label">Role</div><div class="dir-sum-val">' + (d.role||'—') + '</div></div>'
+      + '<div class="dir-sum-item"><div class="dir-sum-label">Ownership</div><div class="dir-sum-val">' + (d.ownership ? d.ownership+'%' : '—') + '</div></div>'
+      + '<div class="dir-sum-item"><div class="dir-sum-label">Nationality</div><div class="dir-sum-val">' + (d.nationality||'—') + '</div></div>'
+      + '<div class="dir-sum-item"><div class="dir-sum-label">ID Type</div><div class="dir-sum-val">' + (d.idType||'—') + '</div></div>'
+      + '<div class="dir-sum-item"><div class="dir-sum-label">ID Number</div><div class="dir-sum-val">' + (d.idNum ? '••••'+d.idNum.slice(-4) : '—') + '</div></div>'
+      + '</div>';
+  }
+
+  function selOpts(arr, val){ return arr.map(function(x){return '<option'+(x===val?' selected':'')+'>'+x+'</option>';}).join(''); }
+
+  var actionsHtml = isPrimary ? '' :
+    '<div class="dir-actions">'
+    + '<button class="btn btn-default btn-sm" onclick="setPrimaryDir('+id+')">&#11088; Set as Primary</button>'
+    + '<div class="dir-actions-right"><button class="dir-remove-btn" onclick="removeDirector('+id+')">Remove</button></div>'
+    + '</div>';
+
+  var formHtml = '<div class="dir-edit-form' + (startOpen ? ' open' : '') + '" id="dir-form-'+id+'">'
+    + '<div class="dir-form-title">&#9998; ' + (d.fname ? 'Edit' : 'Fill in') + ' Director Details</div>'
+    + '<div class="field-grid fg-2">'
+    + '<div class="field"><label>First Name *</label><input type="text" data-did="'+id+'" data-field="fname" class="dir-input" value="'+esc(d.fname)+'" placeholder="Wei"/></div>'
+    + '<div class="field"><label>Last Name *</label><input type="text" data-did="'+id+'" data-field="lname" class="dir-input" value="'+esc(d.lname)+'" placeholder="Chen"/></div>'
+    + '<div class="field"><label>Date of Birth *</label><input type="date" data-did="'+id+'" data-field="dob" class="dir-input" value="'+esc(d.dob)+'"/></div>'
+    + '<div class="field"><label>Nationality *</label><select data-did="'+id+'" data-field="nationality" class="dir-input"><option value="">Select...</option>'+selOpts(nationalities,d.nationality)+'</select></div>'
+    + '<div class="field"><label>ID Type *</label><select data-did="'+id+'" data-field="idType" class="dir-input"><option value="">Select...</option>'+selOpts(idTypes,d.idType)+'</select></div>'
+    + '<div class="field"><label>ID Number *</label><input type="text" data-did="'+id+'" data-field="idNum" class="dir-input" value="'+esc(d.idNum)+'" placeholder="S1234567A" style="font-family:monospace"/></div>'
+    + '<div class="field"><label>Email Address *</label><input type="email" data-did="'+id+'" data-field="email" class="dir-input" value="'+esc(d.email)+'" placeholder="director@company.com"/></div>'
+    + '<div class="field"><label>Ownership %</label><div class="field-wrap"><input type="number" data-did="'+id+'" data-field="ownership" class="dir-input" value="'+esc(d.ownership)+'" placeholder="51" min="0" max="100" style="padding-right:2rem"/><span class="field-icon">%</span></div></div>'
+    + '<div class="field"><label>Role / Title *</label><select data-did="'+id+'" data-field="role" class="dir-input"><option value="">Select...</option>'+selOpts(dirRoles,d.role)+'</select></div>'
+    + '<div class="field"><label>Residential Address *</label><input type="text" data-did="'+id+'" data-field="address" class="dir-input" value="'+esc(d.address)+'" placeholder="123 Main St, Singapore 238801"/></div>'
+    + '</div>'
+    + actionsHtml
+    + '<div style="margin-top:0.875rem;padding-top:0.875rem;border-top:1px solid var(--border);display:flex;justify-content:flex-end">'
+    + '<button class="btn btn-primary" onclick="saveDirForm('+id+')"><span class="lbl">Save Director</span></button>'
+    + '</div>'
+    + '</div>';
+
+  return '<div class="dir-header">'
+    + '<div class="dir-avatar">'+initials+'</div>'
+    + '<div style="flex:1"><div class="dir-name" id="dir-name-'+id+'">'+displayName+'</div><div class="dir-meta" id="dir-meta-'+id+'">'+metaText+'</div></div>'
+    + '<div class="dir-header-actions">'
+    + (isPrimary ? '<span class="badge b-violet" style="font-size:10px">&#11088; Primary</span>' : '<span class="badge" style="display:none;font-size:10px;background:var(--violet-soft);color:var(--violet)" id="dir-badge-'+id+'">&#11088; Primary</span>')
+    + '<button class="dir-edit-btn" onclick="toggleDirForm('+id+')">Edit</button>'
+    + '<button class="dir-collapse-btn" onclick="toggleDirCollapse('+id+')">&#9650;</button>'
+    + '</div></div>'
+    + '<div class="dir-body" id="dir-body-'+id+'">'+summaryHtml+formHtml+'</div>';
+}
+
+function esc(v){ return v ? String(v).replace(/"/g,'&quot;') : ''; }
+
+// Live update when typing in dir-input fields
+document.addEventListener('input', function(e){
+  var el = e.target;
+  if(!el.classList.contains('dir-input')) return;
+  var id    = parseInt(el.dataset.did);
+  var field = el.dataset.field;
+  if(!id || !field || !directors[id]) return;
+  directors[id][field] = el.value;
+  // Live name update
+  if(field==='fname'||field==='lname'){
+    var fn=directors[id].fname, ln=directors[id].lname;
+    var nameEl=document.getElementById('dir-name-'+id);
+    if(nameEl) nameEl.textContent = (fn&&ln) ? fn+' '+ln : 'Director '+id;
+    var card=document.getElementById('dir-card-'+id);
+    var ava=card?card.querySelector('.dir-avatar'):null;
+    if(ava&&fn&&ln) ava.textContent=(fn[0]+ln[0]).toUpperCase();
+  }
+});
+document.addEventListener('change', function(e){
+  var el=e.target;
+  if(!el.classList.contains('dir-input')) return;
+  var id=parseInt(el.dataset.did), field=el.dataset.field;
+  if(!id||!field||!directors[id]) return;
+  directors[id][field]=el.value;
+});
+
+
+function toggleDirForm(id){
+  var form = document.getElementById('dir-form-'+id);
+  if(!form) return;
+  var isOpen = form.classList.contains('open');
+  form.classList.toggle('open', !isOpen);
+}
+
+function toggleDirCollapse(id){
+  var body = document.getElementById('dir-body-'+id);
+  var btn  = document.querySelector('#dir-card-'+id+' .dir-collapse-btn');
+  if(!body) return;
+  body.classList.toggle('collapsed');
+  if(btn) btn.textContent = body.classList.contains('collapsed') ? '\u25bc' : '\u25b2';
+}
+
+function updateDirField(id, field, val){
+  if(!directors[id]) return;
+  directors[id][field] = val;
+  // Live update name display
+  if(field === 'fname' || field === 'lname'){
+    var fn = directors[id].fname, ln = directors[id].lname;
+    var nameEl = document.getElementById('dir-name-'+id);
+    var avaEl  = document.getElementById('dir-avatar-'+id);
+    var displayName = (fn&&ln) ? fn+' '+ln : 'Director '+id;
+    if(nameEl) nameEl.textContent = displayName;
+    // Update avatar initials via class swap
+    var card = document.getElementById('dir-card-'+id);
+    var ava  = card ? card.querySelector('.dir-avatar') : null;
+    if(ava && fn && ln) ava.textContent = (fn[0]+ln[0]).toUpperCase();
+  }
+}
+
+function saveDirForm(id){
+  var d = directors[id];
+  if(!d) return;
+  if(!d.fname || !d.lname){ showToast('First and last name are required'); return; }
+  if(!d.idNum){ showToast('ID number is required'); return; }
+  if(!d.ownership){ showToast('Ownership percentage is required'); return; }
+
+  // Update card display
+  var card = document.getElementById('dir-card-'+id);
+  if(!card) return;
+  var isPrimary = (id === primaryDirId);
+  card.innerHTML = buildDirCard(id, isPrimary, false);
+
+  showToast((d.fname+' '+d.lname) + ' saved');
+  triggerSave();
+}
+
+function removeDirector(id){
+  if(id === primaryDirId){ showToast('Cannot remove the primary director. Set another as primary first.'); return; }
+  var card = document.getElementById('dir-card-'+id);
+  if(card){ card.style.opacity='0'; card.style.transition='opacity 0.2s'; setTimeout(function(){ card.remove(); delete directors[id]; },200); }
+  showToast('Director removed');
+  triggerSave();
+}
+
+function setPrimaryDir(id){
+  var oldId = primaryDirId;
+  primaryDirId = id;
+
+  // Demote old
+  if(oldId && oldId !== id){
+    var oldCard = document.getElementById('dir-card-'+oldId);
+    if(oldCard){
+      oldCard.classList.remove('is-primary-dir');
+      var d = directors[oldId];
+      oldCard.innerHTML = buildDirCard(oldId, false, false);
+    }
+  }
+
+  // Promote new
+  var newCard = document.getElementById('dir-card-'+id);
+  if(newCard){
+    newCard.classList.add('is-primary-dir');
+    var dn = directors[id];
+    newCard.innerHTML = buildDirCard(id, true, false);
+  }
+  showToast('Director ' + (directors[id] ? (directors[id].fname||id) : id) + ' set as primary');
+  triggerSave();
+}
+
+// ═══════════════════════════════════════
+// CUSTOM PLAN JS
+// ═══════════════════════════════════════
+var customPlanSelected = false;
+
+// Override selectPlan to handle custom
+var _origSelectPlan = null;
+
+function selectPlan(plan){
+  var allPlans = ['starter','growth','business','custom'];
+  allPlans.forEach(function(p){
+    var card = document.getElementById('pc-'+p);
+    var btn  = document.getElementById('pcbtn-'+p);
+    if(!card) return;
+    var isSelected = p === plan;
+    card.classList.toggle('selected', isSelected);
+    var planLabel = {starter:'Starter',growth:'Growth',business:'Business',custom:'Custom'}[p];
+    if(btn) btn.textContent = isSelected
+      ? (p==='custom' ? '&#10003; Custom Plan requested' : '&#10003; '+planLabel+' selected')
+      : (p==='custom' ? 'Request Custom Plan' : 'Select '+planLabel);
+  });
+
+  selectedPlan = plan;
+  customPlanSelected = (plan === 'custom');
+
+  // Show / hide custom requirements form
+  var customForm = document.getElementById('custom-plan-form');
+  if(customForm){
+    if(customPlanSelected){
+      customForm.style.display = 'block';
+      customForm.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    } else {
+      customForm.style.display = 'none';
+    }
+  }
+
+  // Show/hide standard summary
+  var summary = document.getElementById('plan-summary');
+  if(summary) summary.style.display = (plan !== 'custom') ? 'block' : 'none';
+
+  if(plan !== 'custom') updatePlanSummary();
+}
+
+// ── INIT ──
+function init(){
+  initDirectors();
+  renderSidebar();
+  updateProgress();
+  showStep(0);
+}
+
+// ── SIDEBAR ──
+function renderSidebar(){
+  var el=document.getElementById('step-list');
+  el.innerHTML=steps.map(function(s,i){
+    var state=completed[i]?'done':i===cur?'active':completed[i]===false?'error':'';
+    var icon=completed[i]?'✓':String(i+1);
+    return '<div class="step-item '+state+'" onclick="goStep('+i+')">'
+          +'<div class="step-num">'+icon+'</div>'
+          +'<div class="step-info">'
+          +'<div class="step-name">'+s.name+'</div>'
+          +'<div class="step-desc">'+s.desc+'</div>'
+          +'</div></div>';
+  }).join('');
+}
+
+function updateProgress(){
+  var done=Object.keys(completed).filter(function(k){return completed[k];}).length;
+  var pct=Math.round((done/steps.length)*100);
+  document.getElementById('prog-pct').textContent=pct+'%';
+  document.getElementById('prog-fill').style.width=pct+'%';
+  if(pct===100){
+    document.getElementById('prog-note').textContent='All steps complete — ready to submit!';
+    document.getElementById('prog-note').style.color='var(--emerald)';
+  } else {
+    document.getElementById('prog-note').textContent=(steps.length-done)+' step'+(steps.length-done!==1?'s':'')+' remaining';
+    document.getElementById('prog-note').style.color='';
+  }
+}
+
+// ── NAVIGATION ──
+function showStep(idx){
+  cur=idx;
+  // Screens
+  document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});
+  var target=document.getElementById(steps[idx].id);
+  if(target)target.classList.add('active');
+  // Sidebar
+  renderSidebar();
+  // Counter
+  document.getElementById('step-counter').textContent='Step '+(idx+1)+' of '+steps.length;
+  // Back button
+  document.getElementById('btn-back').style.display=idx===0?'none':'';
+  // Next button label
+  var lbl=document.getElementById('btn-next-lbl');
+  if(lbl)lbl.textContent=idx===steps.length-1?'Submit Application →':'Save & Continue →';
+  // Scroll top
+  var fs=document.querySelector('.form-scroll');
+  if(fs)fs.scrollTop=0;
+  // Autosave sim
+  triggerSave();
+}
+
+function goStep(idx){
+  if(idx>=0&&idx<steps.length)showStep(idx);
+}
+
+function nextStep(){
+  if(cur===steps.length-1){
+    doSubmit();return;
+  }
+  var btn=document.getElementById('btn-next');
+  btn.classList.add('loading');btn.disabled=true;
+  setTimeout(function(){
+    btn.classList.remove('loading');btn.disabled=false;
+    completed[cur]=true;
+    updateProgress();
+    showStep(Math.min(cur+1,steps.length-1));
+  },500);
+}
+
+function prevStep(){
+  showStep(Math.max(cur-1,0));
+}
+
+function triggerSave(){
+  var lbl=document.getElementById('save-label');
+  if(!lbl)return;
+  lbl.textContent='Saving...';
+  lbl.style.color='var(--amber)';
+  setTimeout(function(){
+    lbl.textContent='All changes saved';
+    lbl.style.color='';
+  },900);
+}
+
+// ── SUBMIT ──
+function doSubmit(){
+  var chk=document.getElementById('decl-chk');
+  if(!chk||!chk.checked){showToast('Please read and accept the declaration to submit');return;}
+  var btn=document.getElementById('btn-next');
+  btn.classList.add('loading');btn.disabled=true;
+  setTimeout(function(){
+    btn.classList.remove('loading');btn.disabled=false;
+    // Mark all done
+    for(var i=0;i<steps.length;i++)completed[i]=true;
+    updateProgress();
+    renderSidebar();
+    showSuccessOverlay();
+  },2000);
+}
+
+// ── SUCCESS OVERLAY ──
+function showSuccessOverlay(){
+  var ov=document.createElement('div');
+  ov.id='success-overlay';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(255,255,255,0.96);z-index:999;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(4px);animation:fadeUp 0.3s ease;';
+  var inner=document.getElementById('success-overlay-tpl');
+  if(inner){ov.appendChild(inner.content.cloneNode(true));}
+  document.body.appendChild(ov);
+}
+
+// ── WEBSITE CHECKS ──
+function runChecks(){
+  var url=document.getElementById('web-url')?.value||'';
+  if(!url){showToast('Enter your website URL first');return;}
+  var checks=[
+    {id:'ssl',label:'HTTPS / SSL Certificate'},
+    {id:'pp', label:'Privacy Policy'},
+    {id:'tc', label:'Terms & Conditions'},
+    {id:'rp', label:'Refund Policy'},
+    {id:'ct', label:'Contact page'},
+    {id:'pr', label:'Products listed'},
+  ];
+  var results=[true,true,true,false,true,true]; // simulate one failure
+
+  // Set all to checking
+  checks.forEach(function(c){
+    setCheck(c.id,'check','Checking...');
+  });
+  document.getElementById('check-result').style.display='none';
+
+  // Stagger results
+  checks.forEach(function(c,i){
+    setTimeout(function(){
+      var pass=results[i];
+      setCheck(c.id,pass?'pass':'fail',pass?'✓ Found':'✕ Not found');
+      if(i===checks.length-1){
+        document.getElementById('check-result').style.display='block';
+        var allPass=results.every(Boolean);
+        document.getElementById('check-ok').style.display=allPass?'flex':'none';
+        document.getElementById('check-warn').style.display=allPass?'none':'flex';
+      }
+    },(i+1)*600);
+  });
+}
+
+function setCheck(id,state,label){
+  var item=document.getElementById('chk-'+id);
+  var dot= document.getElementById('dot-'+id);
+  var st=  document.getElementById('st-'+id);
+  if(!item)return;
+  item.className='check-item '+(state==='pass'?'pass':state==='fail'?'fail':state==='check'?'checking':'');
+  if(dot)dot.className='ci-dot '+(state==='check'?'check':state);
+  if(st){st.textContent=label;st.className='ci-status '+(state==='check'?'check':state);}
+}
+
+// ── DOC UPLOAD ──
+function handleDoc(input,key){
+  var file=input.files&&input.files[0];
+  if(!file)return;
+  docUploaded[key]=file.name;
+  var btn=document.getElementById(key+'-btn');
+  var up= document.getElementById(key+'-up');
+  var nm= document.getElementById(key+'-name');
+  if(btn)btn.style.display='none';
+  if(nm) nm.textContent=file.name;
+  if(up) up.classList.add('show');
+  triggerSave();
+}
+
+function removeDoc(key){
+  docUploaded[key]=null;
+  var btn=document.getElementById(key+'-btn');
+  var up= document.getElementById(key+'-up');
+  if(btn)btn.style.display='';
+  if(up) up.classList.remove('show');
+}
+
+// ── METHOD PILLS ──
+document.querySelectorAll('.method-pill').forEach(function(p){
+  p.addEventListener('click',function(e){
+    if(e.target.tagName==='INPUT')return;
+    var cb=p.querySelector('input');
+    if(cb){cb.checked=!cb.checked;p.classList.toggle('sel',cb.checked);}
+  });
+});
+
+// ── TOAST ──
+function showToast(msg){
+  var t=document.getElementById('_t');
+  if(!t){
+    t=document.createElement('div');t.id='_t';
+    t.style.cssText='position:fixed;bottom:20px;right:20px;background:var(--text);color:#fff;font-family:"Inter",sans-serif;font-size:12px;font-weight:500;padding:0.55rem 1rem;border-radius:var(--radius);z-index:9999;opacity:0;transition:opacity 0.15s;pointer-events:none;';
+    document.body.appendChild(t);
+  }
+  t.textContent=msg;t.style.opacity='1';
+  clearTimeout(t._t);t._t=setTimeout(function(){t.style.opacity='0';},3000);
+}
+
+// ── INIT ──
+init();
+document.getElementById('btn-back').style.display='none';
+</script>
+
+<template id="success-overlay-tpl">
+  <div style="text-align:center;max-width:440px;padding:2rem">
+    <div style="width:64px;height:64px;border-radius:50%;background:var(--emerald-soft);border:2px solid #A7F3D0;display:flex;align-items:center;justify-content:center;font-size:1.75rem;margin:0 auto 1.25rem;animation:pop 0.4s cubic-bezier(0.34,1.56,0.64,1)">&#10003;</div>
+    <div style="font-size:22px;font-weight:700;color:var(--text);letter-spacing:-0.025em;margin-bottom:0.4rem">Application submitted!</div>
+    <div style="font-size:13px;color:var(--text-3);line-height:1.65;margin-bottom:1.75rem">Your merchant onboarding application has been received. Our compliance team will review everything within <strong style="color:var(--text-2)">1-2 business days</strong>. We will email you at <strong style="color:var(--text-2)">ops@techstore.sg</strong> with the outcome.</div>
+    <div style="display:flex;flex-direction:column;gap:0.5rem;margin-bottom:1.75rem;text-align:left">
+      <div style="display:flex;align-items:center;gap:0.625rem;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:0.6rem 0.875rem;font-size:12px;color:var(--text-2)"><span style="color:var(--emerald)">&#10003;</span> Application received &middot; Ref <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--violet)">APP-2024-00312</span></div>
+      <div style="display:flex;align-items:center;gap:0.625rem;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:0.6rem 0.875rem;font-size:12px;color:var(--text-2)"><span style="color:var(--emerald)">&#10003;</span> Documents queued for compliance review</div>
+      <div style="display:flex;align-items:center;gap:0.625rem;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:0.6rem 0.875rem;font-size:12px;color:var(--text-2)"><span style="color:var(--emerald)">&#10003;</span> Confirmation email sent to ops@techstore.sg</div>
+    </div>
+    <button class="btn btn-primary btn-lg" style="width:100%" onclick="document.getElementById('success-overlay').remove()">Go to Merchant Dashboard &#8594;</button>
+  </div>
+</template>
+</body>
+</html>

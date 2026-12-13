@@ -1,0 +1,95 @@
+# ADR-001: Tech stack and repository layout
+
+- **Status:** Accepted by owner on 2026-12-13 (stack as proposed; placeholder roles; Inter on marketing too)
+- **Date:** 2026-12-13
+- **Scope:** All surfaces in CLAUDE.md (marketing, admin, auth, onboarding, hosted checkout, merchant dashboard) + the public payments API.
+
+## Context
+- Payvo is a payment orchestrator: it holds merchant API keys and vendor secrets (encrypted), and stores an immutable vendor fee on each transaction. It processes payments but never stores raw card data. Correctness, auditability and security matter more than raw speed.
+- There are 5 web surfaces on separate hosts, plus one public API and an internal admin API.
+- The prototypes are vanilla HTML/CSS with exact design tokens (docs/02). The real app must match them pixel for pixel, rebuilt as components.
+- Team size is small. One language end to end lowers the cost of switching between front end and back end.
+- Money must never be a float. Vendor fees must be stored at processing time and never recalculated.
+
+## Decision
+
+### Language and tooling
+| Concern | Choice | Why |
+|---|---|---|
+| Language | **TypeScript** (strict) everywhere | One language; types shared between API and UI. |
+| Monorepo | **pnpm workspaces + Turborepo** | Simple, fast, cached builds; one install. |
+| Runtime | Node.js 22+ (tested on 24) | All packages are **ESM** (`"type":"module"`); NestJS 12 is ESM-only. |
+| Lint/format | ESLint + Prettier | |
+| Tests | **Vitest** (unit), **Supertest** (API), **Playwright** (E2E + visual diff against prototypes) | Visual snapshots compare each ported screen with its prototype. |
+
+### Back end
+| Concern | Choice | Why |
+|---|---|---|
+| API framework | **NestJS** (Fastify adapter) | Modules, guards (RBAC), interceptors (audit log) and DI suit a large, rule-heavy domain. One module per area: auth, admin-users, merchants, vendors, payments… |
+| Database | **PostgreSQL 16** | ACID transactions for payments/ledger; JSONB for audit before/after and vendor payloads. |
+| ORM / migrations | **Prisma 7.10** (pinned; v8 is still RC) with the `pg` driver adapter | Typed client, clear schema file, migrations reviewed in PRs. Money stored as `BIGINT` minor units + ISO currency; rates as `NUMERIC`. |
+| Cache / queues | **Redis 7 + BullMQ** | OTP rate limits, resend cooldowns, sessions; jobs for emails, webhook delivery with retry/backoff, vendor status polling. |
+| Validation | **Zod** schemas in a shared package | Same schema validates on the server and in forms on the client. |
+| Auth (staff + merchant users) | Server-side sessions in Redis, `HttpOnly; Secure; SameSite=Lax` cookie, per-host | No JWTs in the browser; sessions can be revoked at once. Passwords hashed with **argon2id**. |
+| 2FA | Email OTP only: 6 digits, stored hashed, 10 min expiry, 30 s resend cooldown, 5 attempts max | Per CLAUDE.md. |
+| Public API auth | Merchant API keys (`pk_`/`sk_` + live/test) stored as hashed values; shown once | |
+| Secrets at rest | Envelope encryption: AES-256-GCM data keys, wrapped by a KMS key (AWS KMS in prod, a local key in dev) | Vendor secrets and bank account numbers. Shown once. |
+| Email | Provider behind an `EmailService` interface (Postmark or AWS SES); **Mailpit** locally | Templates are not designed yet (docs/06), so start with plain, simple templates. |
+| Webhooks out | HMAC-SHA256 signed, with timestamp header; BullMQ retries | |
+| Idempotency | `Idempotency-Key` header on POST /v1/* stored in Postgres | Required for payments. |
+
+### Front end
+| Concern | Choice | Why |
+|---|---|---|
+| Framework | **Next.js 16 (App Router)**, one app per host | marketing (SSG/SEO), admin, merchant (auth + onboarding + dashboard), checkout. Separate apps keep cookies, CSP and deploys isolated. |
+| Styling | **Tailwind CSS v4** with theme built from a shared `@payvo/tokens` package that also emits CSS variables | Tokens in docs/02 become the single source; no ad-hoc colours. |
+| Components | `@payvo/ui`: our own components (Button, Input, OTPInput, Modal, Table, Badge, Sidebar…) built to match the prototypes; Radix primitives underneath for accessibility | Not shadcn defaults: the prototype look must win. |
+| Forms / data | React Hook Form + Zod; TanStack Query against the API | |
+| Fonts | `next/font` self-hosted Inter + JetBrains Mono | Fixes the login prototype's wrong fonts. |
+| Checkout | Small Next.js app with a strict CSP; card fields go through the vendor's hosted fields/tokenisation (Stripe Elements, Razorpay Checkout, etc.) | Keeps card data off our servers (PCI SAQ A-EP at most). |
+
+### Repository layout
+```
+apps/
+  api/          NestJS — /v1 (public), /admin, /auth, /merchant
+  web-marketing/  payvo.io
+  web-admin/      admin.payvo.io
+  web-merchant/   merchant.payvo.io (auth, onboarding, dashboard)
+  web-checkout/   pay.payvo.io
+packages/
+  tokens/       design tokens -> CSS vars + Tailwind theme
+  ui/           shared React components
+  schemas/      Zod schemas + shared types (API contracts)
+  db/           Prisma schema, migrations, seed
+  config/       eslint, tsconfig, prettier presets
+infra/
+  docker-compose.yml  Postgres, Redis, Mailpit
+```
+
+### Hosting (proposed, can be decided later)
+AWS **ap-southeast-1 (Singapore)**: ECS Fargate (or Fly.io to start), RDS Postgres, ElastiCache Redis, KMS, SES. Data-residency rules (India RBI for payment data) need legal review before go-live; this is noted, not decided.
+
+## Alternatives considered
+- **Express/Fastify without Nest:** lighter, but RBAC, audit and module structure would be built by hand. Nest's guards and interceptors fit the "every admin action is audited" requirement.
+- **Next.js API routes as the back end:** fewer moving parts, but a payments API needs long-running workers, queues and a clear trust boundary away from UI code.
+- **Drizzle instead of Prisma:** closer to SQL and lighter. Prisma was chosen for easier onboarding and migrations. Drizzle is a reasonable swap if the owner prefers it.
+- **Go/Java for the API:** strong for payments, but loses the shared types and the single-language team benefit.
+- **One Next.js app for all hosts:** simpler deploys, but cookies and CSP get mixed between admin, merchant and checkout.
+
+## Consequences
+- Local dev needs Docker (Postgres, Redis, Mailpit).
+- Visual parity is enforced by Playwright screenshots against the prototypes for each ported screen.
+- Money handling rule: integer minor units + currency code everywhere; the vendor fee fields (`vendorFee`, `vendorFeeCurrency`, `vendorFeeRate`) are written once and protected by a DB trigger that rejects updates.
+- Audit log is append-only (no UPDATE/DELETE grants for the app role).
+
+## Open questions for the owner
+1. ~~Confirm the stack~~ — **accepted as proposed.**
+2. **Roles:** prototype names only Super Admin and Operations. **Decision:** use placeholders Finance, Compliance, Support (read-only) with a draft permission matrix in seed data; owner may revise.
+3. ~~Landing font~~ — **Decision:** switch marketing to Inter (Sora dropped).
+4. Email provider (Postmark vs SES) and hosting (AWS vs Fly.io to start).
+5. Are admin staff created only by invite (first Super Admin via a seed script)? Assumed yes.
+
+## Implementation notes (added during Phase 1, 2026-12-13)
+- Versions in use: NestJS 12.6 (Fastify 5), Prisma 7.10.1, Zod 4, Vitest 4, Turborepo 2.11, pnpm 12 (via corepack).
+- Integration tests run the real AppModule against **PGlite** (in-process Postgres over the wire protocol) with the real migrations, so no Docker is needed for `pnpm test`. Docker Compose is still the dev setup.
+- Phase 1 sends email inline (not via BullMQ yet). Move it to a queue when Redis/BullMQ is introduced for webhooks (Phase 4).

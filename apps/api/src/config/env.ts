@@ -1,0 +1,35 @@
+import { z } from 'zod';
+
+const bool = z.enum(['true', 'false']).transform((v) => v === 'true');
+
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    API_PORT: z.coerce.number().int().default(4000),
+    DATABASE_URL: z.string().min(1),
+    REDIS_URL: z.string().default('redis://localhost:6379'),
+    SMTP_URL: z.string().default('smtp://localhost:1025'),
+    EMAIL_FROM: z.string().default('Payvo <no-reply@payvo.io>'),
+    ADMIN_APP_URL: z.url().default('http://localhost:3001'),
+    MERCHANT_APP_URL: z.url().default('http://localhost:3002'),
+    COOKIE_SECURE: bool.default(true),
+    /** Set when running behind a load balancer so req.ip is the client IP. */
+    TRUST_PROXY: bool.default(false),
+    /** Server secret used to HMAC OTP codes. At least 32 chars; rotate = invalidates live OTPs only. */
+    APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 characters'),
+    SESSION_TTL_HOURS: z.coerce.number().positive().default(12),
+  })
+  .refine((e) => e.NODE_ENV !== 'production' || e.COOKIE_SECURE, {
+    message: 'COOKIE_SECURE must be true in production',
+  });
+
+export type Env = z.infer<typeof envSchema>;
+export const ENV = Symbol('ENV');
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const parsed = envSchema.safeParse(source);
+  if (!parsed.success) {
+    throw new Error(`Invalid environment:\n${z.prettifyError(parsed.error)}`);
+  }
+  return parsed.data;
+}

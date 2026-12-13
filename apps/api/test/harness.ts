@@ -1,0 +1,121 @@
+import 'reflect-metadata';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { PGlite } from '@electric-sql/pglite';
+import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
+import { Test } from '@nestjs/testing';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { AdminRole } from '@payvo/schemas';
+import { AppModule } from '../src/app.module.js';
+import { configureApp, createAdapter } from '../src/bootstrap.js';
+import { Clock } from '../src/common/clock.js';
+import { ENV, loadEnv } from '../src/config/env.js';
+import { CryptoService } from '../src/crypto/crypto.service.js';
+import { EmailTransport, MemoryEmailTransport } from '../src/email/email.transport.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { MemorySessionStore, SessionStore } from '../src/session/session.store.js';
+
+export class FakeClock extends Clock {
+  private t = new Date('2026-12-13T09:00:00Z').getTime();
+  now(): Date {
+    return new Date(this.t);
+  }
+  advance(seconds: number): void {
+    this.t += seconds * 1000;
+  }
+}
+
+const MIGRATIONS = join(import.meta.dirname, '../../../packages/db/prisma/migrations');
+
+/**
+ * Boots the real AppModule against an in-process Postgres (PGlite over the wire protocol),
+ * with the real migrations applied. Email, sessions and time are in-memory fakes.
+ */
+export async function startApp() {
+  const pg = await PGlite.create();
+  for (const dir of readdirSync(MIGRATIONS).filter((d) => /^\d+_/.test(d)).sort()) {
+    await pg.exec(readFileSync(join(MIGRATIONS, dir, 'migration.sql'), 'utf8'));
+  }
+  const server = new PGLiteSocketServer({ db: pg, port: 0 });
+  await server.start();
+  const env = loadEnv({
+    NODE_ENV: 'test',
+    DATABASE_URL: `postgresql://postgres:postgres@${server.getServerConn()}/postgres?sslmode=disable`,
+    APP_SECRET: 'test-secret-test-secret-test-secret-123',
+    COOKIE_SECURE: 'false',
+  });
+  const email = new MemoryEmailTransport();
+  const clock = new FakeClock();
+
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(ENV)
+    .useValue(env)
+    .overrideProvider(EmailTransport)
+    .useValue(email)
+    .overrideProvider(SessionStore)
+    .useValue(new MemorySessionStore())
+    .overrideProvider(Clock)
+    .useValue(clock)
+    .compile();
+
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(createAdapter(false));
+  await configureApp(app);
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+
+  const prisma = app.get(PrismaService);
+  const crypto = app.get(CryptoService);
+
+  return {
+    app,
+    email,
+    clock,
+    prisma,
+    /** JSON request helper; pass `cookie` to act as a signed-in user. */
+    async req(method: 'GET' | 'POST', url: string, body?: unknown, cookie?: string) {
+      const res = await app.inject({
+        method,
+        url,
+        ...(body !== undefined ? { payload: body as object } : {}),
+        headers: cookie ? { cookie } : {},
+      });
+      const setCookie = res.cookies.map((c) => `${c.name}=${c.value}`).join('; ');
+      return { status: res.statusCode, body: res.body ? res.json() : undefined, cookie: setCookie, raw: res };
+    },
+    /** Creates an ACTIVE admin directly in the DB (bypasses invite) for test setup. */
+    async createActiveAdmin(email: string, role: AdminRole, password = 'Correct-Horse9!') {
+      return prisma.adminUser.create({
+        data: { email, role, status: 'ACTIVE', emailVerifiedAt: clock.now(), passwordHash: await crypto.hashPassword(password) },
+      });
+    },
+    /** Pulls the 6-digit code from the newest OTP email to `to`. */
+    otpFor(to: string): string {
+      const m = email.lastTo(to);
+      if (!m || m.template !== 'otp') throw new Error(`No OTP email for ${to}`);
+      return /\b(\d{6})\b/.exec(m.text)![1]!;
+    },
+    /** Pulls the setup/reset token from the newest link email to `to`. */
+    tokenFor(to: string): string {
+      const m = email.lastTo(to);
+      const match = m && /\/setup\/([A-Za-z0-9_-]+)/.exec(m.text);
+      if (!match) throw new Error(`No setup link email for ${to}`);
+      return match[1]!;
+    },
+    async close() {
+      await app.close();
+      await server.stop();
+      await pg.close();
+    },
+  };
+}
+
+export type TestApp = Awaited<ReturnType<typeof startApp>>;
+
+/** Full login (password + OTP); returns the session cookie. */
+export async function login(t: TestApp, realm: 'admin' | 'merchant', email: string, password = 'Correct-Horse9!') {
+  const r1 = await t.req('POST', `/auth/${realm}/login`, { email, password });
+  if (r1.status !== 200) throw new Error(`login failed: ${r1.status} ${JSON.stringify(r1.body)}`);
+  const r2 = await t.req('POST', `/auth/${realm}/otp/verify`, { challengeId: r1.body.challengeId, code: t.otpFor(email) });
+  if (r2.status !== 200) throw new Error(`otp failed: ${r2.status} ${JSON.stringify(r2.body)}`);
+  return r2.cookie;
+}

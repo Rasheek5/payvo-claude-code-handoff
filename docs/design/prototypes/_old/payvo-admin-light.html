@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Payvo Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --violet:#6C47FF;
+  --violet-soft:#EEF0FF;
+  --violet-mid:#C7CAFF;
+  --emerald:#059669;
+  --emerald-soft:#ECFDF5;
+  --coral:#DC2626;
+  --coral-soft:#FEF2F2;
+  --amber:#D97706;
+  --amber-soft:#FFFBEB;
+  --blue:#2563EB;
+  --blue-soft:#EFF6FF;
+
+  --bg:#F7F7F8;
+  --surface:#FFFFFF;
+  --surface2:#F9F9FA;
+  --border:#E5E7EB;
+  --border2:#D1D5DB;
+
+  --text:#111827;
+  --text-2:#374151;
+  --text-3:#6B7280;
+  --text-4:#9CA3AF;
+
+  --sidebar-w:232px;
+  --topbar-h:52px;
+  --radius:8px;
+  --radius-lg:12px;
+}
+
+html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);overflow:hidden;font-size:14px;-webkit-font-smoothing:antialiased}
+
+/* ── LAYOUT ── */
+.shell{display:flex;height:100vh}
+
+/* ── SIDEBAR ── */
+.sidebar{
+  width:var(--sidebar-w);flex-shrink:0;
+  background:var(--surface);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+
+.sidebar-logo{
+  height:var(--topbar-h);
+  padding:0 1rem;
+  display:flex;align-items:center;gap:0.6rem;
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.logo-icon{
+  width:28px;height:28px;border-radius:7px;
+  background:var(--violet);
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:700;color:#fff;letter-spacing:-0.03em;
+}
+.logo-name{font-size:15px;font-weight:700;color:var(--text);letter-spacing:-0.03em}
+.logo-name span{color:var(--violet)}
+.logo-env{
+  margin-left:auto;font-size:10px;font-weight:600;
+  background:var(--violet-soft);color:var(--violet);
+  border-radius:4px;padding:2px 6px;letter-spacing:0.02em;
+}
+
+.sidebar-scroll{flex:1;overflow-y:auto;padding:0.75rem 0}
+.sidebar-scroll::-webkit-scrollbar{display:none}
+
+.nav-group-label{
+  font-size:10px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;
+  color:var(--text-4);padding:0.5rem 1rem 0.25rem;
+}
+
+.nav-item{
+  display:flex;align-items:center;gap:0.55rem;
+  padding:0.45rem 0.75rem;margin:1px 0.5rem;
+  border-radius:var(--radius);cursor:pointer;
+  font-size:13px;font-weight:500;color:var(--text-3);
+  transition:all 0.12s;
+}
+.nav-item:hover{background:var(--surface2);color:var(--text-2)}
+.nav-item.active{background:var(--violet-soft);color:var(--violet);font-weight:600}
+.nav-icon{width:15px;font-size:14px;flex-shrink:0;text-align:center;opacity:0.8}
+.nav-item.active .nav-icon{opacity:1}
+.nav-pill{
+  margin-left:auto;font-size:10px;font-weight:600;
+  padding:1px 6px;border-radius:100px;
+}
+.pill-red{background:#FEE2E2;color:var(--coral)}
+.pill-gray{background:var(--surface2);color:var(--text-3);border:1px solid var(--border)}
+.pill-amber{background:#FEF3C7;color:var(--amber)}
+
+.sidebar-footer{
+  border-top:1px solid var(--border);
+  padding:0.75rem 1rem;
+  display:flex;align-items:center;gap:0.6rem;
+  flex-shrink:0;
+}
+.user-ava{
+  width:30px;height:30px;border-radius:50%;
+  background:var(--violet-soft);border:1px solid var(--violet-mid);
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;color:var(--violet);flex-shrink:0;
+}
+.user-nm{font-size:12px;font-weight:600;color:var(--text)}
+.user-rl{font-size:11px;color:var(--text-4)}
+.sidebar-footer-icon{margin-left:auto;font-size:14px;color:var(--text-4);cursor:pointer}
+
+/* ── MAIN ── */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+
+/* ── TOPBAR ── */
+.topbar{
+  height:var(--topbar-h);flex-shrink:0;
+  border-bottom:1px solid var(--border);
+  background:var(--surface);
+  display:flex;align-items:center;
+  padding:0 1.5rem;gap:0.75rem;
+}
+.breadcrumb{display:flex;align-items:center;gap:0.35rem;font-size:13px}
+.bc-base{color:var(--text-4)}
+.bc-sep{color:var(--border2)}
+.bc-cur{color:var(--text);font-weight:600}
+
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:0.5rem}
+.search-box{
+  display:flex;align-items:center;gap:0.5rem;
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--radius);padding:0.35rem 0.75rem;
+  font-size:12px;color:var(--text-4);width:210px;cursor:text;
+  transition:border-color 0.15s;
+}
+.search-box:hover{border-color:var(--border2)}
+.t-btn{
+  display:flex;align-items:center;justify-content:center;
+  width:30px;height:30px;border-radius:var(--radius);
+  border:1px solid var(--border);background:var(--surface);
+  cursor:pointer;font-size:14px;color:var(--text-3);
+  transition:all 0.12s;position:relative;
+}
+.t-btn:hover{border-color:var(--border2);background:var(--surface2)}
+.notif-pip::after{
+  content:'';position:absolute;top:5px;right:5px;
+  width:5px;height:5px;border-radius:50%;background:var(--coral);
+  border:1px solid #fff;
+}
+.ava-btn{
+  width:30px;height:30px;border-radius:50%;
+  background:var(--violet-soft);border:1px solid var(--violet-mid);
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;color:var(--violet);cursor:pointer;
+}
+
+/* ── CONTENT ── */
+.content{flex:1;overflow-y:auto;padding:1.75rem}
+.content::-webkit-scrollbar{width:5px}
+.content::-webkit-scrollbar-track{background:transparent}
+.content::-webkit-scrollbar-thumb{background:var(--border2);border-radius:10px}
+
+/* ── PANELS ── */
+.panel{display:none}
+.panel.active{display:block}
+
+/* ── PAGE HEADER ── */
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.5rem}
+.ph-left{}
+.ph-title{font-size:18px;font-weight:700;color:var(--text);letter-spacing:-0.03em;margin-bottom:2px}
+.ph-sub{font-size:13px;color:var(--text-3);font-weight:400}
+
+/* ── BUTTONS ── */
+.btn{
+  display:inline-flex;align-items:center;gap:0.35rem;
+  padding:0.45rem 0.875rem;border-radius:var(--radius);
+  font-family:'Inter',sans-serif;font-size:13px;font-weight:500;
+  cursor:pointer;transition:all 0.12s;border:none;text-decoration:none;
+  white-space:nowrap;
+}
+.btn-primary{background:var(--violet);color:#fff}
+.btn-primary:hover{background:#5a38e0}
+.btn-default{background:var(--surface);color:var(--text-2);border:1px solid var(--border)}
+.btn-default:hover{background:var(--surface2);border-color:var(--border2)}
+.btn-ghost{background:transparent;color:var(--text-3)}
+.btn-ghost:hover{color:var(--text-2);background:var(--surface2)}
+.btn-danger-soft{background:var(--coral-soft);color:var(--coral)}
+.btn-danger-soft:hover{background:#FEE2E2}
+.btn-success-soft{background:var(--emerald-soft);color:var(--emerald)}
+.btn-success-soft:hover{background:#D1FAE5}
+.btn-sm{padding:0.3rem 0.65rem;font-size:12px}
+
+/* ── STAT CARDS ── */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.25rem}
+.sc{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);padding:1.25rem;
+  transition:box-shadow 0.15s;
+}
+.sc:hover{box-shadow:0 2px 8px rgba(0,0,0,0.06)}
+.sc-label{font-size:12px;color:var(--text-3);font-weight:500;margin-bottom:0.75rem;display:flex;align-items:center;justify-content:space-between}
+.sc-icon{font-size:14px}
+.sc-val{font-size:24px;font-weight:700;letter-spacing:-0.04em;color:var(--text)}
+.sc-val.violet{color:var(--violet)}
+.sc-val.green{color:var(--emerald)}
+.sc-val.red{color:var(--coral)}
+.sc-val.amber{color:var(--amber)}
+.sc-change{font-size:11px;margin-top:4px;color:var(--text-4)}
+.sc-change.up{color:var(--emerald)}
+.sc-change.dn{color:var(--coral)}
+
+/* ── CARD ── */
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);overflow:hidden;margin-bottom:1.25rem;
+}
+.card-head{
+  padding:0.875rem 1.25rem;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.card-title{font-size:13px;font-weight:600;color:var(--text)}
+.card-sub{font-size:12px;color:var(--text-4);margin-top:1px}
+.card-body{padding:1.25rem}
+.card-actions{display:flex;gap:0.5rem;align-items:center}
+
+/* ── TABLE ── */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{
+  font-size:11px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;
+  color:var(--text-4);padding:0.6rem 1.25rem;text-align:left;
+  background:var(--surface2);border-bottom:1px solid var(--border);
+}
+td{
+  padding:0.75rem 1.25rem;font-size:13px;color:var(--text-3);
+  border-bottom:1px solid var(--border);vertical-align:middle;
+}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#FAFAFA}
+.td-bold{color:var(--text);font-weight:500}
+
+/* ── BADGES ── */
+.badge{
+  display:inline-flex;align-items:center;gap:0.3rem;
+  font-size:11px;font-weight:600;
+  padding:2px 8px;border-radius:100px;
+  white-space:nowrap;
+}
+.badge::before{content:'';width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.b-green{background:var(--emerald-soft);color:var(--emerald)}.b-green::before{background:var(--emerald)}
+.b-amber{background:var(--amber-soft);color:var(--amber)}.b-amber::before{background:var(--amber)}
+.b-red{background:var(--coral-soft);color:var(--coral)}.b-red::before{background:var(--coral)}
+.b-gray{background:var(--surface2);color:var(--text-3);border:1px solid var(--border)}.b-gray::before{background:var(--text-4)}
+.b-violet{background:var(--violet-soft);color:var(--violet)}.b-violet::before{background:var(--violet)}
+
+/* ── PLAN TAGS ── */
+.plan{font-size:11px;font-weight:600;padding:2px 7px;border-radius:4px;white-space:nowrap}
+.plan-starter{background:var(--surface2);color:var(--text-3);border:1px solid var(--border)}
+.plan-growth{background:var(--violet-soft);color:var(--violet)}
+.plan-biz{background:var(--blue-soft);color:var(--blue)}
+.plan-ent{background:#FFF7ED;color:#C2410C}
+
+/* ── METHOD PILL ── */
+.mpill{
+  font-size:11px;font-family:'JetBrains Mono',monospace;font-weight:500;
+  background:var(--violet-soft);color:var(--violet);
+  padding:2px 7px;border-radius:4px;white-space:nowrap;
+}
+
+/* ── GRID ── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem}
+
+/* ── FILTERS ── */
+.filters{display:flex;gap:0.4rem;margin-bottom:1rem;flex-wrap:wrap}
+.fbtn{
+  padding:0.3rem 0.75rem;border-radius:100px;font-size:12px;font-weight:500;
+  cursor:pointer;border:1px solid var(--border);background:var(--surface);
+  color:var(--text-3);transition:all 0.12s;font-family:'Inter',sans-serif;
+}
+.fbtn:hover{border-color:var(--border2);color:var(--text-2)}
+.fbtn.active{background:var(--violet-soft);border-color:var(--violet-mid);color:var(--violet);font-weight:600}
+
+/* ── CONFIRMATION CARDS ── */
+.conf-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);padding:1rem 1.25rem;
+  margin-bottom:0.75rem;display:flex;align-items:center;gap:1rem;
+  transition:box-shadow 0.15s;
+}
+.conf-card:hover{box-shadow:0 2px 8px rgba(0,0,0,0.07)}
+.conf-card.hi-risk{border-color:#FECACA;background:#FFFAFA}
+.conf-amt{font-size:16px;font-weight:700;color:var(--text);letter-spacing:-0.03em;min-width:110px}
+.conf-amt.danger{color:var(--coral)}
+.conf-meta{flex:1;min-width:0}
+.conf-merch{font-size:13px;font-weight:600;color:var(--text);margin-bottom:2px;display:flex;align-items:center;gap:0.4rem}
+.conf-detail{font-size:12px;color:var(--text-3)}
+.risk-row{display:flex;align-items:center;gap:0.5rem;margin-top:6px}
+.risk-label{font-size:11px;color:var(--text-4)}
+.risk-track{height:4px;width:120px;background:var(--border);border-radius:2px;overflow:hidden}
+.risk-fill{height:100%;border-radius:2px}
+.risk-score{font-size:11px;font-weight:600}
+.conf-actions{display:flex;gap:0.4rem;flex-shrink:0}
+
+/* ── VENDOR GRID ── */
+.vendor-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.vc{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);padding:1.25rem;
+  transition:all 0.15s;cursor:pointer;
+}
+.vc:hover{box-shadow:0 2px 10px rgba(0,0,0,0.07);border-color:var(--border2)}
+.vc.live{border-color:var(--violet-mid)}
+.vc-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.vc-name-row{display:flex;align-items:center;gap:0.6rem}
+.vc-logo{width:36px;height:36px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1.1rem}
+.vc-name{font-size:13px;font-weight:600;color:var(--text)}
+.vc-country{font-size:11px;color:var(--text-4)}
+.sdot{width:8px;height:8px;border-radius:50%}
+.sdot-green{background:#10B981}
+.sdot-amber{background:#F59E0B}
+.sdot-red{background:var(--coral)}
+.vc-stats{display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-bottom:0.75rem}
+.vc-stat{background:var(--surface2);border-radius:6px;padding:0.5rem 0.75rem}
+.vc-stat-val{font-size:13px;font-weight:700;color:var(--text)}
+.vc-stat-lbl{font-size:10px;color:var(--text-4);margin-top:1px}
+.vc-methods{display:flex;flex-wrap:wrap;gap:0.3rem}
+
+/* ── MAPPER ── */
+.mapper-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+.mapper-toolbar{background:var(--surface2);border-bottom:1px solid var(--border);padding:0.75rem 1.25rem;display:flex;align-items:center;gap:0.75rem}
+.mtabs{display:flex;gap:0.25rem}
+.mtab{padding:0.3rem 0.75rem;border-radius:6px;font-size:12px;font-weight:500;color:var(--text-3);cursor:pointer;transition:all 0.12s}
+.mtab:hover{background:var(--border);color:var(--text-2)}
+.mtab.active{background:var(--surface);color:var(--violet);font-weight:600;border:1px solid var(--border)}
+.mapper-body{padding:1.25rem}
+.mapper-hdr{display:grid;grid-template-columns:1fr 32px 1fr 110px;gap:0.75rem;padding:0 0.25rem;margin-bottom:0.6rem}
+.mhdr-lbl{font-size:10px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-4)}
+.mrow{display:grid;grid-template-columns:1fr 32px 1fr 110px;gap:0.75rem;margin-bottom:0.5rem;align-items:center}
+.mf{display:flex;align-items:center;justify-content:space-between;padding:0.45rem 0.75rem;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px}
+.mf-our{background:var(--violet-soft);border:1px solid var(--violet-mid)}
+.mf-vendor{background:var(--emerald-soft);border:1px solid #A7F3D0}
+.mf-key-v{color:var(--violet)}
+.mf-key-e{color:var(--emerald)}
+.mf-type{font-size:10px;color:var(--text-4);background:rgba(0,0,0,0.04);padding:1px 5px;border-radius:3px}
+.marrow{display:flex;justify-content:center;align-items:center;color:var(--text-4);font-size:14px}
+.mselect{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:6px;padding:0.35rem 0.6rem;
+  font-family:'Inter',sans-serif;font-size:11px;color:var(--text-2);
+  cursor:pointer;width:100%;
+}
+.mapper-foot{border-top:1px solid var(--border);padding:0.875rem 1.25rem;display:flex;align-items:center;justify-content:space-between}
+.mapper-foot-info{font-size:12px;color:var(--text-4)}
+
+/* ── TOGGLE ── */
+.toggle{width:36px;height:20px;border-radius:100px;cursor:pointer;position:relative;transition:background 0.2s;flex-shrink:0;border:none}
+.toggle.on{background:var(--violet)}
+.toggle.off{background:var(--border2)}
+.toggle::after{content:'';position:absolute;width:14px;height:14px;border-radius:50%;background:#fff;top:3px;transition:left 0.15s;box-shadow:0 1px 3px rgba(0,0,0,0.2)}
+.toggle.on::after{left:19px}
+.toggle.off::after{left:3px}
+
+/* ── METHOD TOGGLE ROW ── */
+.mtr{display:flex;align-items:center;justify-content:space-between;padding:0.7rem 0;border-bottom:1px solid var(--border)}
+.mtr:last-child{border-bottom:none}
+.mtr-info{display:flex;align-items:center;gap:0.75rem}
+.mtr-flag{font-size:1.1rem}
+.mtr-name{font-size:13px;font-weight:500;color:var(--text)}
+.mtr-type{font-size:11px;color:var(--text-4)}
+
+/* ── ACTIVITY ── */
+.act-item{display:flex;align-items:flex-start;gap:0.75rem;padding:0.65rem 0;border-bottom:1px solid var(--border)}
+.act-item:last-child{border-bottom:none}
+.act-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:4px}
+.act-text{font-size:12px;color:var(--text-3);line-height:1.5;flex:1}
+.act-text strong{color:var(--text);font-weight:500}
+.act-time{font-size:11px;color:var(--text-4);white-space:nowrap;flex-shrink:0;margin-top:1px}
+
+/* ── CHART BARS ── */
+.chart-area{display:flex;align-items:flex-end;gap:6px;height:100px;padding:0 4px}
+.bar{flex:1;border-radius:4px 4px 0 0;background:var(--violet-soft);border:1px solid var(--violet-mid);cursor:pointer;transition:all 0.15s;min-width:0}
+.bar:hover{background:var(--violet-mid)}
+.bar.cur{background:var(--violet)}
+.chart-xlabels{display:flex;gap:6px;padding:0 4px;border-top:1px solid var(--border);padding-top:6px;margin-top:4px}
+.xl{flex:1;font-size:10px;color:var(--text-4);text-align:center}
+
+/* ── PROGRESS BAR ── */
+.pbar-row{margin-bottom:1rem}
+.pbar-meta{display:flex;justify-content:space-between;margin-bottom:4px;font-size:12px}
+.pbar-label{color:var(--text-2);font-weight:500}
+.pbar-val{color:var(--text);font-weight:600}
+.pbar-track{height:6px;background:var(--surface2);border-radius:3px;border:1px solid var(--border);overflow:hidden}
+.pbar-fill{height:100%;border-radius:3px}
+
+/* ── SETTINGS ROW ── */
+.srow{display:flex;align-items:center;justify-content:space-between;padding:1rem 0;border-bottom:1px solid var(--border)}
+.srow:last-child{border-bottom:none}
+.srow-label{font-size:13px;font-weight:500;color:var(--text);margin-bottom:2px}
+.srow-desc{font-size:12px;color:var(--text-4)}
+
+/* ── ROLE BADGE ── */
+.rbadge{font-size:11px;font-weight:600;padding:2px 7px;border-radius:4px}
+.r-super{background:#FFF7ED;color:#C2410C}
+.r-ops{background:var(--violet-soft);color:var(--violet)}
+.r-fin{background:var(--emerald-soft);color:var(--emerald)}
+.r-sup{background:var(--blue-soft);color:var(--blue)}
+
+/* ── DIVIDER ── */
+.divider{height:1px;background:var(--border);margin:1rem 0}
+
+/* ── ONLINE DOT ── */
+.online-dot{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--emerald)}
+.online-dot::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--emerald);animation:blink 2s infinite;flex-shrink:0}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+
+/* ── MERCHANT AVATAR ── */
+.m-ava{width:30px;height:30px;border-radius:7px;background:var(--violet-soft);border:1px solid var(--violet-mid);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--violet);flex-shrink:0}
+
+/* ── INLINE MERCHANT CELL ── */
+.m-cell{display:flex;align-items:center;gap:0.6rem}
+.m-nm{font-size:13px;font-weight:500;color:var(--text)}
+.m-em{font-size:11px;color:var(--text-4)}
+
+/* ── EMPTY DASHED CARD ── */
+.dashed-card{
+  border:1.5px dashed var(--border2);border-radius:var(--radius-lg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:6px;padding:2rem;cursor:pointer;transition:all 0.15s;
+  background:transparent;
+}
+.dashed-card:hover{border-color:var(--violet-mid);background:var(--violet-soft)}
+.dashed-card:hover .dc-title{color:var(--violet)}
+.dc-icon{font-size:1.4rem;color:var(--text-4)}
+.dc-title{font-size:13px;font-weight:500;color:var(--text-3)}
+.dc-sub{font-size:11px;color:var(--text-4)}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">PV</div>
+    <div class="logo-name">Pay<span>vo</span></div>
+    <div class="logo-env">Admin</div>
+  </div>
+
+  <div class="sidebar-scroll">
+    <div class="nav-group-label">Overview</div>
+    <div class="nav-item active" onclick="show('dashboard',this)"><span class="nav-icon">⊞</span>Dashboard</div>
+    <div class="nav-item" onclick="show('analytics',this)"><span class="nav-icon">↗</span>Analytics</div>
+
+    <div class="nav-group-label" style="margin-top:0.5rem">Management</div>
+    <div class="nav-item" onclick="show('merchants',this)"><span class="nav-icon">◉</span>Merchants<span class="nav-pill pill-gray">1,234</span></div>
+    <div class="nav-item" onclick="show('confirmations',this)"><span class="nav-icon">✓</span>Confirmations<span class="nav-pill pill-red">47</span></div>
+    <div class="nav-item" onclick="show('subscriptions',this)"><span class="nav-icon">↻</span>Subscriptions</div>
+
+    <div class="nav-group-label" style="margin-top:0.5rem">Infrastructure</div>
+    <div class="nav-item" onclick="show('vendors',this)"><span class="nav-icon">⬡</span>Vendors</div>
+    <div class="nav-item" onclick="show('mapper',this)"><span class="nav-icon">⇌</span>Mapper<span class="nav-pill pill-amber">New</span></div>
+    <div class="nav-item" onclick="show('methods',this)"><span class="nav-icon">◈</span>Pay Methods</div>
+
+    <div class="nav-group-label" style="margin-top:0.5rem">System</div>
+    <div class="nav-item" onclick="show('team',this)"><span class="nav-icon">◎</span>Team & Roles</div>
+    <div class="nav-item" onclick="show('settings',this)"><span class="nav-icon">⚙</span>Settings</div>
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="user-ava">SA</div>
+    <div>
+      <div class="user-nm">Super Admin</div>
+      <div class="user-rl"><span class="online-dot">Online</span></div>
+    </div>
+    <div class="sidebar-footer-icon">⋯</div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="breadcrumb">
+      <span class="bc-base">Payvo</span>
+      <span class="bc-sep">/</span>
+      <span class="bc-cur" id="bc-cur">Dashboard</span>
+    </div>
+    <div class="topbar-right">
+      <div class="search-box">🔍&nbsp; Search…<span style="margin-left:auto;font-size:10px;background:var(--border);padding:1px 5px;border-radius:3px;color:var(--text-4)">⌘K</span></div>
+      <div class="t-btn notif-pip">🔔</div>
+      <div class="ava-btn">SA</div>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- ══ DASHBOARD ══ -->
+    <div class="panel active" id="panel-dashboard">
+      <div class="ph">
+        <div>
+          <div class="ph-title">Good morning 👋</div>
+          <div class="ph-sub">Here's what's happening with Payvo today.</div>
+        </div>
+        <div style="display:flex;gap:0.5rem">
+          <button class="btn btn-default">↓ Export</button>
+          <button class="btn btn-primary">+ Add Merchant</button>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="sc"><div class="sc-label">Total Merchants<span class="sc-icon">◉</span></div><div class="sc-val violet">1,234</div><div class="sc-change up">↑ 12% from last month</div></div>
+        <div class="sc"><div class="sc-label">Volume Today<span class="sc-icon">◈</span></div><div class="sc-val">$2.4M</div><div class="sc-change up">↑ 8.2% vs yesterday</div></div>
+        <div class="sc"><div class="sc-label">Pending Confirms<span class="sc-icon">✓</span></div><div class="sc-val amber">47</div><div class="sc-change dn">↑ 5 new this hour</div></div>
+        <div class="sc"><div class="sc-label">MRR<span class="sc-icon">↻</span></div><div class="sc-val violet">$89.4K</div><div class="sc-change up">↑ 22% MoM</div></div>
+      </div>
+
+      <div class="g2">
+        <div class="card">
+          <div class="card-head"><div><div class="card-title">Transaction Volume</div><div class="card-sub">Last 7 days · $16.8M total</div></div></div>
+          <div class="card-body">
+            <div class="chart-area">
+              <div class="bar" style="height:55%"></div>
+              <div class="bar" style="height:70%"></div>
+              <div class="bar" style="height:45%"></div>
+              <div class="bar" style="height:82%"></div>
+              <div class="bar" style="height:60%"></div>
+              <div class="bar" style="height:88%"></div>
+              <div class="bar cur" style="height:100%"></div>
+            </div>
+            <div class="chart-xlabels">
+              <div class="xl">Mon</div><div class="xl">Tue</div><div class="xl">Wed</div>
+              <div class="xl">Thu</div><div class="xl">Fri</div><div class="xl">Sat</div>
+              <div class="xl" style="color:var(--violet);font-weight:600">Today</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><div class="card-title">Live Activity</div><span class="online-dot">Live</span></div>
+          <div class="card-body" style="padding:0.25rem 1.25rem">
+            <div class="act-item"><div class="act-dot" style="background:#10B981"></div><div class="act-text"><strong>TechStore SG</strong> — SGD 1,200 PayNow payment succeeded</div><div class="act-time">now</div></div>
+            <div class="act-item"><div class="act-dot" style="background:#F59E0B"></div><div class="act-text"><strong>StyleHub IN</strong> — ₹85,000 UPI payment pending confirmation</div><div class="act-time">2m</div></div>
+            <div class="act-item"><div class="act-dot" style="background:var(--violet)"></div><div class="act-text"><strong>FoodCo MY</strong> — New NACH mandate created RM 299/mo</div><div class="act-time">5m</div></div>
+            <div class="act-item"><div class="act-dot" style="background:var(--coral)"></div><div class="act-text"><strong>GadgetZone PH</strong> — PHP 4,500 GCash payment failed</div><div class="act-time">8m</div></div>
+            <div class="act-item"><div class="act-dot" style="background:#10B981"></div><div class="act-text"><strong>BizCorp ID</strong> — Onboarded successfully on Growth plan</div><div class="act-time">14m</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><div class="card-title">Recent Transactions</div><button class="btn btn-ghost btn-sm">View all →</button></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Transaction ID</th><th>Merchant</th><th>Amount</th><th>Method</th><th>Country</th><th>Vendor</th><th>Status</th><th>Time</th></tr></thead>
+            <tbody>
+              <tr><td class="td-bold" style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-3)">txn_8821fx</td><td><div class="m-cell"><div class="m-ava" style="width:24px;height:24px;font-size:10px;border-radius:5px">TS</div>TechStore SG</div></td><td class="td-bold">SGD 1,200</td><td><span class="mpill">paynow</span></td><td>🇸🇬 SG</td><td style="font-size:12px;color:var(--text-4)">Stripe</td><td><span class="badge b-green">Success</span></td><td style="font-size:11px;color:var(--text-4)">Just now</td></tr>
+              <tr><td class="td-bold" style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-3)">txn_8820ab</td><td><div class="m-cell"><div class="m-ava" style="width:24px;height:24px;font-size:10px;border-radius:5px">SH</div>StyleHub IN</div></td><td class="td-bold">₹85,000</td><td><span class="mpill">upi</span></td><td>🇮🇳 IN</td><td style="font-size:12px;color:var(--text-4)">Razorpay</td><td><span class="badge b-amber">Pending</span></td><td style="font-size:11px;color:var(--text-4)">2m ago</td></tr>
+              <tr><td class="td-bold" style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-3)">txn_8819cc</td><td><div class="m-cell"><div class="m-ava" style="width:24px;height:24px;font-size:10px;border-radius:5px">FC</div>FoodCo MY</div></td><td class="td-bold">RM 450</td><td><span class="mpill">fpx</span></td><td>🇲🇾 MY</td><td style="font-size:12px;color:var(--text-4)">Curlec</td><td><span class="badge b-green">Success</span></td><td style="font-size:11px;color:var(--text-4)">5m ago</td></tr>
+              <tr><td class="td-bold" style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-3)">txn_8818dd</td><td><div class="m-cell"><div class="m-ava" style="width:24px;height:24px;font-size:10px;border-radius:5px">GZ</div>GadgetZone PH</div></td><td class="td-bold">PHP 4,500</td><td><span class="mpill">gcash</span></td><td>🇵🇭 PH</td><td style="font-size:12px;color:var(--text-4)">Dragonpay</td><td><span class="badge b-red">Failed</span></td><td style="font-size:11px;color:var(--text-4)">8m ago</td></tr>
+              <tr><td class="td-bold" style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-3)">txn_8817ee</td><td><div class="m-cell"><div class="m-ava" style="width:24px;height:24px;font-size:10px;border-radius:5px">SV</div>ShopVN</div></td><td class="td-bold">₫2,400,000</td><td><span class="mpill">vnpay</span></td><td>🇻🇳 VN</td><td style="font-size:12px;color:var(--text-4)">PayOS</td><td><span class="badge b-green">Success</span></td><td style="font-size:11px;color:var(--text-4)">11m ago</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ MERCHANTS ══ -->
+    <div class="panel" id="panel-merchants">
+      <div class="ph">
+        <div><div class="ph-title">Merchants</div><div class="ph-sub">Manage all registered merchants and KYC reviews.</div></div>
+        <button class="btn btn-primary">+ Add Merchant</button>
+      </div>
+      <div class="filters">
+        <button class="fbtn active">All (1,234)</button>
+        <button class="fbtn">Active (1,102)</button>
+        <button class="fbtn">KYC Pending (48)</button>
+        <button class="fbtn">Suspended (18)</button>
+        <button class="fbtn">🇸🇬 Singapore</button>
+        <button class="fbtn">🇮🇳 India</button>
+        <button class="fbtn">🇲🇾 Malaysia</button>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">All Merchants</div><div class="card-actions"><button class="btn btn-default btn-sm">↓ Export</button></div></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Merchant</th><th>Country</th><th>Plan</th><th>Volume</th><th>KYC</th><th>Status</th><th>Joined</th><th></th></tr></thead>
+            <tbody>
+              <tr><td><div class="m-cell"><div class="m-ava">TS</div><div><div class="m-nm">TechStore SG</div><div class="m-em">api@techstore.sg</div></div></div></td><td>🇸🇬 Singapore</td><td><span class="plan plan-biz">Business</span></td><td class="td-bold">$124,500</td><td><span class="badge b-green">Approved</span></td><td><span class="badge b-green">Active</span></td><td style="font-size:11px;color:var(--text-4)">Jan 12 2024</td><td><button class="btn btn-default btn-sm">View</button></td></tr>
+              <tr><td><div class="m-cell"><div class="m-ava">SH</div><div><div class="m-nm">StyleHub IN</div><div class="m-em">pay@stylehub.in</div></div></div></td><td>🇮🇳 India</td><td><span class="plan plan-growth">Growth</span></td><td class="td-bold">₹8,40,000</td><td><span class="badge b-amber">Pending</span></td><td><span class="badge b-amber">Review</span></td><td style="font-size:11px;color:var(--text-4)">Feb 3 2024</td><td><button class="btn btn-primary btn-sm">Review KYC</button></td></tr>
+              <tr><td><div class="m-cell"><div class="m-ava">FC</div><div><div class="m-nm">FoodCo MY</div><div class="m-em">billing@foodco.my</div></div></div></td><td>🇲🇾 Malaysia</td><td><span class="plan plan-starter">Starter</span></td><td class="td-bold">RM 12,800</td><td><span class="badge b-green">Approved</span></td><td><span class="badge b-green">Active</span></td><td style="font-size:11px;color:var(--text-4)">Feb 18 2024</td><td><button class="btn btn-default btn-sm">View</button></td></tr>
+              <tr><td><div class="m-cell"><div class="m-ava">BZ</div><div><div class="m-nm">BizCorp ID</div><div class="m-em">ops@bizcorp.id</div></div></div></td><td>🇮🇩 Indonesia</td><td><span class="plan plan-growth">Growth</span></td><td class="td-bold">IDR 48M</td><td><span class="badge b-red">Rejected</span></td><td><span class="badge b-gray">Suspended</span></td><td style="font-size:11px;color:var(--text-4)">Mar 1 2024</td><td><button class="btn btn-default btn-sm">View</button></td></tr>
+              <tr><td><div class="m-cell"><div class="m-ava">GE</div><div><div class="m-nm">GlobEx Enterprise</div><div class="m-em">cfo@globex.com</div></div></div></td><td>🇸🇬 Singapore</td><td><span class="plan plan-ent">Enterprise</span></td><td class="td-bold">$2.1M</td><td><span class="badge b-green">Approved</span></td><td><span class="badge b-green">Active</span></td><td style="font-size:11px;color:var(--text-4)">Nov 5 2023</td><td><button class="btn btn-default btn-sm">View</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ CONFIRMATIONS ══ -->
+    <div class="panel" id="panel-confirmations">
+      <div class="ph">
+        <div><div class="ph-title">Payment Confirmations</div><div class="ph-sub">Review and approve flagged transactions before settlement.</div></div>
+        <div style="display:flex;align-items:center;gap:0.75rem">
+          <span style="font-size:12px;color:var(--text-3)">Auto-approve below $500</span>
+          <button class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button>
+        </div>
+      </div>
+      <div class="stats-row">
+        <div class="sc"><div class="sc-label">Pending</div><div class="sc-val amber">47</div></div>
+        <div class="sc"><div class="sc-label">Under Review</div><div class="sc-val violet">12</div></div>
+        <div class="sc"><div class="sc-label">Approved Today</div><div class="sc-val green">234</div></div>
+        <div class="sc"><div class="sc-label">Rejected Today</div><div class="sc-val red">8</div></div>
+      </div>
+      <div class="filters">
+        <button class="fbtn active">Pending (47)</button>
+        <button class="fbtn">Under Review (12)</button>
+        <button class="fbtn">High Risk</button>
+        <button class="fbtn">High Value (&gt; $1K)</button>
+      </div>
+
+      <div class="conf-card hi-risk">
+        <div style="min-width:110px"><div class="conf-amt danger">SGD 12,500</div><div style="font-size:11px;color:var(--text-4);margin-top:2px">High value</div></div>
+        <div class="conf-meta">
+          <div class="conf-merch">TechStore SG <span class="badge b-red" style="font-size:10px">High Risk</span></div>
+          <div class="conf-detail">PayNow · Stripe · New customer · IP 45.12.xxx.xxx · 3 mins ago</div>
+          <div class="risk-row"><span class="risk-label">Risk score</span><div class="risk-track"><div class="risk-fill" style="width:78%;background:var(--coral)"></div></div><span class="risk-score" style="color:var(--coral)">78</span></div>
+        </div>
+        <div class="conf-actions">
+          <button class="btn btn-danger-soft btn-sm">✕ Reject</button>
+          <button class="btn btn-default btn-sm">🔍 Review</button>
+          <button class="btn btn-success-soft btn-sm">✓ Approve</button>
+        </div>
+      </div>
+
+      <div class="conf-card">
+        <div style="min-width:110px"><div class="conf-amt">₹85,000</div><div style="font-size:11px;color:var(--text-4);margin-top:2px">≈ SGD 1,370</div></div>
+        <div class="conf-meta">
+          <div class="conf-merch">StyleHub IN</div>
+          <div class="conf-detail">UPI · Razorpay · Known customer · IP 122.xx.xx.xx · 8 mins ago</div>
+          <div class="risk-row"><span class="risk-label">Risk score</span><div class="risk-track"><div class="risk-fill" style="width:32%;background:var(--emerald)"></div></div><span class="risk-score" style="color:var(--emerald)">32</span></div>
+        </div>
+        <div class="conf-actions">
+          <button class="btn btn-danger-soft btn-sm">✕ Reject</button>
+          <button class="btn btn-default btn-sm">🔍 Review</button>
+          <button class="btn btn-success-soft btn-sm">✓ Approve</button>
+        </div>
+      </div>
+
+      <div class="conf-card">
+        <div style="min-width:110px"><div class="conf-amt">IDR 24M</div><div style="font-size:11px;color:var(--text-4);margin-top:2px">≈ SGD 2,100</div></div>
+        <div class="conf-meta">
+          <div class="conf-merch">BizCorp ID <span class="badge b-amber" style="font-size:10px">Medium Risk</span></div>
+          <div class="conf-detail">GoPay · Xendit · First time method · IP 103.xx.xx.xx · 15 mins ago</div>
+          <div class="risk-row"><span class="risk-label">Risk score</span><div class="risk-track"><div class="risk-fill" style="width:55%;background:var(--amber)"></div></div><span class="risk-score" style="color:var(--amber)">55</span></div>
+        </div>
+        <div class="conf-actions">
+          <button class="btn btn-danger-soft btn-sm">✕ Reject</button>
+          <button class="btn btn-default btn-sm">🔍 Review</button>
+          <button class="btn btn-success-soft btn-sm">✓ Approve</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ VENDORS ══ -->
+    <div class="panel" id="panel-vendors">
+      <div class="ph">
+        <div><div class="ph-title">Payment Vendors</div><div class="ph-sub">Manage all connected payment processor integrations.</div></div>
+        <button class="btn btn-primary" onclick="show('mapper',document.querySelectorAll('.nav-item')[7])">+ Add Vendor</button>
+      </div>
+      <div class="vendor-grid">
+        <div class="vc live">
+          <div class="vc-top"><div class="vc-name-row"><div class="vc-logo">🇮🇳</div><div><div class="vc-name">Razorpay</div><div class="vc-country">India</div></div></div><div class="sdot sdot-green"></div></div>
+          <div class="vc-stats"><div class="vc-stat"><div class="vc-stat-val">$1.2M</div><div class="vc-stat-lbl">Month volume</div></div><div class="vc-stat"><div class="vc-stat-val">99.9%</div><div class="vc-stat-lbl">Uptime</div></div><div class="vc-stat"><div class="vc-stat-val">0.3%</div><div class="vc-stat-lbl">Our rate</div></div><div class="vc-stat"><div class="vc-stat-val">180ms</div><div class="vc-stat-lbl">Avg response</div></div></div>
+          <div class="vc-methods"><span class="mpill">upi</span><span class="mpill">nach</span><span class="mpill">netbanking</span><span class="mpill">cards</span></div>
+        </div>
+        <div class="vc live">
+          <div class="vc-top"><div class="vc-name-row"><div class="vc-logo">🇸🇬</div><div><div class="vc-name">Stripe</div><div class="vc-country">Singapore · Global</div></div></div><div class="sdot sdot-green"></div></div>
+          <div class="vc-stats"><div class="vc-stat"><div class="vc-stat-val">$890K</div><div class="vc-stat-lbl">Month volume</div></div><div class="vc-stat"><div class="vc-stat-val">99.99%</div><div class="vc-stat-lbl">Uptime</div></div><div class="vc-stat"><div class="vc-stat-val">0.25%</div><div class="vc-stat-lbl">Our rate</div></div><div class="vc-stat"><div class="vc-stat-val">95ms</div><div class="vc-stat-lbl">Avg response</div></div></div>
+          <div class="vc-methods"><span class="mpill">paynow</span><span class="mpill">egiro</span><span class="mpill">cards</span></div>
+        </div>
+        <div class="vc live">
+          <div class="vc-top"><div class="vc-name-row"><div class="vc-logo">🇮🇩</div><div><div class="vc-name">Xendit</div><div class="vc-country">Indonesia</div></div></div><div class="sdot sdot-green"></div></div>
+          <div class="vc-stats"><div class="vc-stat"><div class="vc-stat-val">$340K</div><div class="vc-stat-lbl">Month volume</div></div><div class="vc-stat"><div class="vc-stat-val">99.7%</div><div class="vc-stat-lbl">Uptime</div></div><div class="vc-stat"><div class="vc-stat-val">0.4%</div><div class="vc-stat-lbl">Our rate</div></div><div class="vc-stat"><div class="vc-stat-val">210ms</div><div class="vc-stat-lbl">Avg response</div></div></div>
+          <div class="vc-methods"><span class="mpill">gopay</span><span class="mpill">ovo</span><span class="mpill">dana</span><span class="mpill">qris</span></div>
+        </div>
+        <div class="vc">
+          <div class="vc-top"><div class="vc-name-row"><div class="vc-logo">🇲🇾</div><div><div class="vc-name">Curlec</div><div class="vc-country">Malaysia</div></div></div><div class="sdot sdot-amber"></div></div>
+          <div class="vc-stats"><div class="vc-stat"><div class="vc-stat-val">$120K</div><div class="vc-stat-lbl">Month volume</div></div><div class="vc-stat"><div class="vc-stat-val">98.2%</div><div class="vc-stat-lbl">Uptime</div></div><div class="vc-stat"><div class="vc-stat-val">0.35%</div><div class="vc-stat-lbl">Our rate</div></div><div class="vc-stat"><div class="vc-stat-val">290ms</div><div class="vc-stat-lbl">Avg response</div></div></div>
+          <div class="vc-methods"><span class="mpill">fpx</span><span class="mpill">duitnow</span></div>
+        </div>
+        <div class="vc">
+          <div class="vc-top"><div class="vc-name-row"><div class="vc-logo">🇹🇭</div><div><div class="vc-name">Omise</div><div class="vc-country">Thailand</div></div></div><div class="sdot sdot-green"></div></div>
+          <div class="vc-stats"><div class="vc-stat"><div class="vc-stat-val">$88K</div><div class="vc-stat-lbl">Month volume</div></div><div class="vc-stat"><div class="vc-stat-val">99.5%</div><div class="vc-stat-lbl">Uptime</div></div><div class="vc-stat"><div class="vc-stat-val">0.38%</div><div class="vc-stat-lbl">Our rate</div></div><div class="vc-stat"><div class="vc-stat-val">155ms</div><div class="vc-stat-lbl">Avg response</div></div></div>
+          <div class="vc-methods"><span class="mpill">promptpay</span><span class="mpill">truemoney</span></div>
+        </div>
+        <div class="dashed-card" onclick="show('mapper',document.querySelectorAll('.nav-item')[7])">
+          <div class="dc-icon">+</div>
+          <div class="dc-title">Add New Vendor</div>
+          <div class="dc-sub">No code required</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ MAPPER ══ -->
+    <div class="panel" id="panel-mapper">
+      <div class="ph">
+        <div><div class="ph-title">Vendor Mapper</div><div class="ph-sub">Map Payvo standard fields to any vendor API — no code required.</div></div>
+        <div style="display:flex;gap:0.5rem">
+          <select class="mselect" style="width:180px;font-size:13px">
+            <option>Razorpay (India)</option><option>Stripe (SG)</option><option>Xendit (ID)</option><option>+ New Vendor</option>
+          </select>
+          <button class="btn btn-default">Test Connection</button>
+          <button class="btn btn-primary">Go Live →</button>
+        </div>
+      </div>
+
+      <div class="g2" style="margin-bottom:1.25rem">
+        <div class="card" style="margin-bottom:0">
+          <div class="card-head"><div class="card-title">Vendor Info</div><span class="badge b-green">Live</span></div>
+          <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+            <div><div style="font-size:11px;color:var(--text-4);margin-bottom:3px">Vendor Name</div><div style="font-size:13px;font-weight:500">Razorpay</div></div>
+            <div><div style="font-size:11px;color:var(--text-4);margin-bottom:3px">Base URL</div><div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--emerald)">api.razorpay.com</div></div>
+            <div><div style="font-size:11px;color:var(--text-4);margin-bottom:3px">Auth Type</div><div style="font-size:13px;font-weight:500">API Key</div></div>
+            <div><div style="font-size:11px;color:var(--text-4);margin-bottom:3px">Countries</div><div style="font-size:13px;font-weight:500">🇮🇳 India</div></div>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:0">
+          <div class="card-head"><div class="card-title">Endpoints</div></div>
+          <div class="card-body" style="padding:0.25rem 1.25rem">
+            <div class="mtr" style="padding:0.55rem 0"><div class="mtr-info"><span style="font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--violet);background:var(--violet-soft);padding:1px 6px;border-radius:3px">POST</span><div style="margin-left:0.5rem"><div class="mtr-name">Initiate Payment</div><div class="mtr-type">/v1/orders</div></div></div><span class="badge b-green">OK</span></div>
+            <div class="mtr" style="padding:0.55rem 0"><div class="mtr-info"><span style="font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--emerald);background:var(--emerald-soft);padding:1px 6px;border-radius:3px">GET</span><div style="margin-left:0.5rem"><div class="mtr-name">Verify Payment</div><div class="mtr-type">/v1/payments/{id}</div></div></div><span class="badge b-green">OK</span></div>
+            <div class="mtr" style="padding:0.55rem 0"><div class="mtr-info"><span style="font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--coral);background:var(--coral-soft);padding:1px 6px;border-radius:3px">POST</span><div style="margin-left:0.5rem"><div class="mtr-name">Refund</div><div class="mtr-type">/v1/payments/{id}/refund</div></div></div><span class="badge b-green">OK</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mapper-wrap">
+        <div class="mapper-toolbar">
+          <div class="mtabs">
+            <div class="mtab active">Request Mapper</div>
+            <div class="mtab">Response Mapper</div>
+            <div class="mtab">Webhook Mapper</div>
+            <div class="mtab">Status Values</div>
+          </div>
+          <div style="margin-left:auto;font-size:11px;color:var(--text-4)">Razorpay · v2.1 · Last saved 2 mins ago</div>
+        </div>
+        <div class="mapper-body">
+          <div class="mapper-hdr">
+            <div class="mhdr-lbl">Payvo Field</div><div></div>
+            <div class="mhdr-lbl">Razorpay Field</div>
+            <div class="mhdr-lbl">Transform</div>
+          </div>
+          <div class="mrow"><div class="mf mf-our"><span class="mf-key-v">payment.amount</span><span class="mf-type">number</span></div><div class="marrow">→</div><div class="mf mf-vendor"><span class="mf-key-e">amount</span></div><select class="mselect"><option>÷ 100 (paise)</option><option>None</option><option>× 100</option></select></div>
+          <div class="mrow"><div class="mf mf-our"><span class="mf-key-v">payment.currency</span><span class="mf-type">string</span></div><div class="marrow">→</div><div class="mf mf-vendor"><span class="mf-key-e">currency</span></div><select class="mselect"><option>UPPERCASE</option><option>None</option><option>lowercase</option></select></div>
+          <div class="mrow"><div class="mf mf-our"><span class="mf-key-v">customer.name</span><span class="mf-type">string</span></div><div class="marrow">→</div><div class="mf mf-vendor"><span class="mf-key-e">notes.customer_name</span></div><select class="mselect"><option>None</option></select></div>
+          <div class="mrow"><div class="mf mf-our"><span class="mf-key-v">customer.email</span><span class="mf-type">string</span></div><div class="marrow">→</div><div class="mf mf-vendor"><span class="mf-key-e">notes.email</span></div><select class="mselect"><option>None</option><option>lowercase</option></select></div>
+          <div class="mrow"><div class="mf mf-our"><span class="mf-key-v">payment.method</span><span class="mf-type">string</span></div><div class="marrow">→</div><div class="mf mf-vendor"><span class="mf-key-e">method</span></div><select class="mselect"><option>Value Map ▾</option><option>None</option></select></div>
+          <div class="mrow"><div class="mf mf-our"><span class="mf-key-v">order.id</span><span class="mf-type">string</span></div><div class="marrow">→</div><div class="mf mf-vendor"><span class="mf-key-e">receipt</span></div><select class="mselect"><option>None</option></select></div>
+          <div style="padding-top:0.75rem;border-top:1px dashed var(--border);margin-top:0.25rem">
+            <button class="btn btn-default btn-sm">+ Add Field Mapping</button>
+          </div>
+        </div>
+        <div class="mapper-foot">
+          <div class="mapper-foot-info">6 fields mapped · 3 transforms applied</div>
+          <div style="display:flex;gap:0.5rem">
+            <button class="btn btn-default btn-sm">↺ Reset</button>
+            <button class="btn btn-default btn-sm">▷ Test Live</button>
+            <button class="btn btn-primary btn-sm">Save Mapping</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ SUBSCRIPTIONS ══ -->
+    <div class="panel" id="panel-subscriptions">
+      <div class="ph"><div><div class="ph-title">Subscriptions</div><div class="ph-sub">Manage merchant billing plans and monthly recurring revenue.</div></div></div>
+      <div class="stats-row">
+        <div class="sc"><div class="sc-label">MRR</div><div class="sc-val violet">$89.4K</div><div class="sc-change up">↑ 22% MoM</div></div>
+        <div class="sc"><div class="sc-label">Active Plans</div><div class="sc-val">1,102</div><div class="sc-change up">↑ 48 new this month</div></div>
+        <div class="sc"><div class="sc-label">Churned MTD</div><div class="sc-val red">14</div><div class="sc-change dn">↑ 3 from last month</div></div>
+        <div class="sc"><div class="sc-label">Renewals This Week</div><div class="sc-val">87</div></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">Active Subscriptions</div><button class="btn btn-default btn-sm">↓ Export</button></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Merchant</th><th>Plan</th><th>Amount</th><th>Cycle</th><th>Next Billing</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td class="td-bold">TechStore SG</td><td><span class="plan plan-biz">Business</span></td><td class="td-bold">$799/mo</td><td>Monthly</td><td style="font-size:12px;color:var(--text-4)">Jun 1, 2024</td><td><span class="badge b-green">Active</span></td></tr>
+              <tr><td class="td-bold">StyleHub IN</td><td><span class="plan plan-growth">Growth</span></td><td class="td-bold">$299/mo</td><td>Monthly</td><td style="font-size:12px;color:var(--text-4)">Jun 3, 2024</td><td><span class="badge b-amber">Past Due</span></td></tr>
+              <tr><td class="td-bold">GlobEx Enterprise</td><td><span class="plan plan-ent">Enterprise</span></td><td class="td-bold">$2,400/mo</td><td>Monthly</td><td style="font-size:12px;color:var(--text-4)">Jun 5, 2024</td><td><span class="badge b-green">Active</span></td></tr>
+              <tr><td class="td-bold">FoodCo MY</td><td><span class="plan plan-starter">Starter</span></td><td class="td-bold">$99/mo</td><td>Monthly</td><td style="font-size:12px;color:var(--text-4)">Jun 8, 2024</td><td><span class="badge b-green">Active</span></td></tr>
+              <tr><td class="td-bold">ShopVN</td><td><span class="plan plan-growth">Growth</span></td><td class="td-bold">$299/mo</td><td>Monthly</td><td style="font-size:12px;color:var(--text-4)">Jun 12, 2024</td><td><span class="badge b-gray">Cancelled</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ METHODS ══ -->
+    <div class="panel" id="panel-methods">
+      <div class="ph"><div><div class="ph-title">Payment Methods</div><div class="ph-sub">Enable or disable payment methods globally across all merchants.</div></div></div>
+      <div class="g2">
+        <div class="card" style="margin-bottom:0"><div class="card-head"><div class="card-title">🇸🇬 Singapore</div></div><div class="card-body" style="padding:0 1.25rem">
+          <div class="mtr"><div class="mtr-info"><div class="mtr-flag">🏦</div><div><div class="mtr-name">PayNow</div><div class="mtr-type">Bank Transfer</div></div></div><button class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+          <div class="mtr"><div class="mtr-info"><div class="mtr-flag">🔄</div><div><div class="mtr-name">eGIRO</div><div class="mtr-type">Recurring</div></div></div><button class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+          <div class="mtr"><div class="mtr-info"><div class="mtr-flag">💳</div><div><div class="mtr-name">NETS</div><div class="mtr-type">Debit Card</div></div></div><button class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+        </div></div>
+        <div class="card" style="margin-bottom:0"><div class="card-head"><div class="card-title">🇮🇳 India</div></div><div class="card-body" style="padding:0 1.25rem">
+          <div class="mtr"><div class="mtr-info"><div class="mtr-flag">📱</div><div><div class="mtr-name">UPI</div><div class="mtr-type">Bank Transfer</div></div></div><button class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+          <div class="mtr"><div class="mtr-info"><div class="mtr-flag">🔄</div><div><div class="mtr-name">NACH</div><div class="mtr-type">Recurring</div></div></div><button class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+          <div class="mtr"><div class="mtr-info"><div class="mtr-flag">🏦</div><div><div class="mtr-name">Netbanking</div><div class="mtr-type">Bank Transfer</div></div></div><button class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+        </div></div>
+        <div class="card" style="margin-bottom:0"><div class="card-head"><div class="card-title">🇲🇾 Malaysia</div></div><div class="card-body" style="padding:0 1.25rem">
+          <div class="mtr"><div class="mtr-info"><div class="mtr-flag">🏦</div><div><div class="mtr-name">FPX</div><div class="mtr-type">Bank Transfer</div></div></div><button class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+          <div class="mtr"><div class="mtr-info"><div class="mtr-flag">📱</div><div><div class="mtr-name">DuitNow</div><div class="mtr-type">Bank Transfer</div></div></div><button class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+          <div class="mtr"><div class="mtr-info"><div class="mtr-flag">💳</div><div><div class="mtr-name">Touch 'n Go</div><div class="mtr-type">Wallet</div></div></div><button class="toggle off" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+        </div></div>
+        <div class="card" style="margin-bottom:0"><div class="card-head"><div class="card-title">🇮🇩 Indonesia</div></div><div class="card-body" style="padding:0 1.25rem">
+          <div class="mtr"><div class="mtr-info"><div class="mtr-flag">💚</div><div><div class="mtr-name">GoPay</div><div class="mtr-type">Wallet</div></div></div><button class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+          <div class="mtr"><div class="mtr-info"><div class="mtr-flag">💜</div><div><div class="mtr-name">OVO</div><div class="mtr-type">Wallet</div></div></div><button class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+          <div class="mtr"><div class="mtr-info"><div class="mtr-flag">📦</div><div><div class="mtr-name">QRIS</div><div class="mtr-type">QR Code</div></div></div><button class="toggle off" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+        </div></div>
+      </div>
+    </div>
+
+    <!-- ══ ANALYTICS ══ -->
+    <div class="panel" id="panel-analytics">
+      <div class="ph"><div><div class="ph-title">Analytics</div><div class="ph-sub">Platform-wide revenue, volume and growth metrics.</div></div><button class="btn btn-default">May 2024 ▾</button></div>
+      <div class="stats-row">
+        <div class="sc"><div class="sc-label">Total Volume MTD</div><div class="sc-val violet">$16.8M</div><div class="sc-change up">↑ 34% vs last month</div></div>
+        <div class="sc"><div class="sc-label">Transactions</div><div class="sc-val">284K</div><div class="sc-change up">↑ 18% MTD</div></div>
+        <div class="sc"><div class="sc-label">Avg Transaction</div><div class="sc-val amber">$59</div><div class="sc-change up">↑ $4 from last month</div></div>
+        <div class="sc"><div class="sc-label">Success Rate</div><div class="sc-val green">97.4%</div><div class="sc-change up">↑ 0.3%</div></div>
+      </div>
+      <div class="g2">
+        <div class="card"><div class="card-head"><div class="card-title">Volume by Country</div></div><div class="card-body">
+          <div class="pbar-row"><div class="pbar-meta"><span class="pbar-label">🇸🇬 Singapore</span><span class="pbar-val">$6.2M</span></div><div class="pbar-track"><div class="pbar-fill" style="width:74%;background:var(--violet)"></div></div></div>
+          <div class="pbar-row"><div class="pbar-meta"><span class="pbar-label">🇮🇳 India</span><span class="pbar-val">$5.8M</span></div><div class="pbar-track"><div class="pbar-fill" style="width:69%;background:var(--blue)"></div></div></div>
+          <div class="pbar-row"><div class="pbar-meta"><span class="pbar-label">🇲🇾 Malaysia</span><span class="pbar-val">$2.1M</span></div><div class="pbar-track"><div class="pbar-fill" style="width:25%;background:var(--emerald)"></div></div></div>
+          <div class="pbar-row"><div class="pbar-meta"><span class="pbar-label">🇮🇩 Indonesia</span><span class="pbar-val">$1.4M</span></div><div class="pbar-track"><div class="pbar-fill" style="width:17%;background:var(--amber)"></div></div></div>
+          <div class="pbar-row" style="margin-bottom:0"><div class="pbar-meta"><span class="pbar-label">🇹🇭 Thailand + Others</span><span class="pbar-val">$1.3M</span></div><div class="pbar-track"><div class="pbar-fill" style="width:15%;background:var(--coral)"></div></div></div>
+        </div></div>
+        <div class="card"><div class="card-head"><div class="card-title">Top Payment Methods</div></div><div class="card-body">
+          <div class="pbar-row"><div class="pbar-meta"><span class="pbar-label"><span class="mpill">upi</span></span><span class="pbar-val">34%</span></div><div class="pbar-track"><div class="pbar-fill" style="width:34%;background:var(--violet)"></div></div></div>
+          <div class="pbar-row"><div class="pbar-meta"><span class="pbar-label"><span class="mpill">paynow</span></span><span class="pbar-val">28%</span></div><div class="pbar-track"><div class="pbar-fill" style="width:28%;background:var(--blue)"></div></div></div>
+          <div class="pbar-row"><div class="pbar-meta"><span class="pbar-label"><span class="mpill">cards</span></span><span class="pbar-val">18%</span></div><div class="pbar-track"><div class="pbar-fill" style="width:18%;background:var(--emerald)"></div></div></div>
+          <div class="pbar-row"><div class="pbar-meta"><span class="pbar-label"><span class="mpill">fpx</span></span><span class="pbar-val">11%</span></div><div class="pbar-track"><div class="pbar-fill" style="width:11%;background:var(--amber)"></div></div></div>
+          <div class="pbar-row" style="margin-bottom:0"><div class="pbar-meta"><span class="pbar-label"><span class="mpill">gopay</span></span><span class="pbar-val">9%</span></div><div class="pbar-track"><div class="pbar-fill" style="width:9%;background:var(--coral)"></div></div></div>
+        </div></div>
+      </div>
+    </div>
+
+    <!-- ══ TEAM ══ -->
+    <div class="panel" id="panel-team">
+      <div class="ph"><div><div class="ph-title">Team & Roles</div><div class="ph-sub">Manage admin users and their access permissions.</div></div><button class="btn btn-primary">+ Invite Admin</button></div>
+      <div class="card">
+        <div class="card-head"><div class="card-title">Admin Users</div></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last Active</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              <tr><td class="td-bold">Arjun Mehta</td><td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-4)">arjun@payvo.io</td><td><span class="rbadge r-super">Super Admin</span></td><td><span class="online-dot">Online now</span></td><td><span class="badge b-green">Active</span></td><td><button class="btn btn-default btn-sm">Edit</button></td></tr>
+              <tr><td class="td-bold">Priya Tan</td><td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-4)">priya@payvo.io</td><td><span class="rbadge r-ops">Operations</span></td><td style="font-size:12px;color:var(--text-4)">5 mins ago</td><td><span class="badge b-green">Active</span></td><td><button class="btn btn-default btn-sm">Edit</button></td></tr>
+              <tr><td class="td-bold">Wei Chen</td><td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-4)">wei@payvo.io</td><td><span class="rbadge r-fin">Finance</span></td><td style="font-size:12px;color:var(--text-4)">2 hrs ago</td><td><span class="badge b-green">Active</span></td><td><button class="btn btn-default btn-sm">Edit</button></td></tr>
+              <tr><td class="td-bold">Siti Rahman</td><td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text-4)">siti@payvo.io</td><td><span class="rbadge r-sup">Support</span></td><td style="font-size:12px;color:var(--text-4)">Yesterday</td><td><span class="badge b-gray">Inactive</span></td><td><button class="btn btn-default btn-sm">Edit</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ SETTINGS ══ -->
+    <div class="panel" id="panel-settings">
+      <div class="ph"><div><div class="ph-title">Settings</div><div class="ph-sub">Platform-wide configuration and preferences.</div></div><button class="btn btn-primary">Save Changes</button></div>
+      <div class="g2">
+        <div class="card" style="margin-bottom:0"><div class="card-head"><div class="card-title">General</div></div><div class="card-body" style="padding:0 1.25rem">
+          <div class="srow"><div><div class="srow-label">Auto-approve threshold</div><div class="srow-desc">Transactions below this are auto-approved</div></div><select class="mselect" style="width:110px"><option>$500</option><option>$1,000</option><option>$200</option><option>Disabled</option></select></div>
+          <div class="srow"><div><div class="srow-label">Webhook retry limit</div><div class="srow-desc">Max retry attempts on failed webhooks</div></div><select class="mselect" style="width:70px"><option>3</option><option>5</option><option>10</option></select></div>
+          <div class="srow"><div><div class="srow-label">Maintenance mode</div><div class="srow-desc">Pause all payment processing immediately</div></div><button class="toggle off" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+        </div></div>
+        <div class="card" style="margin-bottom:0"><div class="card-head"><div class="card-title">Notifications</div></div><div class="card-body" style="padding:0 1.25rem">
+          <div class="srow"><div><div class="srow-label">High-value alerts</div><div class="srow-desc">Notify on transactions over $10,000</div></div><button class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+          <div class="srow"><div><div class="srow-label">Vendor downtime alerts</div><div class="srow-desc">Alert when vendor uptime drops below 99%</div></div><button class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+          <div class="srow"><div><div class="srow-label">Daily failure digest</div><div class="srow-desc">Email summary of failed transactions</div></div><button class="toggle off" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></div>
+        </div></div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+</div><!-- /shell -->
+
+<script>
+const labels={dashboard:'Dashboard',analytics:'Analytics',merchants:'Merchants',confirmations:'Confirmations',subscriptions:'Subscriptions',vendors:'Vendors',mapper:'Vendor Mapper',methods:'Payment Methods',team:'Team & Roles',settings:'Settings'};
+function show(id,el){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const p=document.getElementById('panel-'+id);
+  if(p)p.classList.add('active');
+  if(el)el.classList.add('active');
+  document.getElementById('bc-cur').textContent=labels[id]||id;
+}
+document.querySelectorAll('.fbtn').forEach(b=>{
+  b.addEventListener('click',function(){
+    this.closest('.filters').querySelectorAll('.fbtn').forEach(x=>x.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+document.querySelectorAll('.mtab').forEach(t=>{
+  t.addEventListener('click',function(){
+    this.closest('.mtabs').querySelectorAll('.mtab').forEach(x=>x.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+// Payvo — Phase 1 schema (auth, RBAC, audit). See docs/04-data-model-and-api.md.
+// Conventions: ids are cuid strings; money (later phases) is BIGINT minor units + ISO currency.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Realm {
+  admin
+  merchant
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  OPERATIONS
+  FINANCE    // placeholder role (ADR-001)
+  COMPLIANCE // placeholder role (ADR-001)
+  SUPPORT    // placeholder role (ADR-001)
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+}
+
+enum MerchantStatus {
+  INVITED
+  EMAIL_OPENED
+  IN_PROGRESS
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum MerchantUserRole {
+  OWNER
+  MEMBER
+}
+
+enum SetupTokenType {
+  admin
+  merchant
+  reset
+}
+
+enum OtpPurpose {
+  LOGIN
+  SETUP
+}
+
+enum ActorType {
+  ADMIN
+  MERCHANT_USER
+  SYSTEM
+}
+
+model AdminUser {
+  id              String     @id @default(cuid())
+  email           String     @unique
+  fullName        String?
+  role            AdminRole
+  status          UserStatus @default(INVITED)
+  passwordHash    String?
+  emailVerifiedAt DateTime?
+  lastLoginAt     DateTime?
+  invitedById     String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+}
+
+model Merchant {
+  id             String         @id @default(cuid())
+  legalName      String
+  country        String         @db.Char(2) // ISO 3166-1 alpha-2
+  status         MerchantStatus @default(INVITED)
+  onboardingStep Int            @default(1)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  users          MerchantUser[]
+}
+
+model MerchantUser {
+  id              String           @id @default(cuid())
+  merchantId      String
+  merchant        Merchant         @relation(fields: [merchantId], references: [id])
+  email           String           @unique
+  fullName        String?
+  jobTitle        String?
+  phone           String?
+  role            MerchantUserRole @default(OWNER)
+  status          UserStatus       @default(INVITED)
+  passwordHash    String?
+  emailVerifiedAt DateTime?
+  lastLoginAt     DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([merchantId])
+}
+
+/// Invite / password-reset link token. Only the SHA-256 of the token is stored.
+model SetupToken {
+  id              String         @id @default(cuid())
+  type            SetupTokenType
+  realm           Realm
+  subjectId       String // AdminUser.id or MerchantUser.id, per realm
+  tokenHash       String         @unique
+  expiresAt       DateTime
+  usedAt          DateTime?
+  revokedAt       DateTime?
+  passwordSetAt   DateTime?
+  emailVerifiedAt DateTime?
+  createdById     String?
+  createdAt       DateTime       @default(now())
+
+  @@index([realm, subjectId])
+}
+
+/// Email OTP (2FA). Only a hash of the 6-digit code is stored.
+model OtpChallenge {
+  id           String     @id @default(cuid())
+  realm        Realm
+  subjectId    String
+  purpose      OtpPurpose
+  setupTokenId String?
+  codeHash     String
+  expiresAt    DateTime
+  lastSentAt   DateTime
+  sendCount    Int        @default(1)
+  attempts     Int        @default(0)
+  consumedAt   DateTime?
+  createdAt    DateTime   @default(now())
+
+  @@index([realm, subjectId])
+}
+
+/// Append-only. UPDATE/DELETE are blocked by a trigger (see migration).
+model AuditLog {
+  id         BigInt    @id @default(autoincrement())
+  actorType  ActorType
+  actorId    String?
+  action     String // e.g. "auth.login", "admin.invite"
+  entityType String?
+  entityId   String?
+  before     Json?
+  after      Json?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorType, actorId])
+  @@index([createdAt])
+}

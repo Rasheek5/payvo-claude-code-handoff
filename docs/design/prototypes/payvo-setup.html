@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Payvo — Activate Your Account</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --violet:#6C47FF;
+  --violet-soft:#EEF0FF;
+  --violet-mid:#C7CAFF;
+  --emerald:#059669;
+  --emerald-soft:#ECFDF5;
+  --coral:#DC2626;
+  --coral-soft:#FEF2F2;
+  --amber:#D97706;
+  --amber-soft:#FFFBEB;
+  --blue:#2563EB;
+  --blue-soft:#EFF6FF;
+  --bg:#F7F7F8;
+  --surface:#FFFFFF;
+  --surface2:#F9F9FA;
+  --border:#E5E7EB;
+  --border2:#D1D5DB;
+  --text:#111827;
+  --text-2:#374151;
+  --text-3:#6B7280;
+  --text-4:#9CA3AF;
+  --radius:8px;
+  --radius-lg:12px;
+}
+
+html,body{
+  min-height:100%;
+  font-family:'Inter',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  -webkit-font-smoothing:antialiased;
+  font-size:14px;
+}
+
+/* ─── DEMO BAR ─── */
+.demo-bar{
+  background:#1E1B4B;
+  padding:0.4rem 1.5rem;
+  display:flex;align-items:center;gap:0.5rem;
+  font-size:11px;color:rgba(255,255,255,0.55);
+  font-family:'Inter',sans-serif;
+}
+.demo-bar strong{color:rgba(255,255,255,0.85);}
+.d-btn{
+  padding:2px 10px;border-radius:4px;
+  border:1px solid rgba(255,255,255,0.15);
+  background:transparent;color:rgba(255,255,255,0.55);
+  font-size:11px;font-weight:500;cursor:pointer;
+  font-family:'Inter',sans-serif;transition:all 0.12s;
+}
+.d-btn:hover{background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.85);}
+.d-btn.on{background:var(--violet);color:#fff;border-color:var(--violet);}
+.demo-token{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:10px;opacity:0.3;}
+
+/* ─── SHELL ─── */
+.shell{
+  min-height:calc(100vh - 32px);
+  display:grid;
+  grid-template-columns:320px 1fr;
+}
+
+/* ─── LEFT PANEL ─── */
+.left{
+  background:var(--violet);
+  display:flex;flex-direction:column;
+  padding:2rem;
+  position:relative;overflow:hidden;
+}
+/* Grid overlay */
+.left::before{
+  content:'';position:absolute;inset:0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.05) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,0.05) 1px,transparent 1px);
+  background-size:40px 40px;
+  pointer-events:none;
+}
+/* Glow */
+.left::after{
+  content:'';position:absolute;
+  bottom:-60px;left:-60px;
+  width:280px;height:280px;
+  background:radial-gradient(circle,rgba(255,255,255,0.08),transparent 70%);
+  pointer-events:none;
+}
+
+.left-inner{position:relative;z-index:1;display:flex;flex-direction:column;height:100%;}
+
+/* Logo */
+.logo{display:flex;align-items:center;gap:8px;margin-bottom:2.5rem;}
+.logo-icon{
+  width:28px;height:28px;border-radius:7px;
+  background:rgba(255,255,255,0.15);
+  border:1px solid rgba(255,255,255,0.2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;color:#fff;letter-spacing:-0.03em;
+}
+.logo-name{font-size:15px;font-weight:700;color:#fff;letter-spacing:-0.02em;}
+.logo-env{
+  font-size:9px;font-weight:600;
+  background:rgba(255,255,255,0.12);
+  color:rgba(255,255,255,0.8);
+  border:1px solid rgba(255,255,255,0.15);
+  border-radius:4px;padding:1px 6px;
+  text-transform:uppercase;letter-spacing:0.06em;
+}
+
+/* Invite chip */
+.invite-chip{
+  display:inline-flex;align-items:center;gap:6px;
+  background:rgba(255,255,255,0.12);
+  border:1px solid rgba(255,255,255,0.18);
+  border-radius:6px;padding:6px 10px;
+  font-size:11px;color:rgba(255,255,255,0.85);font-weight:500;
+  margin-bottom:1.25rem;
+}
+.invite-chip-dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,0.7);}
+
+/* Big label */
+.left-label{
+  font-size:22px;font-weight:700;color:#fff;
+  letter-spacing:-0.03em;line-height:1.2;
+  margin-bottom:0.5rem;
+}
+.left-sub{font-size:12px;color:rgba(255,255,255,0.6);line-height:1.6;margin-bottom:2rem;}
+
+/* Steps on left */
+.left-steps{display:flex;flex-direction:column;gap:0;margin-bottom:auto;}
+.ls-item{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:0.55rem 0;
+  position:relative;
+}
+.ls-item:not(:last-child)::after{
+  content:'';position:absolute;
+  left:11px;top:32px;
+  width:1px;height:calc(100% - 12px);
+  background:rgba(255,255,255,0.15);
+}
+.ls-item.done::after{background:rgba(255,255,255,0.4);}
+.ls-dot{
+  width:22px;height:22px;border-radius:50%;
+  border:1.5px solid rgba(255,255,255,0.25);
+  background:transparent;
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:700;color:rgba(255,255,255,0.5);
+  flex-shrink:0;transition:all 0.2s;
+  position:relative;z-index:1;
+}
+.ls-item.active .ls-dot{
+  background:rgba(255,255,255,0.95);color:var(--violet);
+  border-color:transparent;
+}
+.ls-item.done .ls-dot{
+  background:rgba(255,255,255,0.2);color:#fff;
+  border-color:rgba(255,255,255,0.4);
+}
+.ls-text{padding-top:2px;}
+.ls-name{font-size:12px;font-weight:600;color:rgba(255,255,255,0.5);}
+.ls-item.active .ls-name{color:#fff;}
+.ls-item.done   .ls-name{color:rgba(255,255,255,0.7);}
+.ls-desc{font-size:10px;color:rgba(255,255,255,0.35);margin-top:1px;}
+.ls-item.active .ls-desc{color:rgba(255,255,255,0.5);}
+
+/* Expiry & meta */
+.left-meta{
+  background:rgba(0,0,0,0.12);
+  border:1px solid rgba(255,255,255,0.1);
+  border-radius:var(--radius);
+  padding:0.75rem;
+  margin-top:1.75rem;
+  font-size:11px;
+}
+.lm-row{display:flex;justify-content:space-between;padding:3px 0;}
+.lm-k{color:rgba(255,255,255,0.45);}
+.lm-v{color:rgba(255,255,255,0.8);font-weight:500;}
+.lm-v code{font-family:'JetBrains Mono',monospace;font-size:10px;}
+.expiry-row{
+  display:flex;align-items:center;gap:6px;
+  margin-top:0.5rem;padding-top:0.5rem;
+  border-top:1px solid rgba(255,255,255,0.1);
+}
+.exp-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.exp-dot.g{background:#6EE7B7;box-shadow:0 0 6px #6EE7B7;}
+.exp-dot.a{background:#FCD34D;box-shadow:0 0 6px #FCD34D;}
+.exp-dot.r{background:#FCA5A5;box-shadow:0 0 6px #FCA5A5;}
+.exp-label{font-size:11px;color:rgba(255,255,255,0.45);}
+.exp-timer{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;color:#fff;margin-left:auto;}
+
+/* ─── RIGHT PANEL ─── */
+.right{
+  background:var(--surface);
+  display:flex;flex-direction:column;
+}
+
+/* Top progress */
+.prog-bar{
+  height:52px;
+  border-bottom:1px solid var(--border);
+  background:var(--surface);
+  display:flex;align-items:center;
+  padding:0 2rem;gap:0;
+  position:sticky;top:0;z-index:10;
+}
+.pb-step{display:flex;align-items:center;gap:6px;opacity:0.4;transition:opacity 0.2s;}
+.pb-step.active{opacity:1;}
+.pb-step.done  {opacity:0.65;}
+.pb-num{
+  width:20px;height:20px;border-radius:50%;
+  border:1.5px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:9px;font-weight:700;color:var(--text-4);
+  transition:all 0.2s;flex-shrink:0;
+}
+.pb-step.active .pb-num{border-color:var(--violet);background:var(--violet);color:#fff;}
+.pb-step.done   .pb-num{border-color:var(--emerald);background:var(--emerald);color:#fff;}
+.pb-label{font-size:12px;font-weight:500;color:var(--text-3);white-space:nowrap;}
+.pb-step.active .pb-label{color:var(--text);font-weight:600;}
+.pb-line{flex:1;height:1px;background:var(--border);margin:0 0.6rem;min-width:16px;}
+.pb-line.done{background:var(--emerald);}
+
+/* Form scroll area */
+.form-scroll{
+  flex:1;
+  overflow-y:auto;
+  display:flex;
+  justify-content:center;
+  padding:2.5rem 2rem 4rem;
+}
+.form-wrap{width:100%;max-width:460px;}
+
+/* Screen */
+.screen{display:none;}
+.screen.active{display:block;animation:fadeUp 0.25s ease;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* Screen header */
+.scr-eyebrow{
+  font-size:10px;font-weight:600;
+  text-transform:uppercase;letter-spacing:0.08em;
+  color:var(--violet);margin-bottom:0.35rem;
+}
+.scr-title{
+  font-size:22px;font-weight:700;color:var(--text);
+  letter-spacing:-0.025em;line-height:1.2;margin-bottom:0.4rem;
+}
+.scr-sub{font-size:13px;color:var(--text-3);line-height:1.6;margin-bottom:1.75rem;}
+.scr-sub strong{color:var(--text-2);font-weight:600;}
+
+/* Section divider */
+.sdiv{
+  font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.07em;
+  color:var(--text-4);margin:1.25rem 0 1rem;
+  display:flex;align-items:center;gap:0.5rem;
+}
+.sdiv::before,.sdiv::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* Field */
+.field{margin-bottom:1rem;}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-bottom:1rem;}
+.field label{
+  display:block;font-size:10px;font-weight:600;
+  text-transform:uppercase;letter-spacing:0.06em;
+  color:var(--text-4);margin-bottom:5px;
+}
+.field input,.field select{
+  width:100%;font-family:'Inter',sans-serif;font-size:13px;
+  border:1.5px solid var(--border);border-radius:var(--radius);
+  padding:0.55rem 0.75rem;
+  background:var(--surface2);color:var(--text-2);
+  outline:none;transition:border-color 0.12s,box-shadow 0.12s;
+}
+.field input:focus,.field select:focus{
+  border-color:var(--violet);background:var(--surface);
+  box-shadow:0 0 0 3px rgba(108,71,255,0.08);
+}
+.field input.err{border-color:var(--coral);box-shadow:0 0 0 3px rgba(220,38,38,0.08);}
+.field input[readonly]{background:var(--violet-soft);border-color:var(--violet-mid);color:var(--violet);cursor:default;}
+.field input::placeholder{color:var(--text-4);}
+.field-wrap{position:relative;}
+.field-icon{position:absolute;right:0.7rem;top:50%;transform:translateY(-50%);font-size:14px;color:var(--text-4);cursor:pointer;}
+.field-icon:hover{color:var(--text-3);}
+.field input.has-icon{padding-right:2.25rem;}
+.field-hint{font-size:11px;color:var(--text-4);margin-top:3px;}
+.field-err{font-size:11px;color:var(--coral);margin-top:3px;display:none;}
+.field-err.show{display:block;}
+
+/* Password strength */
+.pw-str{margin-top:6px;}
+.pw-bars{display:flex;gap:3px;margin-bottom:4px;}
+.pw-bars div{flex:1;height:3px;border-radius:2px;background:var(--border);transition:background 0.2s;}
+.pw-str-lbl{font-size:11px;color:var(--text-4);}
+.pw-rules{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-top:8px;}
+.pw-rule{font-size:11px;color:var(--text-4);display:flex;align-items:center;gap:5px;transition:color 0.15s;}
+.pw-rule.pass{color:var(--emerald);}
+
+/* Alert */
+.alert{
+  border-radius:var(--radius);padding:0.7rem 0.875rem;
+  font-size:12px;display:none;gap:0.5rem;align-items:flex-start;margin-bottom:1rem;
+}
+.alert.show{display:flex;}
+.alert-err{background:var(--coral-soft);border:1px solid #FECACA;color:#991B1B;}
+.alert-info{background:var(--violet-soft);border:1px solid var(--violet-mid);color:var(--violet);}
+.alert-warn{background:var(--amber-soft);border:1px solid #FDE68A;color:#92400E;}
+.alert-ok  {background:var(--emerald-soft);border:1px solid #A7F3D0;color:#065F46;}
+
+/* Buttons — exact admin panel style */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:0.35rem;padding:0.45rem 0.875rem;border-radius:var(--radius);font-family:'Inter',sans-serif;font-size:13px;font-weight:500;cursor:pointer;transition:all 0.12s;border:none;white-space:nowrap;text-decoration:none;width:100%;}
+.btn-primary{background:var(--violet);color:#fff;}
+.btn-primary:hover{background:#5B3AE8;}
+.btn-primary:active{background:#4C2ED4;}
+.btn-primary:disabled{opacity:0.5;cursor:not-allowed;}
+.btn-default{background:var(--surface);color:var(--text-2);border:1px solid var(--border);}
+.btn-default:hover{background:var(--surface2);border-color:var(--border2);}
+.btn-mt{margin-top:0.75rem;}
+.spin{display:none;width:14px;height:14px;border:2px solid rgba(255,255,255,0.35);border-top-color:#fff;border-radius:50%;animation:spin 0.7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn.loading .spin{display:block;}
+.btn.loading .lbl{display:none;}
+
+/* OTP */
+.otp-wrap{display:grid;grid-template-columns:repeat(6,1fr);gap:0.5rem;margin:1rem 0;}
+.otp-inp{
+  width:100%;height:52px;
+  font-family:'JetBrains Mono',monospace;font-size:1.25rem;font-weight:600;
+  text-align:center;
+  border:1.5px solid var(--border);border-radius:var(--radius);
+  background:var(--surface2);color:var(--text);
+  outline:none;transition:border-color 0.12s,box-shadow 0.12s;
+  padding:0;
+}
+.otp-inp:focus{border-color:var(--violet);background:var(--surface);box-shadow:0 0 0 3px rgba(108,71,255,0.08);}
+.otp-inp.err{border-color:var(--coral);background:var(--coral-soft);}
+
+/* 2FA app cards */
+
+
+/* QR */
+.qr-box{
+  width:136px;height:136px;
+  border:1.5px solid var(--border);border-radius:var(--radius);
+  background:var(--surface);margin:0 auto 0.75rem;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+}
+.qr-grid{display:grid;grid-template-columns:repeat(7,14px);gap:2px;}
+.qr-cell{width:14px;height:14px;border-radius:1px;}
+
+.manual-key{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--radius);padding:0.5rem 0.75rem;
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:1rem;
+}
+.manual-key code{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;color:var(--violet);letter-spacing:0.08em;}
+.copy-btn{
+  font-size:11px;font-weight:500;color:var(--text-3);
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:5px;padding:2px 8px;cursor:pointer;transition:all 0.12s;
+}
+.copy-btn:hover{border-color:var(--border2);color:var(--text-2);}
+
+/* Recovery codes */
+/* recovery CSS removed */
+
+/* Checkbox */
+.check-label{
+  display:flex;align-items:flex-start;gap:0.5rem;
+  font-size:12px;color:var(--text-2);cursor:pointer;
+  margin-bottom:1rem;line-height:1.55;
+}
+.check-label input{accent-color:var(--violet);width:14px;height:14px;margin-top:2px;cursor:pointer;flex-shrink:0;}
+
+/* SMS phone row */
+.phone-row{display:flex;gap:0.5rem;}
+.phone-prefix{
+  width:80px;flex-shrink:0;
+  font-family:'Inter',sans-serif;font-size:13px;
+  background:var(--surface2);border:1.5px solid var(--border);
+  border-radius:var(--radius);padding:0.55rem 0.5rem;
+  color:var(--text-2);outline:none;cursor:pointer;
+}
+.phone-prefix:focus{border-color:var(--violet);}
+
+/* Success */
+.suc-icon{
+  width:60px;height:60px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.5rem;margin:0 auto 1.25rem;
+  animation:pop 0.4s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes pop{from{transform:scale(0.6);opacity:0}to{transform:scale(1);opacity:1}}
+.suc-icon.admin   {background:var(--violet-soft);border:2px solid var(--violet-mid);}
+.suc-icon.merchant{background:var(--emerald-soft);border:2px solid #A7F3D0;}
+.suc-icon.reset   {background:var(--amber-soft);border:2px solid #FDE68A;}
+
+.suc-title{font-size:20px;font-weight:700;color:var(--text);text-align:center;margin-bottom:0.3rem;letter-spacing:-0.02em;}
+.suc-sub  {font-size:13px;color:var(--text-3);text-align:center;line-height:1.6;margin-bottom:1.5rem;}
+
+.check-list{display:flex;flex-direction:column;gap:0.4rem;margin-bottom:1.5rem;}
+.check-item{
+  display:flex;align-items:flex-start;gap:0.6rem;
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--radius);padding:0.6rem 0.875rem;
+  font-size:12px;color:var(--text-2);
+}
+.ci-icon{flex-shrink:0;font-size:0.85rem;margin-top:1px;}
+
+.redir-note{
+  text-align:center;font-size:11px;color:var(--text-4);
+  margin-top:0.875rem;
+}
+.redir-tag{
+  display:inline-block;font-size:10px;font-weight:600;
+  font-family:'JetBrains Mono',monospace;
+  padding:2px 8px;border-radius:4px;
+  text-transform:lowercase;margin-top:3px;
+}
+.rt-admin   {background:var(--violet-soft);color:var(--violet);border:1px solid var(--violet-mid);}
+.rt-merchant{background:var(--emerald-soft);color:var(--emerald);border:1px solid #A7F3D0;}
+.rt-reset   {background:var(--amber-soft);color:var(--amber);border:1px solid #FDE68A;}
+
+@media(max-width:720px){
+  .shell{grid-template-columns:1fr;}
+  .left{display:none;}
+  .prog-bar{padding:0 1rem;overflow-x:auto;}
+}
+</style>
+</head>
+<body>
+
+<!-- DEMO BAR -->
+<div class="demo-bar">
+  <strong>Demo —</strong>
+  <button class="d-btn on" onclick="sw('admin',this)">👤 Admin Invite</button>
+  <button class="d-btn"    onclick="sw('merchant',this)">🏪 Merchant Invite</button>
+  <button class="d-btn"    onclick="sw('reset',this)">🔑 Password Reset</button>
+  <div class="demo-token">?token=eyJhbGciOiJIUzI1NiJ9.payload...</div>
+</div>
+
+<div class="shell">
+
+  <!-- ══ LEFT ══ -->
+  <div class="left">
+    <div class="left-inner">
+
+      <div class="logo">
+        <div class="logo-icon">Pv</div>
+        <div class="logo-name">Payvo</div>
+        <div class="logo-env" id="sb-env">Admin</div>
+      </div>
+
+      <div class="invite-chip" id="invite-chip">
+        <div class="invite-chip-dot"></div>
+        <span id="chip-text">Admin account invitation</span>
+      </div>
+
+      <div class="left-label" id="left-label">Activate your<br/>admin account</div>
+      <div class="left-sub"   id="left-sub">You've been invited to join Payvo Admin as <strong id="left-role-str" style="color:#fff">Operations</strong>.</div>
+
+      <div class="left-steps" id="left-steps"></div>
+
+      <div class="left-meta">
+        <div class="lm-row"><span class="lm-k">Sent to</span><span class="lm-v" id="m-email">sarah@payvo.io</span></div>
+        <div class="lm-row"><span class="lm-k">Role</span><span class="lm-v" id="m-role">Operations</span></div>
+        <div class="lm-row"><span class="lm-k">Invited by</span><span class="lm-v" id="m-by">Arjun Mehta</span></div>
+        <div class="lm-row"><span class="lm-k">Platform</span><span class="lm-v"><code id="m-platform">admin.payvo.io</code></span></div>
+        <div class="expiry-row">
+          <div class="exp-dot g" id="exp-dot"></div>
+          <span class="exp-label">Link expires in</span>
+          <span class="exp-timer" id="exp-timer">14:52</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══ RIGHT ══ -->
+  <div class="right">
+
+    <!-- Progress bar -->
+    <div class="prog-bar" id="prog-bar"></div>
+
+    <!-- Form -->
+    <div class="form-scroll">
+      <div class="form-wrap">
+
+        <!-- ─── SCREEN: PASSWORD ─── -->
+        <div class="screen active" id="s-pw">
+          <div class="scr-eyebrow" id="pw-eye">Account Setup</div>
+          <div class="scr-title"  id="pw-ttl">Create your password</div>
+          <div class="scr-sub"    id="pw-sub">Set a strong password to secure your Payvo account.</div>
+
+          <div class="alert alert-err" id="pw-alert">
+            <span>⚠</span><span>Please fix the errors below and try again.</span>
+          </div>
+
+          <div class="field-row" id="name-row">
+            <div class="field">
+              <label>First Name *</label>
+              <input id="f-fn" type="text" placeholder="Sarah"/>
+              <div class="field-err" id="e-fn">Required</div>
+            </div>
+            <div class="field">
+              <label>Last Name *</label>
+              <input id="f-ln" type="text" placeholder="Tan"/>
+              <div class="field-err" id="e-ln">Required</div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Email Address</label>
+            <input id="f-em" type="email" value="sarah@payvo.io" readonly/>
+            <div class="field-hint">Pre-filled from your invite · cannot be changed</div>
+          </div>
+
+          <div class="sdiv">Password</div>
+
+          <div class="field">
+            <label>New Password *</label>
+            <div class="field-wrap">
+              <input type="password" id="f-pw" class="has-icon" placeholder="Minimum 12 characters" oninput="onPw(this.value)" autocomplete="new-password"/>
+              <span class="field-icon" onclick="tPw('f-pw',this)">👁</span>
+            </div>
+            <div class="pw-str">
+              <div class="pw-bars"><div id="b1"></div><div id="b2"></div><div id="b3"></div><div id="b4"></div></div>
+              <div class="pw-str-lbl" id="str-lbl">Enter a password</div>
+            </div>
+            <div class="field-err" id="e-pw">Password is too weak — needs at least Fair strength</div>
+          </div>
+
+          <div class="field">
+            <label>Confirm Password *</label>
+            <div class="field-wrap">
+              <input type="password" id="f-pc" class="has-icon" placeholder="Repeat your password" autocomplete="new-password"/>
+              <span class="field-icon" onclick="tPw('f-pc',this)">👁</span>
+            </div>
+            <div class="field-err" id="e-pc">Passwords do not match</div>
+          </div>
+
+          <div class="pw-rules">
+            <div class="pw-rule" id="r-len">○ 12+ characters</div>
+            <div class="pw-rule" id="r-up"> ○ Uppercase (A–Z)</div>
+            <div class="pw-rule" id="r-num">○ Number (0–9)</div>
+            <div class="pw-rule" id="r-sp"> ○ Special (!@#...)</div>
+          </div>
+
+          <div style="margin-top:1.5rem">
+            <button class="btn btn-primary" onclick="doPw()">
+              <div class="spin"></div><span class="lbl">Continue →</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ─── SCREEN: 2FA SETUP — EMAIL OTP ─── -->
+        <div class="screen" id="s-2fa">
+          <div class="scr-eyebrow">Verification</div>
+          <div class="scr-title">Verify your email</div>
+          <div class="scr-sub">We sent a 6-digit code to <strong id="tfa-email-display">sarah@payvo.io</strong>. Enter it below to confirm your identity.</div>
+
+          <!-- Email sent card -->
+          <div style="display:flex;align-items:center;gap:0.875rem;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.125rem;margin-bottom:1.5rem">
+            <div style="width:40px;height:40px;border-radius:10px;background:var(--violet-soft);border:1px solid var(--violet-mid);display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0">📧</div>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:13px;font-weight:600;color:var(--text)">Code sent to your email</div>
+              <div style="font-size:12px;color:var(--text-4);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="tfa-email-label">sarah@payvo.io</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+              <div style="width:6px;height:6px;border-radius:50%;background:var(--emerald)"></div>
+              <span style="font-size:11px;color:var(--emerald);font-weight:600">Sent</span>
+            </div>
+          </div>
+
+          <!-- OTP input -->
+          <div style="margin-bottom:0.5rem">
+            <label style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-4);margin-bottom:0.5rem;display:block">Enter 6-digit code</label>
+            <div class="otp-wrap" style="margin:0">
+              <input class="otp-inp" maxlength="1" inputmode="numeric" oninput="oi(this,0)" onkeydown="ok(event,this,0)"/>
+              <input class="otp-inp" maxlength="1" inputmode="numeric" oninput="oi(this,1)" onkeydown="ok(event,this,1)"/>
+              <input class="otp-inp" maxlength="1" inputmode="numeric" oninput="oi(this,2)" onkeydown="ok(event,this,2)"/>
+              <input class="otp-inp" maxlength="1" inputmode="numeric" oninput="oi(this,3)" onkeydown="ok(event,this,3)"/>
+              <input class="otp-inp" maxlength="1" inputmode="numeric" oninput="oi(this,4)" onkeydown="ok(event,this,4)"/>
+              <input class="otp-inp" maxlength="1" inputmode="numeric" oninput="oi(this,5)" onkeydown="ok(event,this,5)"/>
+            </div>
+          </div>
+
+          <!-- Error + resend -->
+          <div class="alert alert-err" id="tfa-err" style="margin-top:0.75rem"><span>⚠</span><span>Incorrect code — please check your email and try again.</span></div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;margin:0.875rem 0 1.25rem">
+            <span style="font-size:12px;color:var(--text-4)">Code expires in <span id="otp-timer" style="font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--text-2)">10:00</span></span>
+            <div style="display:flex;align-items:center;gap:0.375rem">
+              <span style="font-size:12px;color:var(--text-4)">Didn't get it?</span>
+              <button id="resend-btn" onclick="resendOTP()" style="background:none;border:none;font-family:'Inter',sans-serif;font-size:12px;font-weight:600;color:var(--violet);cursor:pointer;padding:0">Resend code</button>
+              <span id="resend-cooldown" style="font-size:12px;color:var(--text-4);display:none">in <span id="resend-timer" style="font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--text-3)">0:30</span></span>
+            </div>
+          </div>
+
+          <!-- Security note -->
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:0.75rem 0.875rem;display:flex;gap:0.5rem;align-items:flex-start;margin-bottom:1.25rem">
+            <span style="font-size:0.85rem;flex-shrink:0;margin-top:1px">🔒</span>
+            <span style="font-size:11px;color:var(--text-4);line-height:1.5">This code is valid for <strong style="color:var(--text-3)">10 minutes</strong>. Check your spam folder if you don't see it. The code is single-use and tied to this device.</span>
+          </div>
+
+          <button class="btn btn-primary" onclick="do2FA()"><div class="spin"></div><span class="lbl">Verify &amp; Continue →</span></button>
+          <button class="btn btn-default btn-mt" onclick="gs('s-pw')">← Back</button>
+        </div>
+
+                <!-- ─── SCREEN: PROFILE (merchant only) ─── -->
+        <div class="screen" id="s-prof">
+          <div class="scr-eyebrow">Your Profile</div>
+          <div class="scr-title">Tell us about your business</div>
+          <div class="scr-sub">A few details to configure your merchant account correctly.</div>
+
+          <div class="field-row">
+            <div class="field"><label>Phone Number</label><input type="tel" placeholder="+65 9123 4567"/></div>
+            <div class="field"><label>Job Title</label><input type="text" placeholder="CEO, CTO, CFO..."/></div>
+          </div>
+          <div class="field">
+            <label>Business Legal Name *</label>
+            <input type="text" placeholder="e.g. TechStore Pte Ltd"/>
+            <div class="field-hint">Exactly as on your business registration certificate</div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Country</label>
+              <select><option>🇸🇬 Singapore</option><option>🇮🇳 India</option><option>🇲🇾 Malaysia</option><option>🇮🇩 Indonesia</option><option>🇹🇭 Thailand</option><option>🇵🇭 Philippines</option><option>🇻🇳 Vietnam</option></select>
+            </div>
+            <div class="field"><label>Expected Monthly Volume</label>
+              <select><option>Under $10K</option><option>$10K–$100K</option><option selected>$100K–$500K</option><option>$500K–$1M</option><option>Over $1M</option></select>
+            </div>
+          </div>
+          <div class="field"><label>How did you hear about Payvo?</label>
+            <select><option>Partner referral</option><option>Google search</option><option>LinkedIn</option><option>Conference / event</option><option>Word of mouth</option><option>Other</option></select>
+          </div>
+
+          <button class="btn btn-primary" style="margin-top:0.75rem" onclick="doProf()"><div class="spin"></div><span class="lbl">Continue →</span></button>
+          <button class="btn btn-default btn-mt" onclick="gs('s-2fa')">← Back</button>
+        </div>
+
+        <!-- ─── SCREEN: SUCCESS ─── -->
+        <div class="screen" id="s-ok">
+          <div class="suc-icon admin" id="suc-icon">✓</div>
+          <div class="suc-title" id="suc-title">Account activated!</div>
+          <div class="suc-sub"   id="suc-sub">Your Payvo Admin account is ready.</div>
+          <div class="check-list" id="suc-checks"></div>
+          <button class="btn btn-primary" id="suc-btn" onclick="doLaunch()">
+            <div class="spin"></div><span class="lbl" id="suc-lbl">Open Admin Panel →</span>
+          </button>
+          <div class="redir-note">
+            You will be redirected to<br/>
+            <span class="redir-tag rt-admin" id="suc-redir">admin.payvo.io</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──
+var D={
+  admin:{
+    env:'Admin',chipText:'Admin account invitation',
+    label:'Activate your\nadmin account',sub:'You have been invited to join Payvo Admin.',roleStr:'Operations',
+    email:'sarah@payvo.io',role:'Operations',by:'Arjun Mehta',platform:'admin.payvo.io',
+    expiry:14*60+52,
+    steps:[
+      {n:'Set Password',d:'Create a secure password'},
+      {n:'Verify Email', d:'Enter the code we sent'},
+      {n:'Done',         d:'Access granted'}
+    ],
+    flow:['s-pw','s-2fa','s-ok'],
+    pwEye:'Account Setup',pwTtl:'Create your password',
+    pwSub:'Set a strong password to secure your Payvo Admin account.',
+    sucClass:'admin',sucTitle:'Admin account activated!',
+    sucSub:'Your account is ready. You have been added to the Operations team.',
+    sucChecks:[
+      {i:'✓',c:'var(--emerald)',t:'Password encrypted and stored securely'},
+      {i:'✓',c:'var(--emerald)',t:'Two-factor authentication enabled'},
+      {i:'✓',c:'var(--emerald)',t:'Recovery codes generated'},
+      {i:'✓',c:'var(--emerald)',t:'Added to team as Operations'},
+    ],
+    sucBtn:'Open Admin Panel →',sucRedir:'admin.payvo.io',sucRC:'rt-admin',
+  },
+  merchant:{
+    env:'Merchant',chipText:'Merchant account invitation',
+    label:'Welcome to\nPayvo',sub:'You have been invited to create a Payvo merchant account.',roleStr:'Account Owner',
+    email:'ops@techstore.sg',role:'Account Owner',by:'Payvo Admin',platform:'merchant.payvo.io',
+    expiry:72*60,
+    steps:[
+      {n:'Set Password',d:'Create a secure password'},
+      {n:'Verify Email', d:'Enter the code we sent'},
+      {n:'Your Profile', d:'Business details'},
+      {n:'Done',         d:'Account ready'}
+    ],
+    flow:['s-pw','s-2fa','s-prof','s-ok'],
+    pwEye:'Merchant Setup',pwTtl:'Create your password',
+    pwSub:'Set a strong password for your Payvo merchant account.',
+    sucClass:'merchant',sucTitle:"You're all set!",
+    sucSub:'Your merchant account is ready. Complete onboarding to go live.',
+    sucChecks:[
+      {i:'✓',c:'var(--emerald)',t:'Password encrypted and stored securely'},
+      {i:'✓',c:'var(--emerald)',t:'Two-factor authentication enabled'},
+      {i:'✓',c:'var(--emerald)',t:'Recovery codes saved'},
+      {i:'🚀',c:'var(--violet)',t:'Onboarding starts now — ~15 minutes'},
+    ],
+    sucBtn:'Start Onboarding →',sucRedir:'merchant.payvo.io',sucRC:'rt-merchant',
+  },
+  reset:{
+    env:'Admin',chipText:'Password reset request',
+    label:'Reset your\npassword',sub:'Requested for your Payvo Admin account.',roleStr:'Super Admin',
+    email:'arjun@payvo.io',role:'Super Admin',by:'Self-service reset',platform:'admin.payvo.io',
+    expiry:15*60,
+    steps:[
+      {n:'Set New Password',d:'Choose a strong password'},
+      {n:'Done',            d:'Password updated'}
+    ],
+    flow:['s-pw','s-ok'],
+    pwEye:'Password Reset',pwTtl:'Set a new password',
+    pwSub:'Choose a strong new password for your Payvo Admin account.',
+    sucClass:'reset',sucTitle:'Password updated!',
+    sucSub:'Your new password is active. All other sessions have been signed out.',
+    sucChecks:[
+      {i:'✓',c:'var(--emerald)',t:'New password encrypted and saved'},
+      {i:'✓',c:'var(--emerald)',t:'All previous sessions invalidated'},
+      {i:'✓',c:'var(--emerald)',t:'Confirmation email sent to your inbox'},
+      {i:'📋',c:'var(--text-3)',t:'Reset recorded in the Audit Log'},
+    ],
+    sucBtn:'Back to Sign In →',sucRedir:'admin.payvo.io',sucRC:'rt-admin',
+  }
+};
+
+var ctx='admin',step=0,pwSc=0,expInt=null,cdInt=null;
+
+// ── CONTEXT SWITCH ──
+function sw(key,btn){
+  ctx=key;step=0;pwSc=0;
+  document.querySelectorAll('.d-btn').forEach(function(b){b.classList.remove('on');});
+  btn.classList.add('on');
+  var d=D[key];
+
+  // Left panel
+  document.getElementById('sb-env').textContent=d.env;
+  document.getElementById('invite-chip').querySelector('#chip-text').textContent=d.chipText;
+  document.getElementById('left-label').innerHTML=d.label.replace('\n','<br/>');
+  document.getElementById('left-sub').innerHTML='You have been invited to join Payvo as <strong id="left-role-str" style="color:#fff">'+d.roleStr+'</strong>.';
+  if(key==='reset')document.getElementById('left-sub').textContent='Requested for your Payvo Admin account.';
+  document.getElementById('m-email').textContent=d.email;
+  document.getElementById('m-role').textContent=d.role;
+  document.getElementById('m-by').textContent=d.by;
+  document.getElementById('m-platform').textContent=d.platform;
+
+  // Email in form
+  var em=document.getElementById('f-em');
+  if(em)em.value=d.email;
+
+  // Name row — hide for reset
+  var nr=document.getElementById('name-row');
+  if(nr)nr.style.display=key==='reset'?'none':'grid';
+
+  // Password screen text
+  document.getElementById('pw-eye').textContent=d.pwEye;
+  document.getElementById('pw-ttl').textContent=d.pwTtl;
+  document.getElementById('pw-sub').textContent=d.pwSub;
+
+  // Steps on left
+  renderLeftSteps(0);
+  // Progress bar
+  renderProg(0);
+  // Expiry
+  startExpiry(d.expiry);
+  // Go first screen
+  gs(d.flow[0]);
+}
+
+// ── STEPS ──
+function renderLeftSteps(cur){
+  var d=D[ctx];
+  var el=document.getElementById('left-steps');
+  el.innerHTML=d.steps.map(function(s,i){
+    var state=i<cur?'done':i===cur?'active':'';
+    var icon=i<cur?'✓':String(i+1);
+    return '<div class="ls-item '+state+'">'
+          +'<div class="ls-dot">'+icon+'</div>'
+          +'<div class="ls-text">'
+          +'<div class="ls-name">'+s.n+'</div>'
+          +'<div class="ls-desc">'+s.d+'</div>'
+          +'</div></div>';
+  }).join('');
+}
+
+function renderProg(cur){
+  var d=D[ctx];
+  var el=document.getElementById('prog-bar');
+  var html='';
+  d.steps.forEach(function(s,i){
+    var state=i<cur?'done':i===cur?'active':'';
+    var icon=i<cur?'✓':String(i+1);
+    html+='<div class="pb-step '+state+'"><div class="pb-num">'+icon+'</div><div class="pb-label">'+s.n+'</div></div>';
+    if(i<d.steps.length-1)html+='<div class="pb-line'+(i<cur?' done':'')+'"></div>';
+  });
+  el.innerHTML=html;
+}
+
+function gs(id){
+  document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});
+  var el=document.getElementById(id);
+  if(el)el.classList.add('active');
+  var flow=D[ctx].flow;
+  var idx=flow.indexOf(id);
+  renderLeftSteps(idx);
+  renderProg(idx);
+  if(id==='s-2fa'){
+    clearOTP();
+    document.getElementById('tfa-err').classList.remove('show');
+    var ed=document.getElementById('tfa-email-display');
+    var el=document.getElementById('tfa-email-label');
+    var em=D[ctx].email;
+    if(ed)ed.textContent=em;
+    if(el)el.textContent=em;
+    var rBtn=document.getElementById('resend-btn');
+    var rCool=document.getElementById('resend-cooldown');
+    if(rBtn)rBtn.style.display='inline';
+    if(rCool)rCool.style.display='none';
+    startOtpTimer();
+  }
+  if(id==='s-ok')renderSuccess();
+  var fs=document.querySelector('.form-scroll');
+  if(fs)fs.scrollTop=0;
+}
+
+// ── EXPIRY ──
+function startExpiry(secs){
+  if(expInt)clearInterval(expInt);
+  var r=secs;
+  function tick(){
+    r--;if(r<0)r=0;
+    var m=Math.floor(r/60),s=r%60;
+    var el=document.getElementById('exp-timer');
+    if(el)el.textContent=m+':'+(s<10?'0'+s:s);
+    var dot=document.getElementById('exp-dot');
+    if(dot){
+      dot.className='exp-dot '+(r<60?'r':r<180?'a':'g');
+      if(el)el.style.color=r<60?'#FCA5A5':r<180?'#FCD34D':'#fff';
+    }
+  }
+  tick();expInt=setInterval(tick,1000);
+}
+
+// ── PASSWORD ──
+var rules=[
+  {id:'r-len',test:function(p){return p.length>=12;},     lbl:'12+ characters'},
+  {id:'r-up', test:function(p){return /[A-Z]/.test(p);},  lbl:'Uppercase (A–Z)'},
+  {id:'r-num',test:function(p){return /[0-9]/.test(p);},  lbl:'Number (0–9)'},
+  {id:'r-sp', test:function(p){return /[^A-Za-z0-9]/.test(p);},lbl:'Special (!@#...)'},
+];
+var strC={1:'var(--coral)',2:'var(--amber)',3:'var(--amber)',4:'var(--emerald)'};
+var strL={0:'Enter a password',1:'Weak',2:'Fair',3:'Good',4:'Strong'};
+
+function onPw(pw){
+  pwSc=rules.filter(function(r){return r.test(pw);}).length;
+  rules.forEach(function(r){
+    var el=document.getElementById(r.id);if(!el)return;
+    var p=r.test(pw);
+    el.textContent=(p?'✓ ':'○ ')+r.lbl;
+    el.className='pw-rule'+(p?' pass':'');
+  });
+  [1,2,3,4].forEach(function(n){
+    var el=document.getElementById('b'+n);
+    if(el)el.style.background=n<=pwSc?(strC[pwSc]||'var(--border)'):'var(--border)';
+  });
+  var lbl=document.getElementById('str-lbl');
+  if(lbl){lbl.textContent=strL[pwSc];lbl.style.color=strC[pwSc]||'var(--text-4)';}
+}
+
+function doPw(){
+  var isReset=(D[ctx].flow.length===2);
+  var fn=(document.getElementById('f-fn')?.value||'').trim();
+  var ln=(document.getElementById('f-ln')?.value||'').trim();
+  var pw=(document.getElementById('f-pw')?.value||'');
+  var pc=(document.getElementById('f-pc')?.value||'');
+  var al=document.getElementById('pw-alert');
+  al.classList.remove('show');
+  ['e-fn','e-ln','e-pw','e-pc'].forEach(function(id){var el=document.getElementById(id);if(el)el.classList.remove('show');});
+  ['f-fn','f-ln','f-pw','f-pc'].forEach(function(id){var el=document.getElementById(id);if(el)el.classList.remove('err');});
+  var ok=true;
+  if(!isReset){
+    if(!fn){document.getElementById('e-fn').classList.add('show');document.getElementById('f-fn').classList.add('err');ok=false;}
+    if(!ln){document.getElementById('e-ln').classList.add('show');document.getElementById('f-ln').classList.add('err');ok=false;}
+  }
+  if(pwSc<2){document.getElementById('e-pw').classList.add('show');document.getElementById('f-pw').classList.add('err');ok=false;}
+  if(pw!==pc||!pc){document.getElementById('e-pc').classList.add('show');document.getElementById('f-pc').classList.add('err');ok=false;}
+  if(!ok){al.classList.add('show');return;}
+  var btn=document.querySelector('#s-pw .btn-primary');
+  btn.classList.add('loading');btn.disabled=true;
+  setTimeout(function(){btn.classList.remove('loading');btn.disabled=false;gs(D[ctx].flow[1]);},900);
+}
+
+// ── 2FA ──
+var tfaResendInt = null;
+var tfaCodeTimerInt = null;
+var tfaAttempts = 0;
+
+function start2FA() {
+  // Show email on the 2FA screen
+  var emailDisplay = document.getElementById('tfa-email-display');
+  if (emailDisplay) emailDisplay.textContent = D[ctx].email;
+  // Start code expiry countdown (10 mins)
+  startCodeTimer();
+  // Start resend countdown (30s)
+  startResendCountdown();
+  tfaAttempts = 0;
+}
+
+function startCodeTimer() {
+  if (tfaCodeTimerInt) clearInterval(tfaCodeTimerInt);
+  var secs = 10 * 60;
+  function tick() {
+    secs--; if (secs < 0) secs = 0;
+    var m = Math.floor(secs / 60), s = secs % 60;
+    var el = document.getElementById('tfa-code-timer');
+    if (el) {
+      el.textContent = m + ':' + (s < 10 ? '0' + s : s);
+      el.style.color = secs < 60 ? 'var(--coral)' : 'var(--violet)';
+    }
+    if (secs === 0) clearInterval(tfaCodeTimerInt);
+  }
+  tick();
+  tfaCodeTimerInt = setInterval(tick, 1000);
+}
+
+function startResendCountdown() {
+  if (tfaResendInt) clearInterval(tfaResendInt);
+  var secs = 30;
+  var timerEl = document.getElementById('tfa-resend-timer');
+  var btnEl   = document.getElementById('tfa-resend-btn');
+  if (timerEl) { timerEl.style.display = 'inline'; timerEl.textContent = 'Resend in 0:30'; }
+  if (btnEl)   btnEl.style.display = 'none';
+  tfaResendInt = setInterval(function() {
+    secs--;
+    if (timerEl) timerEl.textContent = 'Resend in 0:' + (secs < 10 ? '0' + secs : secs);
+    if (secs <= 0) {
+      clearInterval(tfaResendInt);
+      if (timerEl) timerEl.style.display = 'none';
+      if (btnEl)   btnEl.style.display   = 'inline';
+    }
+  }, 1000);
+}
+
+function tfaResend() {
+  showToast('New code sent to ' + D[ctx].email);
+  startCodeTimer();
+  startResendCountdown();
+  clearOTP();
+  var errEl = document.getElementById('tfa-err');
+  if (errEl) errEl.classList.remove('show');
+}
+
+function pickApp(el, app) { /* kept for safety, not used */ }
+
+function renderQR(){
+  var g=document.getElementById('qr-grid');if(!g)return;
+  var s=Math.random()*100;
+  var html='';
+  for(var i=0;i<49;i++){
+    var v=(Math.sin(i*1.618+s)*10%1)>0.38?1:0;
+    html+='<div class="qr-cell" style="background:'+(v?'var(--text)':'transparent')+'"></div>';
+  }
+  g.innerHTML=html;
+}
+
+function clearOTP(){document.querySelectorAll('.otp-inp').forEach(function(i){i.value='';i.className='otp-inp';});}
+
+function oi(inp,idx){
+  inp.value=inp.value.replace(/[^0-9]/g,'');
+  var ins=document.querySelectorAll('.otp-inp');
+  if(inp.value&&idx<5)ins[idx+1].focus();
+  var code=Array.from(ins).map(function(i){return i.value;}).join('');
+  if(code.length===6)setTimeout(do2FA,150);
+}
+
+function ok(e,inp,idx){
+  if(e.key==='Backspace'&&!inp.value&&idx>0)document.querySelectorAll('.otp-inp')[idx-1].focus();
+}
+
+function do2FA(){
+  var ins=document.querySelectorAll('.otp-inp');
+  var code=Array.from(ins).map(function(i){return i.value;}).join('');
+  var err=document.getElementById('tfa-err');
+  if(code.length<6)return;
+  var btn=document.querySelector('#s-2fa .btn-primary');
+  btn.classList.add('loading');btn.disabled=true;
+  setTimeout(function(){
+    btn.classList.remove('loading');btn.disabled=false;
+    if(code==='000000'){
+      if(err)err.classList.add('show');
+      ins.forEach(function(i){i.value='';i.classList.add('err');});
+      setTimeout(function(){ins.forEach(function(i){i.classList.remove('err');});},700);
+      ins[0].focus();
+    } else {
+      if(err)err.classList.remove('show');
+      var flow=D[ctx].flow;
+      gs(flow[flow.indexOf('s-2fa')+1]);
+    }
+  },800);
+}
+
+// ── EMAIL OTP TIMER ──
+var otpCountdown=null;
+var resendCountdown=null;
+
+function startOtpTimer(){
+  var secs=600; // 10 minutes
+  if(otpCountdown)clearInterval(otpCountdown);
+  otpCountdown=setInterval(function(){
+    secs--;
+    if(secs<0){clearInterval(otpCountdown);secs=0;}
+    var m=Math.floor(secs/60),s=secs%60;
+    var el=document.getElementById('otp-timer');
+    if(el){
+      el.textContent=m+':'+(s<10?'0'+s:s);
+      el.style.color=secs<60?'var(--coral)':secs<180?'var(--amber)':'var(--text-2)';
+    }
+  },1000);
+}
+
+function resendOTP(){
+  var rBtn=document.getElementById('resend-btn');
+  var rCool=document.getElementById('resend-cooldown');
+  var rTimer=document.getElementById('resend-timer');
+  if(rBtn)rBtn.style.display='none';
+  if(rCool)rCool.style.display='inline';
+  var secs=30;
+  if(resendCountdown)clearInterval(resendCountdown);
+  resendCountdown=setInterval(function(){
+    secs--;
+    if(rTimer)rTimer.textContent='0:'+(secs<10?'0'+secs:secs);
+    if(secs<=0){
+      clearInterval(resendCountdown);
+      if(rCool)rCool.style.display='none';
+      if(rBtn)rBtn.style.display='inline';
+    }
+  },1000);
+  startOtpTimer();
+  showToast('New code sent to '+D[ctx].email);
+}
+
+// ── PROFILE ──
+function doProf(){
+  var btn=document.querySelector('#s-prof .btn-primary');
+  btn.classList.add('loading');btn.disabled=true;
+  setTimeout(function(){btn.classList.remove('loading');btn.disabled=false;gs('s-ok');},800);
+}
+
+// ── SUCCESS ──
+function renderSuccess(){
+  var d=D[ctx];
+  var icon=document.getElementById('suc-icon');
+  if(icon){icon.className='suc-icon '+d.sucClass;icon.textContent='✓';}
+  document.getElementById('suc-title').textContent=d.sucTitle;
+  document.getElementById('suc-sub').textContent=d.sucSub;
+  var lbl=document.getElementById('suc-lbl');if(lbl)lbl.textContent=d.sucBtn;
+  var redir=document.getElementById('suc-redir');
+  if(redir){redir.textContent=d.sucRedir;redir.className='redir-tag '+d.sucRC;}
+  var checks=document.getElementById('suc-checks');
+  if(checks){
+    checks.innerHTML=d.sucChecks.map(function(c){
+      return '<div class="check-item"><span class="ci-icon" style="color:'+c.c+'">'+c.i+'</span><span>'+c.t+'</span></div>';
+    }).join('');
+  }
+  if(cdInt)clearInterval(cdInt);
+  var secs=8;var orig=d.sucBtn;
+  cdInt=setInterval(function(){
+    secs--;
+    var el=document.getElementById('suc-lbl');
+    if(el)el.textContent=orig.replace(' →','')+' ('+secs+'s) →';
+    if(secs<=0){clearInterval(cdInt);if(el)el.textContent=orig;}
+  },1000);
+}
+
+function doLaunch(){
+  if(cdInt)clearInterval(cdInt);
+  showToast('Redirecting to '+D[ctx].sucRedir+'...');
+}
+
+// ── HELPERS ──
+function tPw(id,btn){
+  var el=document.getElementById(id);if(!el)return;
+  el.type=el.type==='password'?'text':'password';
+  btn.textContent=el.type==='password'?'👁':'🙈';
+}
+
+function showToast(msg){
+  var t=document.getElementById('_t');
+  if(!t){
+    t=document.createElement('div');t.id='_t';
+    t.style.cssText='position:fixed;bottom:20px;right:20px;background:var(--text);color:#fff;font-family:"Inter",sans-serif;font-size:12px;font-weight:500;padding:0.55rem 1rem;border-radius:var(--radius);z-index:9999;opacity:0;transition:opacity 0.15s;pointer-events:none;max-width:280px;';
+    document.body.appendChild(t);
+  }
+  t.textContent=msg;t.style.opacity='1';
+  clearTimeout(t._t);t._t=setTimeout(function(){t.style.opacity='0';},2800);
+}
+
+// ── INIT ──
+sw('admin',document.querySelector('.d-btn'));
+</script>
+</body>
+</html>
