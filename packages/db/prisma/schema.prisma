@@ -97,6 +97,7 @@ model Merchant {
   apiKeys               MerchantApiKey[]
   payments              Payment[]
   webhookEndpoints      WebhookEndpoint[]
+  checkoutSessions      CheckoutSession[]
 }
 
 model MerchantUser {
@@ -383,6 +384,10 @@ model Payment {
   vendorFeeFixedCurrency String?          @db.Char(3)
   failureCode            String?
   failureMessage         String?
+  checkoutSessionId      String?
+  checkoutSession        CheckoutSession? @relation(fields: [checkoutSessionId], references: [id], onDelete: Restrict)
+  /// Last status refresh from the vendor (throttles checkout "sync" calls).
+  vendorSyncedAt         DateTime?
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
   attempts               PaymentAttempt[]
@@ -390,6 +395,7 @@ model Payment {
   @@unique([merchantId, mode, idempotencyKey])
   @@unique([vendorId, vendorReference])
   @@index([merchantId, mode, createdAt])
+  @@index([checkoutSessionId])
 }
 
 /// One routing attempt at one vendor (primary, then fallback).
@@ -471,4 +477,44 @@ model WebhookDelivery {
 
   @@index([status, nextAttemptAt])
   @@index([merchantId, createdAt])
+}
+
+// ─── Phase 5: hosted checkout ───
+
+enum CheckoutSessionStatus {
+  open
+  complete
+  expired
+}
+
+/// Hosted checkout session (pay.payvo.io/c/<id>). The unguessable id is the customer's only credential.
+model CheckoutSession {
+  id             String                @id
+  merchantId     String
+  merchant       Merchant              @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  mode           PaymentMode
+  status         CheckoutSessionStatus @default(open)
+  amount         BigInt
+  currency       String                @db.Char(3)
+  country        String                @db.Char(2)
+  reference      String
+  description    String?
+  customerEmail  String?
+  /// Allowed methods; empty = every method available in the country.
+  methods        String[]
+  successUrl     String
+  cancelUrl      String
+  metadata       Json                  @default("{}")
+  idempotencyKey String
+  requestHash    String
+  expiresAt      DateTime
+  completedAt    DateTime?
+  /// The payment that completed the session.
+  paymentId      String?               @unique
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  payments       Payment[]
+
+  @@unique([merchantId, mode, idempotencyKey])
+  @@index([status, expiresAt])
 }

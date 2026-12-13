@@ -77,3 +77,15 @@ export function str(obj: unknown, ...path: string[]): string | undefined {
   }
   return typeof cur === 'string' ? cur : undefined;
 }
+
+export type JsonCallResult = { ok: true; json: unknown; httpStatus: number } | { ok: false; error: string; httpStatus: number | null; json: unknown };
+
+/** A vendor call whose JSON body we need. Errors never include response bodies verbatim. */
+export async function callJson(call: () => Promise<VendorHttpResponse>): Promise<JsonCallResult> {
+  const r = await timedCall(call);
+  if (r.kind === 'network') return { ok: false, error: r.error, httpStatus: null, json: undefined };
+  const json = parseJson(r.res.body);
+  const { status } = r.res;
+  if (status >= 200 && status < 300 && json !== undefined) return { ok: true, json, httpStatus: status };
+  return { ok: false, error: describeStatus(status), httpStatus: status, json };
+}

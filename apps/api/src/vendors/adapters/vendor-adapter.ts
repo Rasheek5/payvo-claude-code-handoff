@@ -1,4 +1,4 @@
-import type { CredentialType, Currency, PaymentMethod, PaymentStatus, VendorAdapterId } from '@payvo/schemas';
+import type { CheckoutAction, CheckoutMethod, CredentialType, Currency, PaymentMethod, PaymentStatus, VendorAdapterId } from '@payvo/schemas';
 
 export interface AdapterCredential {
   type: CredentialType;
@@ -65,6 +65,25 @@ export interface VendorEvent {
   failure: { code: string; message: string } | null;
 }
 
+/** The vendor's current view of a payment. `status: null` = nothing new to apply. */
+export type VendorStatusResult =
+  | { ok: true; status: PaymentStatus | null; failure: { code: string; message: string } | null }
+  | { ok: false; error: string };
+
+export interface CheckoutActionRequest {
+  vendorReference: string;
+  /** Decrypted client secret stored at creation (Stripe), if any. */
+  clientSecret: string | null;
+  method: CheckoutMethod;
+  /** Payvo bank id (CHECKOUT_BANKS) for redirect methods. */
+  bank: string | null;
+  /** Where a redirect method sends the customer back to. */
+  returnUrl: string;
+}
+
+/** `rejected`: the vendor refused this payment (fail it); otherwise the error is temporary. */
+export type CheckoutActionResult = { ok: true; action: CheckoutAction } | { ok: false; error: string; rejected: boolean };
+
 /** One implementation per vendor (docs/04). Refunds and captures arrive with Phase 8. */
 export interface VendorAdapter {
   readonly id: VendorAdapterId;
@@ -74,6 +93,10 @@ export interface VendorAdapter {
   checkCredentials(cred: AdapterCredential): Promise<CredentialCheckResult>;
   /** Creates the payment at the vendor (Stripe PaymentIntent, Razorpay Order). */
   createPayment(cred: AdapterCredential, payment: VendorPaymentRequest): Promise<VendorPaymentResult>;
+  /** What the hosted checkout page must do to complete the payment (Phase 5). */
+  checkoutAction(cred: AdapterCredential, req: CheckoutActionRequest): Promise<CheckoutActionResult>;
+  /** Asks the vendor for the payment's status (checkout "sync", reconciliation). */
+  getStatus(cred: AdapterCredential, vendorReference: string): Promise<VendorStatusResult>;
   verifyWebhookSignature(input: WebhookSignatureInput): boolean;
   /** Null for event types Payvo doesn't act on. Only call after the signature is verified. */
   parseWebhook(rawBody: string, headers: Record<string, string | undefined>): VendorEvent | null;

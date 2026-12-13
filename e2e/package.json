@@ -15,6 +15,7 @@
     "@playwright/test": "^1.66.0",
     "reflect-metadata": "^0.2.2",
     "@payvo/web-admin": "workspace:*",
+    "@payvo/web-checkout": "workspace:*",
     "@payvo/web-merchant": "workspace:*"
   }
 }

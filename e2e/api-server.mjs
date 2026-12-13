@@ -47,6 +47,7 @@ const env = loadEnv({
   COOKIE_SECURE: 'false',
   ADMIN_APP_URL: process.env.ADMIN_APP_URL ?? 'http://localhost:3101',
   MERCHANT_APP_URL: process.env.MERCHANT_APP_URL ?? 'http://localhost:3102',
+  CHECKOUT_APP_URL: process.env.CHECKOUT_APP_URL ?? 'http://localhost:3103',
   // Deliver merchant webhooks quickly so specs don't wait.
   WEBHOOK_POLL_MS: '300',
 });

@@ -35,6 +35,7 @@ export function toPaymentView(p: PaymentRow): PaymentView {
     metadata: p.metadata as Record<string, string>,
     processor: (p.vendor?.adapter as VendorAdapterId | undefined) ?? null,
     failure: p.failureCode ? { code: p.failureCode, message: p.failureMessage ?? '' } : null,
+    checkoutSessionId: p.checkoutSessionId,
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
   };

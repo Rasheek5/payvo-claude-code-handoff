@@ -32,3 +32,13 @@ export function fromMinor(minor: number, currency: Currency): string {
   const s = String(minor).padStart(exp + 1, '0');
   return `${s.slice(0, -exp)}.${s.slice(-exp)}`;
 }
+
+/** Integer minor units -> grouped display amount without the currency ("1,248.00"). */
+export function formatAmount(minor: number, currency: Currency): string {
+  const [int, frac] = fromMinor(minor, currency).split('.');
+  const grouped = int!.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return frac === undefined ? grouped : `${grouped}.${frac}`;
+}
+
+/** "SGD 1,248.00" */
+export const formatMoney = (minor: number, currency: Currency) => `${currency} ${formatAmount(minor, currency)}`;

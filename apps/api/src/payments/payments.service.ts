@@ -24,6 +24,9 @@ import { ADMIN_INCLUDE, toAdminPaymentDetail, toAdminPaymentView, toPaymentView 
 type CreateInput = z.output<typeof createPaymentSchema>;
 const PUBLIC_INCLUDE = { vendor: { select: { adapter: true } } } as const;
 
+/** Whose payment it is: the merchant and the mode of the key (or checkout session). */
+export type PaymentOwner = Pick<MerchantCaller, 'merchantId' | 'mode'>;
+
 export interface CreateResult {
   payment: PaymentView;
   /** True when this Idempotency-Key was seen before and the stored payment is returned. */
@@ -44,12 +47,20 @@ export class PaymentsService {
    * POST /v1/payments. Idempotent per (merchant, mode, Idempotency-Key): a repeat with the same
    * body returns the stored payment without contacting a vendor again; a different body is a 422.
    */
-  async create(caller: MerchantCaller, input: CreateInput, idempotencyKey: string): Promise<CreateResult> {
+  create(caller: MerchantCaller, input: CreateInput, idempotencyKey: string): Promise<CreateResult> {
+    return this.start(caller, input, idempotencyKey);
+  }
+
+  /**
+   * Stores a payment and sends it to its vendors in routing order. Shared by the merchant API and
+   * hosted checkout (which passes its session id and a per-attempt key).
+   */
+  async start(owner: PaymentOwner, input: CreateInput, idempotencyKey: string, checkoutSessionId?: string): Promise<CreateResult> {
     const requestHash = this.crypto.sha256(canonicalJson(input));
-    const existing = await this.findByKey(caller, idempotencyKey);
+    const existing = await this.findByKey(owner, idempotencyKey);
     if (existing) return this.replay(existing, requestHash);
 
-    const route = await this.routing.resolve({ country: input.country, method: input.method, currency: input.currency, mode: caller.mode });
+    const route = await this.routing.resolve({ country: input.country, method: input.method, currency: input.currency, mode: owner.mode });
     if (!route.candidates.length) {
       throw apiError(422, 'ROUTE_UNAVAILABLE', `${input.method} payments in ${input.currency} are not available in ${input.country} right now`);
     }
@@ -59,8 +70,8 @@ export class PaymentsService {
       payment = await this.prisma.payment.create({
         data: {
           id: publicId('pay'),
-          merchantId: caller.merchantId,
-          mode: caller.mode,
+          merchantId: owner.merchantId,
+          mode: owner.mode,
           amount: BigInt(input.amount),
           currency: input.currency,
           country: input.country,
@@ -72,22 +83,23 @@ export class PaymentsService {
           metadata: input.metadata ?? {},
           idempotencyKey,
           requestHash,
+          checkoutSessionId: checkoutSessionId ?? null,
           createdAt: this.clock.now(),
         },
       });
     } catch (e) {
       // A concurrent request with the same key won the insert.
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
-        return this.replay((await this.findByKey(caller, idempotencyKey))!, requestHash);
+        return this.replay((await this.findByKey(owner, idempotencyKey))!, requestHash);
       }
       throw e;
     }
 
     await this.processor.process(payment, route.candidates);
-    return { payment: await this.get(caller, payment.id), replayed: false };
+    return { payment: await this.get(owner, payment.id), replayed: false };
   }
 
-  async get(caller: MerchantCaller, id: string): Promise<PaymentView> {
+  async get(caller: PaymentOwner, id: string): Promise<PaymentView> {
     const p = await this.prisma.payment.findFirst({ where: { id, merchantId: caller.merchantId, mode: caller.mode }, include: PUBLIC_INCLUDE });
     if (!p) throw notFound('Payment');
     return toPaymentView(p);
@@ -124,7 +136,7 @@ export class PaymentsService {
     return toAdminPaymentDetail(p, p.attempts, new Map(vendors.map((v) => [v.id, v.name])));
   }
 
-  private findByKey(caller: MerchantCaller, idempotencyKey: string) {
+  private findByKey(caller: PaymentOwner, idempotencyKey: string) {
     return this.prisma.payment.findUnique({
       where: { merchantId_mode_idempotencyKey: { merchantId: caller.merchantId, mode: caller.mode, idempotencyKey } },
       include: PUBLIC_INCLUDE,

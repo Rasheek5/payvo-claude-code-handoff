@@ -6,12 +6,14 @@ import { VendorHttp, type VendorHttpRequest, type VendorHttpResponse } from './v
 
 class StubHttp extends VendorHttp {
   last?: VendorHttpRequest;
-  constructor(private readonly reply: () => Promise<VendorHttpResponse>) {
+  readonly requests: VendorHttpRequest[] = [];
+  constructor(private readonly reply: (req: VendorHttpRequest) => Promise<VendorHttpResponse>) {
     super();
   }
   request(req: VendorHttpRequest) {
     this.last = req;
-    return this.reply();
+    this.requests.push(req);
+    return this.reply(req);
   }
 }
 const ok = () => Promise.resolve({ status: 200, body: '{}' });
@@ -125,5 +127,65 @@ describe('payments via adapters', () => {
     expect(a.parseWebhook(failed, { 'x-razorpay-event-id': 'ev2' })).toMatchObject({ status: null, failure: { code: 'BAD_REQUEST_ERROR', message: 'UPI declined' } });
     expect(a.parseWebhook(JSON.stringify({ event: 'refund.created' }), { 'x-razorpay-event-id': 'ev3' })).toBeNull();
     expect(a.parseWebhook(captured, {})).toBeNull();
+  });
+});
+
+describe('checkout actions and status', () => {
+  const cred = { type: 'test' as const, keyId: 'rzp_test_1', secret: 's3cret' };
+  const req = { vendorReference: 'order_1', clientSecret: null, method: 'netbanking' as const, bank: 'hdfc', returnUrl: 'https://pay.example/c/cs_1' };
+
+  it('Razorpay opens Checkout for the order with its bank code', async () => {
+    const r = await new RazorpayAdapter(new StubHttp(ok)).checkoutAction(cred, req);
+    expect(r).toEqual({ ok: true, action: { type: 'razorpay', keyId: 'rzp_test_1', orderId: 'order_1', method: 'netbanking', bank: 'HDFC' } });
+    expect(await new RazorpayAdapter(new StubHttp(ok)).checkoutAction(cred, { ...req, method: 'paynow' })).toMatchObject({ ok: false, rejected: true });
+  });
+
+  it('Razorpay status comes from the order payments', async () => {
+    const items = (...xs: object[]) => new StubHttp(() => Promise.resolve({ status: 200, body: JSON.stringify({ items: xs }) }));
+    const a = (http: StubHttp) => new RazorpayAdapter(http).getStatus(cred, 'order_1');
+    expect(await a(items({ status: 'failed', error_code: 'BAD_REQUEST_ERROR', error_description: 'Declined' }, { status: 'captured' }))).toEqual({ ok: true, status: 'succeeded', failure: null });
+    expect(await a(items({ status: 'authorized' }))).toEqual({ ok: true, status: 'processing', failure: null });
+    expect(await a(items({ status: 'failed', error_code: 'BAD_REQUEST_ERROR', error_description: 'Declined' }))).toEqual({
+      ok: true,
+      status: null,
+      failure: { code: 'BAD_REQUEST_ERROR', message: 'Declined' },
+    });
+    const http = items();
+    await a(http);
+    expect(http.requests[0]!.url).toBe('https://api.razorpay.com/v1/orders/order_1/payments');
+  });
+
+  it('Stripe cards hand the client secret to Elements; FPX confirms with the bank and redirects', async () => {
+    const stripeCred = { type: 'test' as const, keyId: 'pk_test_1', secret: 'sk_test_1' };
+    const cards = await new StripeAdapter(new StubHttp(ok)).checkoutAction(stripeCred, { ...req, method: 'cards', clientSecret: 'pi_1_secret' });
+    expect(cards).toEqual({ ok: true, action: { type: 'stripe_card', publishableKey: 'pk_test_1', clientSecret: 'pi_1_secret' } });
+
+    const http = new StubHttp((r) =>
+      Promise.resolve(
+        r.method === 'GET'
+          ? { status: 200, body: JSON.stringify({ status: 'requires_payment_method' }) }
+          : { status: 200, body: JSON.stringify({ status: 'requires_action', next_action: { redirect_to_url: { url: 'https://bank.example/fpx' } } }) },
+      ),
+    );
+    const fpx = await new StripeAdapter(http).checkoutAction(stripeCred, { ...req, vendorReference: 'pi_1', method: 'fpx', bank: 'maybank' });
+    expect(fpx).toEqual({ ok: true, action: { type: 'redirect', url: 'https://bank.example/fpx' } });
+    expect(Object.fromEntries(new URLSearchParams(http.requests[1]!.body as string))).toEqual({
+      'payment_method_data[type]': 'fpx',
+      'payment_method_data[fpx][bank]': 'maybank2u',
+      return_url: 'https://pay.example/c/cs_1',
+    });
+  });
+
+  it('Stripe status maps the intent and its last error', async () => {
+    const http = new StubHttp(() =>
+      Promise.resolve({ status: 200, body: JSON.stringify({ status: 'requires_payment_method', last_payment_error: { code: 'card_declined', message: 'Declined' } }) }),
+    );
+    expect(await new StripeAdapter(http).getStatus({ type: 'test', keyId: 'pk', secret: 'sk' }, 'pi_1')).toEqual({
+      ok: true,
+      status: 'pending',
+      failure: { code: 'card_declined', message: 'Declined' },
+    });
+    const down = new StripeAdapter(new StubHttp(() => Promise.resolve({ status: 503, body: '' })));
+    expect(await down.getStatus({ type: 'test', keyId: 'pk', secret: 'sk' }, 'pi_1')).toMatchObject({ ok: false });
   });
 });

@@ -4,7 +4,7 @@
  */
 import { test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { ADMIN, MERCHANT, adminSignIn, mailCount, otpOf, setupPathOf, waitForMail } from './helpers';
+import { ADMIN, MERCHANT, adminSignIn, createCheckoutSession, seedTestCheckout, mailCount, otpOf, setupPathOf, waitForMail } from './helpers';
 
 const proto = (f: string) => `file://${fileURLToPath(new URL(`../../docs/design/prototypes/${f}`, import.meta.url))}`;
 const shot = (name: string) => ({ path: `screenshots/${name}.png`, fullPage: false, animations: 'disabled' as const });
@@ -156,4 +156,36 @@ test('@visual merchants, payments, webhooks', async ({ page, request }) => {
   await page.goto(`${ADMIN}/merchants`);
   await page.getByRole('button', { name: '+ Invite Merchant' }).click();
   await page.screenshot(shot('app-merchant-invite'));
+});
+
+test('@visual checkout', async ({ page }) => {
+  for (const [label, size] of [['', { width: 1280, height: 860 }], ['-mobile', { width: 390, height: 844 }]] as const) {
+    await page.setViewportSize(size);
+    await page.goto(proto('payvo-checkout.html'));
+    await page.screenshot(shot(`checkout-proto${label}`));
+    await page.getByRole('button', { name: 'Card + 3DS' }).click();
+    await page.screenshot(shot(`checkout-proto-card${label}`));
+  }
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await adminSignIn(page);
+  const key = await seedTestCheckout(page.request);
+  await page.context().clearCookies();
+  const session = await createCheckoutSession(page.request, key, { amount: 124_800, reference: 'ORD-2024-08821', description: 'MacBook Pro 14" + AppleCare' });
+  for (const [label, size] of [['', { width: 1280, height: 860 }], ['-mobile', { width: 390, height: 844 }]] as const) {
+    await page.setViewportSize(size);
+    await page.goto(session.url);
+    await page.screenshot(shot(`checkout-app${label}`));
+    await page.getByRole('button', { name: /Credit \/ Debit Card/ }).click();
+    await page.getByLabel('Card Number').waitFor();
+    await page.screenshot(shot(`checkout-app-card${label}`));
+  }
+  await page.getByLabel('Card Number').fill('4000000000000002');
+  await page.getByLabel('Expiry Date').fill('1234');
+  await page.getByLabel('CVV / CVC').fill('123');
+  await page.getByRole('button', { name: /securely$/ }).click();
+  await page.getByRole('heading', { name: 'Payment failed' }).waitFor();
+  await page.screenshot(shot('checkout-app-failure-mobile'));
+  await page.goto(proto('payvo-checkout.html'));
+  await page.getByRole('button', { name: 'Failure' }).click();
+  await page.screenshot(shot('checkout-proto-failure-mobile'));
 });

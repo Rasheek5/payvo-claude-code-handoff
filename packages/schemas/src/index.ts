@@ -11,3 +11,4 @@ export * from './routing.js';
 export * from './payments.js';
 export * from './merchants.js';
 export * from './webhooks.js';
+export * from './checkout.js';

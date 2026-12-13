@@ -22,7 +22,7 @@ The key decides the merchant and the **mode**: test keys only use vendors' `test
 - 422 `ROUTE_UNAVAILABLE`: no usable route (method switched off, no rule, or no active vendor with a credential for this mode and a fee schedule). Nothing is stored.
 - 401 `INVALID_API_KEY`: missing, unknown or revoked key, or a live key of a merchant that isn't approved.
 
-`Payment` object: `{id: "pay_…", object: "payment", mode, amount, currency, country, method, status, reference, description, customerEmail, returnUrl, metadata, processor: "stripe"|"razorpay"|null, failure: {code, message}|null, createdAt, updatedAt}`. Vendor costs, vendor ids and client secrets are never in it.
+`Payment` object: `{id: "pay_…", object: "payment", mode, amount, currency, country, method, status, reference, description, customerEmail, returnUrl, metadata, processor: "stripe"|"razorpay"|"simulator"|null, failure: {code, message}|null, checkoutSessionId, createdAt, updatedAt}`. Vendor costs, vendor ids and client secrets are never in it.
 
 ### Status machine (`packages/schemas/src/payments.ts`)
 `created → pending | processing | succeeded | failed` · `pending → processing | succeeded | failed | canceled` · `processing → succeeded | failed`. `succeeded`, `failed` and `canceled` are final. All changes go through `PaymentTransitions`, which compares-and-sets the current status, so a late or out-of-order vendor event can't move a payment backwards.

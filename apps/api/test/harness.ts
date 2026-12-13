@@ -17,6 +17,7 @@ import { MemorySessionStore, SessionStore } from '../src/session/session.store.j
 import type { HttpRequest, HttpResponse } from '../src/common/http-client.js';
 import { VendorHttp, type VendorHttpRequest, type VendorHttpResponse } from '../src/vendors/adapters/vendor-http.js';
 import { HealthCheckScheduler } from '../src/vendors/health-check-scheduler.js';
+import { CheckoutService } from '../src/checkout/checkout.service.js';
 import { WebhookDispatcher } from '../src/webhooks/webhook-dispatcher.js';
 import { WebhookHttp } from '../src/webhooks/webhook-http.js';
 
@@ -111,6 +112,7 @@ export async function startApp() {
     webhookHttp,
     dispatcher: app.get(WebhookDispatcher),
     healthChecks: app.get(HealthCheckScheduler),
+    checkout: app.get(CheckoutService),
     /** JSON request helper; pass `cookie` to act as a signed-in user. */
     async req(
       method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',

@@ -7,16 +7,33 @@ import { paymentMethodSchema, type PaymentMethod } from './payment-methods.js';
  * Vendor integrations are code adapters (ADR-001, Phase 3 decision). A vendor record must name
  * one; the adapter fixes the API base URL so credentials are only ever sent to the real vendor.
  */
-export const VENDOR_ADAPTERS = ['stripe', 'razorpay'] as const;
+/** `simulator` is Payvo's built-in test processor: test mode only, no network, every outcome on demand. */
+export const VENDOR_ADAPTERS = ['stripe', 'razorpay', 'simulator'] as const;
 export type VendorAdapterId = (typeof VENDOR_ADAPTERS)[number];
 export const vendorAdapterSchema = z.enum(VENDOR_ADAPTERS);
 
 export const VENDOR_ADAPTER_INFO: Record<
   VendorAdapterId,
-  { name: string; baseUrl: string; keyIdLabel: string; secretLabel: string; methods: readonly PaymentMethod[] }
+  {
+    name: string;
+    baseUrl: string;
+    keyIdLabel: string;
+    secretLabel: string;
+    methods: readonly PaymentMethod[];
+    /** Refuses live credentials, so it can never take real payments. */
+    testOnly: boolean;
+  }
 > = {
-  stripe: { name: 'Stripe', baseUrl: 'https://api.stripe.com', keyIdLabel: 'Publishable key', secretLabel: 'Secret key', methods: ['cards', 'paynow', 'fpx'] },
-  razorpay: { name: 'Razorpay', baseUrl: 'https://api.razorpay.com', keyIdLabel: 'Key ID', secretLabel: 'Key secret', methods: ['cards', 'upi', 'netbanking', 'nach'] },
+  stripe: { name: 'Stripe', baseUrl: 'https://api.stripe.com', keyIdLabel: 'Publishable key', secretLabel: 'Secret key', methods: ['cards', 'paynow', 'fpx'], testOnly: false },
+  razorpay: { name: 'Razorpay', baseUrl: 'https://api.razorpay.com', keyIdLabel: 'Key ID', secretLabel: 'Key secret', methods: ['cards', 'upi', 'netbanking', 'nach'], testOnly: false },
+  simulator: {
+    name: 'Payvo Test Processor',
+    baseUrl: 'Built in (no network calls)',
+    keyIdLabel: 'Key ID',
+    secretLabel: 'Secret',
+    methods: ['cards', 'paynow', 'upi', 'netbanking', 'fpx'],
+    testOnly: true,
+  },
 };
 
 /** DRAFT: being set up, never routed to. ACTIVE: routable (needs an active credential). PAUSED: temporarily not routed. */

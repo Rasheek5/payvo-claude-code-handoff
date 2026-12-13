@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ApiKeysModule } from './api-keys/api-keys.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CheckoutModule } from './checkout/checkout.module.js';
 import { CoreModule } from './core/core.module.js';
 import { HealthController } from './health.controller.js';
 import { MerchantsModule } from './merchants/merchants.module.js';
@@ -23,6 +24,7 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
     RoutingModule,
     WebhooksModule,
     PaymentsModule,
+    CheckoutModule,
   ],
   controllers: [HealthController],
 })

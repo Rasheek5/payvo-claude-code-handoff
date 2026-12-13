@@ -1,8 +1,6 @@
 import {
   COUNTRY_FLAGS,
-  fromMinor,
   type Country,
-  type Currency,
   type DeliveryStatus,
   type MerchantStatus,
   type PaymentStatus,
@@ -38,12 +36,8 @@ export const DELIVERY_STATUS: Record<DeliveryStatus, BadgeStyle> = {
   failed: { label: 'Failed', badge: 'b-red' },
 };
 
-/** "SGD 1,299.00" from minor units (exact string math, no floats). */
-export function formatMoney(minor: number, currency: Currency): string {
-  const [int, frac] = fromMinor(minor, currency).split('.');
-  const grouped = int!.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return `${currency} ${frac === undefined ? grouped : `${grouped}.${frac}`}`;
-}
+/** "SGD 1,299.00" from minor units (exact string math, no floats). Shared with checkout. */
+export { formatMoney } from '@payvo/schemas';
 
 /** "🇸🇬 SG" */
 export const countryTag = (c: Country) => `${COUNTRY_FLAGS[c]} ${c}`;

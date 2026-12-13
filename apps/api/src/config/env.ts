@@ -14,6 +14,8 @@ export const envSchema = z
     EMAIL_FROM: z.string().default('Payvo <no-reply@payvo.io>'),
     ADMIN_APP_URL: z.url().default('http://localhost:3001'),
     MERCHANT_APP_URL: z.url().default('http://localhost:3002'),
+    /** Hosted checkout (pay.payvo.io); session URLs are built from it. */
+    CHECKOUT_APP_URL: z.url().default('http://localhost:3003'),
     COOKIE_SECURE: bool.default(true),
     /** Set when running behind a load balancer so req.ip is the client IP. */
     TRUST_PROXY: bool.default(false),

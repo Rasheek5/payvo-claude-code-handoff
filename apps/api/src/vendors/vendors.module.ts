@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AdapterRegistry } from './adapters/adapter-registry.js';
 import { RazorpayAdapter } from './adapters/razorpay.adapter.js';
+import { SimulatorAdapter } from './adapters/simulator.adapter.js';
 import { StripeAdapter } from './adapters/stripe.adapter.js';
 import { FetchVendorHttp, VendorHttp } from './adapters/vendor-http.js';
 import { HealthCheckScheduler } from './health-check-scheduler.js';
@@ -19,6 +20,7 @@ import { VendorsService } from './vendors.service.js';
     AdapterRegistry,
     StripeAdapter,
     RazorpayAdapter,
+    SimulatorAdapter,
     { provide: VendorHttp, useClass: FetchVendorHttp },
   ],
   exports: [AdapterRegistry, VendorSecrets],

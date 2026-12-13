@@ -14,5 +14,6 @@ import { VendorWebhooksService } from './vendor-webhooks.service.js';
   imports: [MerchantsModule, RoutingModule, VendorsModule, WebhooksModule],
   controllers: [PublicPaymentsController, AdminPaymentsController, VendorWebhooksController],
   providers: [PaymentsService, PaymentProcessor, PaymentTransitions, VendorWebhooksService, MerchantKeyGuard],
+  exports: [PaymentsService, PaymentTransitions, MerchantKeyGuard],
 })
 export class PaymentsModule {}

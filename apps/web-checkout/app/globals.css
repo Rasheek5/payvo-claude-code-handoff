@@ -1,0 +1,7 @@
+@import '@payvo/tokens/tokens.css';
+@import './checkout.css';
+
+:root {
+  --font-sans: var(--font-inter), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-jbm), ui-monospace, SFMono-Regular, Menlo, monospace;
+}

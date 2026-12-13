@@ -113,3 +113,11 @@ AWS **ap-southeast-1 (Singapore)**: ECS Fargate (or Fly.io to start), RDS Postgr
 - **Routing now requires a fee schedule** for the method (`VENDOR_NO_FEE`), so every payment's cost is known.
 - **Scheduled vendor health checks** run on the same in-process job runner (`HealthCheckScheduler`, every `VENDOR_HEALTH_INTERVAL_MINUTES`).
 - **Merchants and Webhooks screens:** no prototype exists for the Webhooks screen or for the merchant Payments/Webhooks tabs; they reuse the admin prototype's table, filter-pill and tab patterns. The Merchants list and detail header follow `payvo-admin-v3.html`; columns and tabs that need Phase 6–7 data (plan, volume, KYC, bank accounts) are left out until then.
+
+## Implementation notes (added during Phase 5, 2026-12-13)
+- **Hosted checkout is its own Next.js app** (`apps/web-checkout`, pay.payvo.io), with no login: the unguessable `cs_` session id is the capability. It talks to the API through the same same-origin `/api` proxy as the other apps.
+- **Card data never reaches Payvo (PCI DSS SAQ A).** Cards are entered in the processor's own fields or window (Stripe Elements, with Stripe running 3-D Secure; Razorpay Checkout for UPI, cards and net banking), and bank logins happen on the bank's site (FPX redirect). The API schemas reject unknown fields, so card data can't be posted by mistake. The prototype's card form and 3-D Secure screen are used only with the Payvo Test Processor.
+- **Payvo Test Processor** (`simulator` adapter): a built-in, test-mode-only vendor with no network calls, so sandboxes, previews and E2E can run end to end without vendor keys. It goes through the same routing, fee snapshot, state machine and outbox as a real vendor.
+- **Each checkout attempt is a normal Payment** created through `PaymentsService.start` (shared with `POST /v1/payments`). The first success completes the session, in the same transaction as the payment's status change.
+- **Prototype deviations**, honest copy over demo copy: no "PCI DSS Level 1" badge (Payvo has no such attestation yet), no fake UPI name verification, UPI app buttons or PayNow UEN block, no save-card option, eGIRO/NACH hidden until Phase 8, a test-mode strip in test sessions, and the demo bar and device switcher removed.
+

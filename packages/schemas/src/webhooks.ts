@@ -2,7 +2,14 @@ import { z } from 'zod';
 import { paymentModeSchema, type PaymentMode } from './payments.js';
 
 /** Events Payvo sends to merchant webhook endpoints. */
-export const WEBHOOK_EVENT_TYPES = ['payment.processing', 'payment.succeeded', 'payment.failed', 'payment.canceled'] as const;
+export const WEBHOOK_EVENT_TYPES = [
+  'payment.processing',
+  'payment.succeeded',
+  'payment.failed',
+  'payment.canceled',
+  'checkout.session.completed',
+  'checkout.session.expired',
+] as const;
 export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];
 
 /** Seconds after the previous attempt; one entry per retry. After the last, the delivery is failed. */

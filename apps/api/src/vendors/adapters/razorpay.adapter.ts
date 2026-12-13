@@ -1,12 +1,35 @@
 import { Injectable } from '@nestjs/common';
 import { VENDOR_ADAPTER_INFO, type PaymentStatus } from '@payvo/schemas';
-import { createPaymentCall, parseJson, str, timedCheck } from './check.js';
+import { callJson, createPaymentCall, parseJson, str, timedCheck } from './check.js';
 import { hmacSha256Hex, safeEqualHex } from '../../common/hmac.js';
-import type { AdapterCredential, VendorAdapter, VendorEvent, VendorPaymentRequest, WebhookSignatureInput } from './vendor-adapter.js';
+import type {
+  AdapterCredential,
+  CheckoutActionRequest,
+  CheckoutActionResult,
+  VendorAdapter,
+  VendorEvent,
+  VendorPaymentRequest,
+  VendorStatusResult,
+  WebhookSignatureInput,
+} from './vendor-adapter.js';
 import { VendorHttp } from './vendor-http.js';
 
 /** Razorpay `receipt` is limited to 40 characters. */
 const RECEIPT_MAX = 40;
+
+/** Payvo net banking bank ids (CHECKOUT_BANKS.netbanking) -> Razorpay bank codes. */
+const NETBANKING_BANK: Record<string, string> = {
+  hdfc: 'HDFC',
+  icici: 'ICIC',
+  sbi: 'SBIN',
+  axis: 'UTIB',
+  kotak: 'KKBK',
+  yes: 'YESB',
+  pnb: 'PUNB_R',
+  bob: 'BARB_R',
+  canara: 'CNRB',
+  idfc: 'IDFB',
+};
 
 /** Event -> Payvo status. payment.failed is one failed attempt on an order that stays payable. */
 const EVENT_STATUS: Record<string, PaymentStatus | null> = {
@@ -54,6 +77,30 @@ export class RazorpayAdapter implements VendorAdapter {
       },
       (json) => str(json, 'error', 'description'),
     );
+  }
+
+  /** The page opens Razorpay Checkout for the order (Razorpay collects UPI/card/bank details). */
+  async checkoutAction(cred: AdapterCredential, req: CheckoutActionRequest): Promise<CheckoutActionResult> {
+    if (req.method !== 'upi' && req.method !== 'cards' && req.method !== 'netbanking') {
+      return { ok: false, error: `Razorpay checkout does not support ${req.method}`, rejected: true };
+    }
+    const bank = req.method === 'netbanking' && req.bank ? (NETBANKING_BANK[req.bank] ?? null) : null;
+    return { ok: true, action: { type: 'razorpay', keyId: cred.keyId, orderId: req.vendorReference, method: req.method, bank } };
+  }
+
+  /** Order payments: captured = succeeded, authorized = processing, otherwise still payable. */
+  async getStatus(cred: AdapterCredential, orderId: string): Promise<VendorStatusResult> {
+    const r = await callJson(() =>
+      this.http.request({ method: 'GET', url: `${this.base}/v1/orders/${encodeURIComponent(orderId)}/payments`, headers: { authorization: this.auth(cred) } }),
+    );
+    if (!r.ok) return { ok: false, error: r.error };
+    const items = (r.json as { items?: unknown[] }).items ?? [];
+    const statuses = items.map((i) => str(i, 'status'));
+    if (statuses.includes('captured')) return { ok: true, status: 'succeeded', failure: null };
+    if (statuses.includes('authorized')) return { ok: true, status: 'processing', failure: null };
+    const failed = items.find((i) => str(i, 'status') === 'failed');
+    const code = failed ? str(failed, 'error_code') : undefined;
+    return { ok: true, status: null, failure: code ? { code, message: str(failed, 'error_description') ?? 'The payment attempt failed' } : null };
   }
 
   /** `X-Razorpay-Signature: <hex hmac of the raw body>`. */

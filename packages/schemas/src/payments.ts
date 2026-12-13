@@ -86,6 +86,8 @@ export interface PaymentView {
   /** Processor that handled it, e.g. "stripe". Null until routed. */
   processor: string | null;
   failure: { code: string; message: string } | null;
+  /** Set when the payment was made in a hosted checkout session. */
+  checkoutSessionId: string | null;
   createdAt: string;
   updatedAt: string;
 }

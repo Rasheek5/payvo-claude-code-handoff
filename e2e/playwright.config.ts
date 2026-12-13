@@ -25,5 +25,11 @@ export default defineConfig({
       env: { API_URL: API, APP_HOST: 'merchant.payvo.io' },
       reuseExistingServer: false,
     },
+    {
+      command: 'pnpm --filter @payvo/web-checkout exec next start -p 3103',
+      url: 'http://localhost:3103/',
+      env: { API_URL: API },
+      reuseExistingServer: false,
+    },
   ],
 });

@@ -1,7 +1,9 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 export const ADMIN = 'http://localhost:3101';
 export const MERCHANT = 'http://localhost:3102';
+export const CHECKOUT = 'http://localhost:3103';
+export const API = 'http://127.0.0.1:4100';
 export const ROOT = { email: 'root@payvo.io', password: 'Correct-Horse9!' };
 export const SUPPORT = { email: 'support@payvo.io', password: 'Correct-Horse9!' };
 
@@ -58,4 +60,38 @@ export async function adminSignOut(page: Page) {
   await page.locator('.sidebar-footer').getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(`${ADMIN}/login`);
+}
+
+export const SHOP = 'https://shop.example';
+
+/**
+ * Hosted checkout in Malaysia through the built-in test processor, plus a merchant with a test
+ * key (returned). Needs an admin session on `api`.
+ */
+export async function seedTestCheckout(api: APIRequestContext): Promise<string> {
+  const call = async (path: string, data: object, method: 'post' | 'put' | 'patch' = 'post') => {
+    const res = await api[method](`${ADMIN}/api${path}`, { data });
+    expect(res.ok(), `${method} ${path}: ${await res.text()}`).toBe(true);
+    return res.json();
+  };
+  const vendor = await call('/admin/vendors', { name: 'Payvo Test MY', slug: 'payvo-test-my', adapter: 'simulator', countries: ['MY'], methods: ['cards', 'fpx'] });
+  await call(`/admin/vendors/${vendor.id}/credentials`, { label: 'Test', type: 'test', keyId: 'sim_e2e', secret: 'sim_secret_e2e' });
+  await call(`/admin/vendors/${vendor.id}/fees`, { fees: ['cards', 'fpx'].map((method) => ({ method, percent: '1.5', fixed: '0', currency: 'MYR' })) }, 'put');
+  await call(`/admin/vendors/${vendor.id}`, { status: 'ACTIVE' }, 'patch');
+  for (const method of ['cards', 'fpx']) {
+    await call('/admin/routing/rules', { country: 'MY', method, currency: 'MYR', primaryVendorId: vendor.id, fallbackVendorId: null });
+    await call('/admin/payment-methods', { country: 'MY', method, enabled: true }, 'put');
+  }
+  const { merchantId } = await call('/admin/merchants/invites', { email: 'pay@kopi-kl.my', legalName: 'Kopi KL Sdn Bhd', country: 'MY' });
+  return (await call(`/admin/merchants/${merchantId}/api-keys`, { label: 'Checkout', mode: 'test' })).secret;
+}
+
+/** What a merchant's server does: create a session, then send the customer to its URL. */
+export async function createCheckoutSession(api: APIRequestContext, merchantKey: string, body: object = {}) {
+  const res = await api.post(`${API}/v1/checkout/sessions`, {
+    headers: { authorization: `Bearer ${merchantKey}`, 'idempotency-key': `e2e-${Date.now()}-${Math.random()}` },
+    data: { amount: 4_590, currency: 'MYR', country: 'MY', reference: 'KL-1042', description: 'Flat white ×3', successUrl: `${SHOP}/thanks`, cancelUrl: `${SHOP}/cart`, ...body },
+  });
+  expect(res.status(), await res.text()).toBe(201);
+  return (await res.json()) as { id: string; url: string };
 }

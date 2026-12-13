@@ -83,6 +83,8 @@ export function AddCredentialModal({
                     name="cred-type"
                     value={t}
                     checked={type === t}
+                    // The built-in test processor never takes live credentials.
+                    disabled={t === 'live' && info.testOnly}
                     onChange={() => setType(t)}
                   />
                   {TYPE_LABEL[t]}

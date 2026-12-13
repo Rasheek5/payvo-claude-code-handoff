@@ -29,6 +29,12 @@ export class VendorSecrets {
     return cred ? { id: cred.id, credential: this.open(cred) } : null;
   }
 
+  /** A specific credential (the one that accepted a payment), even if revoked since: in-flight payments still need it. */
+  async credentialById(id: string): Promise<AdapterCredential | null> {
+    const cred = await this.prisma.vendorCredential.findUnique({ where: { id } });
+    return cred ? this.open(cred) : null;
+  }
+
   open(cred: { id: string; type: AdapterCredential['type']; keyId: string; encryptedSecret: string }): AdapterCredential {
     return { type: cred.type, keyId: cred.keyId, secret: this.box.open(cred.encryptedSecret, credentialSecretContext(cred.id, 'secret')) };
   }
