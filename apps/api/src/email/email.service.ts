@@ -42,6 +42,10 @@ export class EmailService {
     return this.deliver(to, 'password-reset', t.passwordResetEmail(this.setupLink(realm, token), SETUP_TOKEN_TTL_SECONDS.reset / 60));
   }
 
+  sendPasswordChanged(to: string) {
+    return this.deliver(to, 'password-changed', t.passwordChangedEmail());
+  }
+
   private async deliver(to: string, template: string, r: t.Rendered): Promise<void> {
     try {
       await this.transport.send({ to, template, ...r });

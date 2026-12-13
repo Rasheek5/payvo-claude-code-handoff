@@ -9,3 +9,9 @@ coverage
 packages/db/src/generated
 *.log
 .DS_Store
+
+next-env.d.ts
+*.tsbuildinfo
+screenshots/
+test-results/
+playwright-report/

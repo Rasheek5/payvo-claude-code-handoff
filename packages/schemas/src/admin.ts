@@ -1,10 +1,8 @@
 import { z } from 'zod';
 import { emailSchema } from './auth.js';
 import { adminRoleSchema } from './rbac.js';
+import { countrySchema } from './common.js';
 
-/** Launch countries (docs/01). */
-export const countrySchema = z.enum(['SG', 'IN', 'MY', 'ID', 'TH', 'PH', 'VN']);
-export type Country = z.infer<typeof countrySchema>;
 
 export const adminInviteBodySchema = z.object({
   email: emailSchema,

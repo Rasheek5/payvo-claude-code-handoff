@@ -42,6 +42,8 @@ export async function startApp() {
     NODE_ENV: 'test',
     DATABASE_URL: `postgresql://postgres:postgres@${server.getServerConn()}/postgres?sslmode=disable`,
     APP_SECRET: 'test-secret-test-secret-test-secret-123',
+    // PGlite is single-session: one pooled connection avoids cross-connection interleaving.
+    DATABASE_POOL_MAX: '1',
     COOKIE_SECURE: 'false',
   });
   const email = new MemoryEmailTransport();

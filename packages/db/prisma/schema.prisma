@@ -2,9 +2,9 @@
 // Conventions: ids are cuid strings; money (later phases) is BIGINT minor units + ISO currency.
 
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "esm"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
   importFileExtension = "js"
 }
 
@@ -20,9 +20,9 @@ enum Realm {
 enum AdminRole {
   SUPER_ADMIN
   OPERATIONS
-  FINANCE    // placeholder role (ADR-001)
+  FINANCE // placeholder role (ADR-001)
   COMPLIANCE // placeholder role (ADR-001)
-  SUPPORT    // placeholder role (ADR-001)
+  SUPPORT // placeholder role (ADR-001)
 }
 
 enum UserStatus {
@@ -77,14 +77,17 @@ model AdminUser {
 }
 
 model Merchant {
-  id             String         @id @default(cuid())
-  legalName      String
-  country        String         @db.Char(2) // ISO 3166-1 alpha-2
-  status         MerchantStatus @default(INVITED)
-  onboardingStep Int            @default(1)
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
-  users          MerchantUser[]
+  id                    String         @id @default(cuid())
+  legalName             String
+  country               String         @db.Char(2) // ISO 3166-1 alpha-2
+  status                MerchantStatus @default(INVITED)
+  onboardingStep        Int            @default(1)
+  /// From the setup profile step. Values: MONTHLY_VOLUMES / REFERRAL_SOURCES in @payvo/schemas.
+  expectedMonthlyVolume String?
+  referralSource        String?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  users                 MerchantUser[]
 }
 
 model MerchantUser {

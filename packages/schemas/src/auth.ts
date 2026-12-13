@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { countrySchema } from './common.js';
 
 /** Auth timings — CLAUDE.md / docs/05. Shared by API and UI (countdowns). */
 export const OTP_LENGTH = 6;
@@ -70,11 +71,43 @@ export const loginBodySchema = z.object({ email, password: z.string().min(1).max
 export const otpVerifyBodySchema = z.object({ challengeId: z.string().min(1), code: otpCodeSchema });
 export const otpResendBodySchema = z.object({ challengeId: z.string().min(1) });
 export const forgotBodySchema = z.object({ email });
-export const setupPasswordBodySchema = z.object({ password: passwordSchema });
+const name = z.string().trim().min(1, 'Required').max(60);
+/** Names are required for invites (validated server-side by token type), ignored for resets. */
+export const setupPasswordBodySchema = z.object({
+  password: passwordSchema,
+  firstName: name.optional(),
+  lastName: name.optional(),
+});
+
+/** Merchant profile step (payvo-setup.html). */
+export const MONTHLY_VOLUMES = ['UNDER_10K', '10K_100K', '100K_500K', '500K_1M', 'OVER_1M'] as const;
+export const MONTHLY_VOLUME_LABELS: Record<(typeof MONTHLY_VOLUMES)[number], string> = {
+  UNDER_10K: 'Under $10K',
+  '10K_100K': '$10K–$100K',
+  '100K_500K': '$100K–$500K',
+  '500K_1M': '$500K–$1M',
+  OVER_1M: 'Over $1M',
+};
+export const REFERRAL_SOURCES = ['PARTNER', 'SEARCH', 'LINKEDIN', 'EVENT', 'WORD_OF_MOUTH', 'OTHER'] as const;
+export const REFERRAL_SOURCE_LABELS: Record<(typeof REFERRAL_SOURCES)[number], string> = {
+  PARTNER: 'Partner referral',
+  SEARCH: 'Google search',
+  LINKEDIN: 'LinkedIn',
+  EVENT: 'Conference / event',
+  WORD_OF_MOUTH: 'Word of mouth',
+  OTHER: 'Other',
+};
+
+const optionalText = (max: number) =>
+  z.string().trim().max(max).optional().transform((v) => (v ? v : undefined));
+
 export const setupProfileBodySchema = z.object({
-  fullName: z.string().trim().min(1).max(120),
-  jobTitle: z.string().trim().max(120).optional(),
-  phone: z.string().trim().max(32).optional(),
+  phone: optionalText(32),
+  jobTitle: optionalText(120),
+  legalName: z.string().trim().min(1, 'Required').max(200),
+  country: countrySchema,
+  monthlyVolume: z.enum(MONTHLY_VOLUMES),
+  referralSource: z.enum(REFERRAL_SOURCES).optional(),
 });
 
 export type LoginBody = z.infer<typeof loginBodySchema>;

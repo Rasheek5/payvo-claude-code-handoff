@@ -7,6 +7,8 @@ export const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     API_PORT: z.coerce.number().int().default(4000),
     DATABASE_URL: z.string().min(1),
+    /** Max Postgres connections in this process's pool (pg default: 10). Tests use 1. */
+    DATABASE_POOL_MAX: z.coerce.number().int().positive().optional(),
     REDIS_URL: z.string().default('redis://localhost:6379'),
     SMTP_URL: z.string().default('smtp://localhost:1025'),
     EMAIL_FROM: z.string().default('Payvo <no-reply@payvo.io>'),

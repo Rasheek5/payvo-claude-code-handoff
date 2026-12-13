@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import type { SetupToken } from '@payvo/db';
-import { SETUP_STEPS, type SetupProfileBody, type SetupStep } from '@payvo/schemas';
+import { ADMIN_ROLE_LABELS, SETUP_STEPS, type SetupPasswordBody, type SetupProfileBody, type SetupStep } from '@payvo/schemas';
 import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import { apiError } from '../common/errors.js';
 import type { RequestMeta } from '../common/request-meta.js';
 import { CryptoService } from '../crypto/crypto.service.js';
+import { EmailService } from '../email/email.service.js';
 import { PrismaService, type Db } from '../prisma/prisma.service.js';
 import { SessionService } from '../session/session.service.js';
 import { publicUser, UsersService, type AuthUser } from '../users/users.service.js';
@@ -28,6 +29,7 @@ export class SetupService {
     private readonly otp: OtpService,
     private readonly sessions: SessionService,
     private readonly audit: AuditService,
+    private readonly email: EmailService,
     private readonly clock: Clock,
   ) {}
 
@@ -51,20 +53,36 @@ export class SetupService {
         });
       }
     }
+    const merchant = user.merchantId
+      ? await this.prisma.merchant.findUnique({ where: { id: user.merchantId }, select: { legalName: true, country: true } })
+      : null;
     return {
       type: token.type,
       realm: token.realm,
       email: user.email,
+      fullName: user.fullName,
+      /** Admin: role label. Merchant: their role on the account. */
+      role: user.role ? ADMIN_ROLE_LABELS[user.role] : 'Account Owner',
+      invitedBy: await this.invitedBy(token),
+      merchant,
       steps: SETUP_STEPS[token.type],
       currentStep: this.currentStep(token),
       expiresAt: token.expiresAt.toISOString(),
     };
   }
 
-  async setPassword(rawToken: string, password: string, reply: FastifyReply, meta: RequestMeta) {
+  async setPassword(rawToken: string, body: SetupPasswordBody, meta: RequestMeta) {
     const { token, user } = await this.load(rawToken);
     if (token.emailVerifiedAt) throw apiError(409, 'SETUP_STEP_ORDER', 'Password is already set for this invite.');
-    const passwordHash = await this.crypto.hashPassword(password);
+    if (token.type !== 'reset' && (!body.firstName || !body.lastName)) {
+      throw apiError(400, 'VALIDATION_FAILED', 'Request validation failed', {
+        issues: [
+          ...(body.firstName ? [] : [{ path: 'firstName', message: 'Required' }]),
+          ...(body.lastName ? [] : [{ path: 'lastName', message: 'Required' }]),
+        ],
+      });
+    }
+    const passwordHash = await this.crypto.hashPassword(body.password);
     const now = this.clock.now();
 
     if (token.type === 'reset') {
@@ -74,11 +92,13 @@ export class SetupService {
         await this.audit.record({ actor: actorFor(user), action: 'auth.password_reset', meta }, tx);
       });
       await this.sessions.revokeAll(token.realm, user.id);
+      // Best effort: the reset already succeeded, so a mail failure must not surface as an error.
+      await this.email.sendPasswordChanged(user.email).catch(() => undefined);
       return { next: 'ok' as const };
     }
 
     await this.prisma.$transaction(async (tx) => {
-      await this.users.update(token.realm, user.id, { passwordHash }, tx);
+      await this.users.update(token.realm, user.id, { passwordHash, fullName: `${body.firstName} ${body.lastName}` }, tx);
       await tx.setupToken.update({ where: { id: token.id }, data: { passwordSetAt: now } });
     });
     const otp = await this.otp.issue({ realm: token.realm, purpose: 'SETUP', setupTokenId: token.id }, user.id, user.email);
@@ -124,19 +144,30 @@ export class SetupService {
     const now = this.clock.now();
     await this.prisma.$transaction(async (tx) => {
       await this.markUsed(token, tx);
-      await this.users.update(
-        'merchant',
-        user.id,
-        { fullName: body.fullName, jobTitle: body.jobTitle ?? null, phone: body.phone ?? null, status: 'ACTIVE', lastLoginAt: now },
-        tx,
-      );
+      await this.users.update('merchant', user.id, { jobTitle: body.jobTitle ?? null, phone: body.phone ?? null, status: 'ACTIVE', lastLoginAt: now }, tx);
+      await tx.merchant.update({
+        where: { id: user.merchantId! },
+        data: {
+          legalName: body.legalName,
+          country: body.country,
+          expectedMonthlyVolume: body.monthlyVolume,
+          referralSource: body.referralSource ?? null,
+        },
+      });
       await this.audit.record(
         { actor: actorFor(user), action: 'merchant_user.setup_completed', entityType: 'MerchantUser', entityId: user.id, after: { status: 'ACTIVE' }, meta },
         tx,
       );
     });
     await this.sessions.start(reply, 'merchant', user.id, meta);
-    return { next: 'ok' as const, user: publicUser({ ...user, fullName: body.fullName, status: 'ACTIVE' }) };
+    return { next: 'ok' as const, user: publicUser({ ...user, status: 'ACTIVE' }) };
+  }
+
+  private async invitedBy(t: SetupToken): Promise<string> {
+    if (t.type === 'reset') return 'Self-service reset';
+    if (!t.createdById) return 'Payvo';
+    const by = await this.prisma.adminUser.findUnique({ where: { id: t.createdById }, select: { fullName: true, email: true } });
+    return by?.fullName ?? by?.email ?? 'Payvo';
   }
 
   private currentStep(t: SetupToken): SetupStep {

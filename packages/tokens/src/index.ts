@@ -19,6 +19,12 @@ export const colors = {
   'text-2': '#374151',
   'text-3': '#6B7280',
   'text-4': '#9CA3AF',
+  // Tints and secondary border used by the Inter prototypes (setup/onboarding/admin-v3).
+  'emerald-soft': '#ECFDF5',
+  'coral-soft': '#FEF2F2',
+  'amber-soft': '#FFFBEB',
+  'blue-soft': '#EFF6FF',
+  border2: '#D1D5DB',
 } as const;
 
 export const radius = { radius: '8px', 'radius-lg': '12px' } as const;

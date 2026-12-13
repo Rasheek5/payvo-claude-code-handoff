@@ -1,0 +1,33 @@
+{
+  "name": "@payvo/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared React components. Shipped as TS source; apps compile it via transpilePackages.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./auth": "./src/auth/index.ts",
+    "./styles.css": "./src/styles/index.css",
+    "./proxy": "./src/server/proxy.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "dependencies": {
+    "@payvo/schemas": "workspace:*",
+    "@payvo/tokens": "workspace:*"
+  },
+  "devDependencies": {
+    "@payvo/config": "workspace:*",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3"
+  }
+}

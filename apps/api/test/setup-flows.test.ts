@@ -23,7 +23,15 @@ describe('admin invite -> setup (pw -> 2fa -> ok)', () => {
     expect(t.email.lastTo('finance@payvo.io')!.text).toContain('48 hours');
 
     const info = await t.req('GET', `/auth/setup/${token}`);
-    expect(info.body).toMatchObject({ type: 'admin', realm: 'admin', steps: ['pw', '2fa', 'ok'], currentStep: 'pw' });
+    expect(info.body).toMatchObject({
+      type: 'admin',
+      realm: 'admin',
+      role: 'Finance',
+      invitedBy: 'root@payvo.io',
+      merchant: null,
+      steps: ['pw', '2fa', 'ok'],
+      currentStep: 'pw',
+    });
 
     // Cannot log in yet.
     expect((await t.req('POST', '/auth/admin/login', { email: 'finance@payvo.io', password: PW })).status).toBe(401);
@@ -34,7 +42,11 @@ describe('admin invite -> setup (pw -> 2fa -> ok)', () => {
     expect(weak.status).toBe(400);
     expect(weak.body.issues.length).toBeGreaterThanOrEqual(3);
 
-    const pw = await t.req('POST', `/auth/setup/${token}/password`, { password: PW });
+    // Invites need a name.
+    const noName = await t.req('POST', `/auth/setup/${token}/password`, { password: PW });
+    expect(noName.body.issues.map((i: { path: string }) => i.path)).toEqual(['firstName', 'lastName']);
+
+    const pw = await t.req('POST', `/auth/setup/${token}/password`, { password: PW, firstName: 'Mei', lastName: 'Lim' });
     expect(pw.body).toMatchObject({ next: '2fa', resendInSeconds: 30 });
     expect((await t.req('GET', `/auth/setup/${token}`)).body.currentStep).toBe('2fa');
 
@@ -46,7 +58,7 @@ describe('admin invite -> setup (pw -> 2fa -> ok)', () => {
     const ok = await t.req('POST', `/auth/setup/${token}/otp/verify`, { challengeId: pw.body.challengeId, code: t.otpFor('finance@payvo.io') });
     expect(ok.status).toBe(200);
     expect(ok.body.next).toBe('ok');
-    expect(ok.body.user).toMatchObject({ role: 'FINANCE', status: 'ACTIVE' });
+    expect(ok.body.user).toMatchObject({ role: 'FINANCE', status: 'ACTIVE', fullName: 'Mei Lim' });
 
     const me = await t.req('GET', '/auth/admin/me', undefined, ok.cookie);
     expect(me.body.permissions.team).toBe('none');
@@ -79,19 +91,31 @@ describe('merchant invite -> setup (pw -> 2fa -> profile -> ok)', () => {
     expect(t.email.lastTo('owner@kopi.sg')!.text).toContain('72 hours');
 
     const info = await t.req('GET', `/auth/setup/${token}`);
-    expect(info.body).toMatchObject({ type: 'merchant', steps: ['pw', '2fa', 'profile', 'ok'] });
+    expect(info.body).toMatchObject({
+      type: 'merchant',
+      role: 'Account Owner',
+      merchant: { legalName: 'Kopi Pte Ltd', country: 'SG' },
+      steps: ['pw', '2fa', 'profile', 'ok'],
+    });
     expect((await t.prisma.merchant.findUniqueOrThrow({ where: { id: inv.body.merchantId } })).status).toBe('EMAIL_OPENED');
 
-    const pw = await t.req('POST', `/auth/setup/${token}/password`, { password: PW });
+    const pw = await t.req('POST', `/auth/setup/${token}/password`, { password: PW, firstName: 'Ann', lastName: 'Tan' });
+    const profile = { legalName: 'Kopi Holdings Pte Ltd', country: 'SG', monthlyVolume: '100K_500K', jobTitle: 'Director', phone: '' };
     // Profile before 2FA is refused.
-    expect((await t.req('POST', `/auth/setup/${token}/profile`, { fullName: 'Ann' })).body.code).toBe('SETUP_STEP_ORDER');
+    expect((await t.req('POST', `/auth/setup/${token}/profile`, profile)).body.code).toBe('SETUP_STEP_ORDER');
 
     const v = await t.req('POST', `/auth/setup/${token}/otp/verify`, { challengeId: pw.body.challengeId, code: t.otpFor('owner@kopi.sg') });
     expect(v.body).toEqual({ next: 'profile' });
     expect(v.cookie).toBe('');
 
-    const done = await t.req('POST', `/auth/setup/${token}/profile`, { fullName: 'Ann Tan', jobTitle: 'Director' });
+    const done = await t.req('POST', `/auth/setup/${token}/profile`, profile);
     expect(done.body).toMatchObject({ next: 'ok', user: { fullName: 'Ann Tan', status: 'ACTIVE', merchantId: inv.body.merchantId } });
+    expect(await t.prisma.merchant.findUniqueOrThrow({ where: { id: inv.body.merchantId } })).toMatchObject({
+      legalName: 'Kopi Holdings Pte Ltd',
+      expectedMonthlyVolume: '100K_500K',
+      referralSource: null,
+    });
+    expect(await t.prisma.merchantUser.findUniqueOrThrow({ where: { id: inv.body.userId } })).toMatchObject({ jobTitle: 'Director', phone: null });
     const me = await t.req('GET', '/auth/merchant/me', undefined, done.cookie);
     expect(me.status).toBe(200);
     expect(me.body.permissions).toBeUndefined();
@@ -121,9 +145,10 @@ describe('forgot password -> reset (pw -> ok)', () => {
     // Only the newest link works.
     expect((await t.req('GET', `/auth/setup/${first}`)).body.code).toBe('TOKEN_USED');
 
-    expect((await t.req('GET', `/auth/setup/${token}`)).body).toMatchObject({ type: 'reset', steps: ['pw', 'ok'] });
+    expect((await t.req('GET', `/auth/setup/${token}`)).body).toMatchObject({ type: 'reset', invitedBy: 'Self-service reset', steps: ['pw', 'ok'] });
     const r = await t.req('POST', `/auth/setup/${token}/password`, { password: 'Brand-New-Pass7' });
     expect(r.body).toEqual({ next: 'ok' });
+    expect(t.email.lastTo('reset@payvo.io')!.template).toBe('password-changed');
 
     expect((await t.req('GET', '/auth/admin/me', undefined, session)).status).toBe(401);
     expect((await t.req('POST', `/auth/setup/${token}/password`, { password: 'Another-Pass77!' })).body.code).toBe('TOKEN_USED');

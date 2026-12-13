@@ -30,10 +30,9 @@ export class SetupController {
   password(
     @Param('token') token: string,
     @Body(new ZodPipe(setupPasswordBodySchema)) body: SetupPasswordBody,
-    @Res({ passthrough: true }) reply: FastifyReply,
     @Meta() meta: RequestMeta,
   ) {
-    return this.setup.setPassword(token, body.password, reply, meta);
+    return this.setup.setPassword(token, body, meta);
   }
 
   @Post('otp/resend')

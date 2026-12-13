@@ -74,3 +74,15 @@ export function passwordResetEmail(link: string, minutes: number): Rendered {
     ),
   };
 }
+
+export function passwordChangedEmail(): Rendered {
+  return {
+    subject: 'Your Payvo password was changed',
+    text: 'Your Payvo password was just changed and all other sessions were signed out. If this was not you, contact your Payvo administrator immediately.',
+    html: layout(
+      'Your password was changed',
+      `<p style="font-size:14px;color:#374151">Your Payvo password was just changed and all other sessions were signed out.</p>
+<p style="font-size:14px;color:#374151">If this wasn't you, contact your Payvo administrator immediately.</p>`,
+    ),
+  };
+}

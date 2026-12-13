@@ -2,7 +2,9 @@
   "name": "payvo",
   "private": true,
   "packageManager": "pnpm@12.29.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
@@ -11,7 +13,9 @@
     "lint": "turbo run lint",
     "db:generate": "pnpm --filter @payvo/db generate",
     "db:migrate": "pnpm --filter @payvo/db migrate:dev",
-    "db:seed": "pnpm --filter @payvo/db seed"
+    "db:seed": "pnpm --filter @payvo/db seed",
+    "e2e": "pnpm --filter @payvo/e2e e2e",
+    "e2e:visual": "pnpm --filter @payvo/e2e e2e --grep @visual"
   },
   "devDependencies": {
     "turbo": "^2.11.14",

@@ -1,0 +1,5 @@
+/* @payvo/ui stylesheet. Tokens come from @payvo/tokens (docs/02-design-system.md). */
+@import '@payvo/tokens/tokens.css';
+@import './base.css';
+@import './components.css';
+@import './auth.css';

@@ -1,0 +1,73 @@
+/* Ported from payvo-setup.html (Inter prototype) — keep in sync with the prototypes. */
+
+/* ─── Buttons — exact admin panel style (CLAUDE.md: compact) ─── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;padding:var(--btn-py) var(--btn-px);border-radius:var(--radius);font-size:var(--btn-fs);font-weight:var(--btn-fw);cursor:pointer;transition:all .12s;border:none;white-space:nowrap;text-decoration:none;line-height:1.5}
+.btn-block{width:100%}
+.btn-primary{background:var(--violet);color:#fff}
+.btn-primary:hover{background:#5B3AE8}
+.btn-primary:active{background:#4C2ED4}
+.btn-default{background:var(--surface);color:var(--text-2);border:1px solid var(--border)}
+.btn-default:hover{background:var(--surface2);border-color:var(--border2)}
+.btn-soft{background:var(--violet-soft);color:var(--violet);border:1px solid var(--violet-mid)}
+.btn-soft:hover{background:#E4E7FF}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.btn-mt{margin-top:.75rem}
+.spin{display:none;width:14px;height:14px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:pv-spin .7s linear infinite}
+.btn-default .spin,.btn-soft .spin{border-color:var(--violet-mid);border-top-color:var(--violet)}
+@keyframes pv-spin{to{transform:rotate(360deg)}}
+.btn.loading{opacity:1}
+.btn.loading .spin{display:block}
+.btn.loading .lbl{display:none}
+
+/* ─── Text link ─── */
+.txt-link{font-size:13px;color:var(--violet);font-weight:500;cursor:pointer;text-decoration:none;background:none;border:none;padding:0;transition:opacity .15s}
+.txt-link:hover{opacity:.7}
+.txt-link:disabled{color:var(--text-4);cursor:default;opacity:1}
+
+/* ─── Fields ─── */
+.field{margin-bottom:1rem}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:1rem}
+.field label,.field-label{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text-4);margin-bottom:5px}
+.field input,.field select{width:100%;font-size:13px;border:1.5px solid var(--border);border-radius:var(--radius);padding:.55rem .75rem;background:var(--surface2);color:var(--text-2);outline:none;transition:border-color .12s,box-shadow .12s}
+.field input:focus,.field select:focus{border-color:var(--violet);background:var(--surface);box-shadow:0 0 0 3px rgba(108,71,255,.08)}
+.field input.err,.field select.err{border-color:var(--coral);box-shadow:0 0 0 3px rgba(220,38,38,.08)}
+.field input[readonly]{background:var(--violet-soft);border-color:var(--violet-mid);color:var(--violet);cursor:default}
+.field input::placeholder{color:var(--text-4)}
+.field-wrap{position:relative}
+.field-icon{position:absolute;right:.55rem;top:50%;transform:translateY(-50%);font-size:14px;color:var(--text-4);cursor:pointer;background:none;border:none;padding:2px 4px;line-height:1}
+.field-icon:hover{color:var(--text-3)}
+.field input.has-icon{padding-right:2.25rem}
+.field-hint{font-size:11px;color:var(--text-4);margin-top:3px}
+.field-err{font-size:11px;color:var(--coral);margin-top:3px}
+
+/* ─── Section divider ─── */
+.sdiv{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text-4);margin:1.25rem 0 1rem;display:flex;align-items:center;gap:.5rem}
+.sdiv::before,.sdiv::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* ─── Password strength ─── */
+.pw-str{margin-top:6px}
+.pw-bars{display:flex;gap:3px;margin-bottom:4px}
+.pw-bars div{flex:1;height:3px;border-radius:2px;background:var(--border);transition:background .2s}
+.pw-str-lbl{font-size:11px;color:var(--text-4)}
+.pw-rules{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-top:8px}
+.pw-rule{font-size:11px;color:var(--text-4);display:flex;align-items:center;gap:5px;transition:color .15s}
+.pw-rule.pass{color:var(--emerald)}
+
+/* ─── Alerts ─── */
+.alert{border-radius:var(--radius);padding:.7rem .875rem;font-size:12px;display:flex;gap:.5rem;align-items:flex-start;margin-bottom:1rem;line-height:1.5}
+.alert-err{background:var(--coral-soft);border:1px solid #FECACA;color:#991B1B}
+.alert-info{background:var(--violet-soft);border:1px solid var(--violet-mid);color:var(--violet)}
+.alert-warn{background:var(--amber-soft);border:1px solid #FDE68A;color:#92400E}
+.alert-ok{background:var(--emerald-soft);border:1px solid #A7F3D0;color:#065F46}
+.alert strong{font-weight:600}
+
+/* ─── OTP (6-column grid of boxes) ─── */
+.otp-wrap{display:grid;grid-template-columns:repeat(6,1fr);gap:.5rem}
+.otp-inp{width:100%;height:52px;font-family:var(--font-mono);font-size:1.25rem;font-weight:600;text-align:center;border:1.5px solid var(--border);border-radius:var(--radius);background:var(--surface2);color:var(--text);outline:none;transition:border-color .12s,box-shadow .12s;padding:0}
+.otp-inp:focus{border-color:var(--violet);background:var(--surface);box-shadow:0 0 0 3px rgba(108,71,255,.08)}
+.otp-inp.err{border-color:var(--coral);background:var(--coral-soft)}
+
+/* ─── Toast ─── */
+.pv-toast{position:fixed;bottom:24px;right:24px;background:var(--text);color:#fff;font-size:13px;font-weight:500;padding:.65rem 1.1rem;border-radius:var(--radius);z-index:9999;max-width:320px;animation:pv-fade .2s ease}
+@keyframes pv-fade{from{opacity:0}to{opacity:1}}
