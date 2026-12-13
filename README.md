@@ -47,4 +47,4 @@ pnpm build && pnpm e2e          # login, invites, setup, reset — no Docker nee
 pnpm e2e:visual                 # prototype vs app screenshots -> e2e/screenshots/
 ```
 
-API reference: `docs/api/phase-1-auth.md`.
+API reference: `docs/api/phase-1-auth.md` (auth, setup) and `docs/api/phase-2-admin.md` (team, API keys, audit log).

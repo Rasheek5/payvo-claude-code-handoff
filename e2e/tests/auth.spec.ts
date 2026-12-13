@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ADMIN, MERCHANT, ROOT, adminSignIn, mailCount, otpOf, setupPathOf, typeOtp, waitForMail } from './helpers';
+import { ADMIN, MERCHANT, ROOT, adminSignIn, adminSignOut, expectSignedInAs, mailCount, otpOf, setupPathOf, typeOtp, waitForMail } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -30,13 +30,12 @@ test('admin login: wrong password, then password + emailed code', async ({ page 
 
   await typeOtp(page, code);
   await expect(page).toHaveURL(`${ADMIN}/`);
-  await expect(page.getByRole('heading', { name: 'Signed in as Arjun Mehta' })).toBeVisible();
+  await expectSignedInAs(page, 'Arjun Mehta');
 
   // Signed-in users skip the login page; sign out returns to it.
   await page.goto(`${ADMIN}/login`);
   await expect(page).toHaveURL(`${ADMIN}/`);
-  await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL(`${ADMIN}/login`);
+  await adminSignOut(page);
   await page.goto(`${ADMIN}/`);
   await expect(page).toHaveURL(`${ADMIN}/login`);
 });
@@ -76,7 +75,7 @@ test('admin invite -> setup page (password, email code) -> signed in', async ({ 
   await expect(page.getByText('Added to team as Operations')).toBeVisible();
   await expect(page.getByText(/Recovery codes/)).toHaveCount(0);
   await page.getByRole('link', { name: 'Open Admin Panel →' }).click();
-  await expect(page.getByRole('heading', { name: 'Signed in as Mei Lim' })).toBeVisible();
+  await expectSignedInAs(page, 'Mei Lim');
 
   // The link is single-use.
   await page.goto(`${ADMIN}${path}`);

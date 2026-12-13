@@ -17,7 +17,11 @@ export type ErrorCode =
   | 'TOKEN_USED'
   | 'SETUP_STEP_ORDER'
   | 'EMAIL_TAKEN'
-  | 'EMAIL_SEND_FAILED';
+  | 'EMAIL_SEND_FAILED'
+  | 'NOT_FOUND'
+  | 'SELF_CHANGE_FORBIDDEN'
+  | 'LAST_SUPER_ADMIN'
+  | 'INVALID_STATE';
 
 export function apiError(
   status: number,
@@ -27,3 +31,5 @@ export function apiError(
 ): HttpException {
   return new HttpException({ code, message, ...extra }, status);
 }
+
+export const notFound = (what: string) => apiError(404, 'NOT_FOUND', `${what} not found`);

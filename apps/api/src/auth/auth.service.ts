@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { SETUP_TOKEN_TTL_SECONDS, type LoginBody, type Realm } from '@payvo/schemas';
+import type { LoginBody, Realm } from '@payvo/schemas';
 import { AuditService } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import { apiError } from '../common/errors.js';
@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SessionService } from '../session/session.service.js';
 import { publicUser, UsersService, type AuthUser } from '../users/users.service.js';
 import { OtpService } from './otp.service.js';
+import { SetupTokenService } from './setup-token.service.js';
 
 export const actorFor = (u: Pick<AuthUser, 'realm' | 'id'>) =>
   ({ type: u.realm === 'admin' ? 'ADMIN' : 'MERCHANT_USER', id: u.id }) as const;
@@ -22,6 +23,7 @@ export class AuthService {
     private readonly users: UsersService,
     private readonly crypto: CryptoService,
     private readonly otp: OtpService,
+    private readonly setupTokens: SetupTokenService,
     private readonly email: EmailService,
     private readonly sessions: SessionService,
     private readonly audit: AuditService,
@@ -81,24 +83,10 @@ export class AuthService {
   async forgotPassword(realm: Realm, email: string, meta: RequestMeta): Promise<void> {
     const user = await this.users.find(realm, { email });
     if (!user || user.status !== 'ACTIVE') return;
-    const now = this.clock.now();
-    const token = this.crypto.randomToken();
-    await this.prisma.$transaction(async (tx) => {
-      // Only the newest reset link works.
-      await tx.setupToken.updateMany({
-        where: { realm, subjectId: user.id, type: 'reset', usedAt: null, revokedAt: null },
-        data: { revokedAt: now },
-      });
-      await tx.setupToken.create({
-        data: {
-          type: 'reset',
-          realm,
-          subjectId: user.id,
-          tokenHash: this.crypto.sha256(token),
-          expiresAt: new Date(now.getTime() + SETUP_TOKEN_TTL_SECONDS.reset * 1000),
-        },
-      });
+    const token = await this.prisma.$transaction(async (tx) => {
+      const { token } = await this.setupTokens.issue(tx, { type: 'reset', realm, subjectId: user.id });
       await this.audit.record({ actor: actorFor(user), action: 'auth.password_reset_requested', meta }, tx);
+      return token;
     });
     await this.email.sendPasswordReset(realm, user.email, token);
   }

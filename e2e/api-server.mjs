@@ -40,8 +40,8 @@ const env = loadEnv({
   NODE_ENV: 'test',
   DATABASE_URL: `postgresql://postgres:postgres@${db.getServerConn()}/postgres?sslmode=disable`,
   APP_SECRET: 'e2e-secret-e2e-secret-e2e-secret-e2e',
-    // PGlite is single-session: one pooled connection avoids cross-connection interleaving.
-    DATABASE_POOL_MAX: '1',
+  // PGlite is single-session: one pooled connection avoids cross-connection interleaving.
+  DATABASE_POOL_MAX: '1',
   COOKIE_SECURE: 'false',
   ADMIN_APP_URL: process.env.ADMIN_APP_URL ?? 'http://localhost:3101',
   MERCHANT_APP_URL: process.env.MERCHANT_APP_URL ?? 'http://localhost:3102',
@@ -56,19 +56,16 @@ const app = moduleRef.createNestApplication(createAdapter(false), { logger: ['er
 await configureApp(app);
 await app.listen(API_PORT, '127.0.0.1');
 
-// Seed: one active Super Admin.
+// Seed: an active Super Admin and an active Support agent (same password).
 const prisma = app.get(PrismaService);
 const crypto = app.get(CryptoService);
-await prisma.adminUser.create({
-  data: {
-    email: 'root@payvo.io',
-    fullName: 'Arjun Mehta',
-    role: 'SUPER_ADMIN',
-    status: 'ACTIVE',
-    emailVerifiedAt: new Date(),
-    passwordHash: await crypto.hashPassword('Correct-Horse9!'),
-  },
-});
+const passwordHash = await crypto.hashPassword('Correct-Horse9!');
+for (const [email, fullName, role] of [
+  ['root@payvo.io', 'Arjun Mehta', 'SUPER_ADMIN'],
+  ['support@payvo.io', 'Nur Aisyah', 'SUPPORT'],
+]) {
+  await prisma.adminUser.create({ data: { email, fullName, role, status: 'ACTIVE', emailVerifiedAt: new Date(), passwordHash } });
+}
 
 // Test-only mailbox: GET /emails?to=addr -> newest-last list.
 createServer((req, res) => {

@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 export const ADMIN = 'http://localhost:3101';
 export const MERCHANT = 'http://localhost:3102';
 export const ROOT = { email: 'root@payvo.io', password: 'Correct-Horse9!' };
+export const SUPPORT = { email: 'support@payvo.io', password: 'Correct-Horse9!' };
 
 interface Mail {
   to: string;
@@ -46,4 +47,15 @@ export async function adminSignIn(page: Page, email = ROOT.email, password = ROO
   await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
   await typeOtp(page, otpOf(await waitForMail(email, 'otp', before)));
   await expect(page).toHaveURL(`${ADMIN}/`);
+}
+
+/** The admin shell shows the signed-in user's name in the sidebar footer. */
+export async function expectSignedInAs(page: Page, name: string) {
+  await expect(page.locator('.sidebar-footer .user-nm')).toHaveText(name);
+}
+
+export async function adminSignOut(page: Page) {
+  await page.locator('.sidebar-footer').getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(`${ADMIN}/login`);
 }

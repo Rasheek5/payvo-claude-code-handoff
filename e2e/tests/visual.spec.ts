@@ -43,3 +43,25 @@ test('@visual setup', async ({ page }) => {
   await page.getByRole('heading', { name: 'Admin account activated!' }).waitFor();
   await page.screenshot(shot('setup-app-ok'));
 });
+
+test('@visual admin shell', async ({ page }) => {
+  await page.goto(proto('payvo-admin-v3.html'));
+  await page.screenshot(shot('admin-proto'));
+  await page.getByText('Team & Roles').first().click();
+  await page.screenshot(shot('admin-proto-team'));
+  await adminSignIn(page);
+  await page.goto(`${ADMIN}/team`);
+  await page.screenshot(shot('admin-app-team'));
+  await page.getByRole('button', { name: '+ Invite Admin' }).click();
+  await page.screenshot(shot('admin-app-invite'));
+  await page.goto(`${ADMIN}/api-keys`);
+  await page.request.post(`${ADMIN}/api/admin/api-keys`, {
+    data: { label: 'Ledger sync', type: 'live', scopes: ['payments:read', 'reports:read'], expiresInDays: 90 },
+  });
+  await page.reload();
+  await page.screenshot(shot('admin-app-keys'));
+  await page.goto(`${ADMIN}/audit-log`);
+  await page.screenshot(shot('admin-app-audit'));
+  await page.goto(`${ADMIN}/vendors`);
+  await page.screenshot(shot('admin-app-soon'));
+});

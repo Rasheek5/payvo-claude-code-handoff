@@ -1,19 +1,30 @@
 import 'server-only';
+import { cache } from 'react';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { can, type AdminModule, type AdminRole } from '@payvo/schemas';
+import { API_URL, SESSION_COOKIE } from './config';
 
-const API_URL = process.env.API_URL ?? 'http://localhost:4000';
 export const HOST = process.env.APP_HOST ?? 'admin.payvo.io';
-const COOKIE = 'payvo_admin_sid';
 
 export interface Me {
-  user: { id: string; email: string; fullName: string | null; status: string; role?: string; merchantId?: string };
-  permissions?: Record<string, 'none' | 'view' | 'edit'>;
+  user: { id: string; email: string; fullName: string | null; status: string; role: AdminRole };
+  permissions: Record<AdminModule, 'none' | 'view' | 'edit'>;
 }
 
-/** Server-side session check: forwards the session cookie to GET /auth/admin/me. */
-export async function getSession(): Promise<Me | null> {
-  const sid = (await cookies()).get(COOKIE)?.value;
+/** The signed-in admin, or null. Cached per request so layout and page share one API call. */
+export const getSession = cache(async (): Promise<Me | null> => {
+  const sid = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!sid) return null;
-  const res = await fetch(`${API_URL}/auth/admin/me`, { headers: { cookie: `${COOKIE}=${sid}` }, cache: 'no-store' });
+  const res = await fetch(`${API_URL}/auth/admin/me`, { headers: { cookie: `${SESSION_COOKIE}=${sid}` }, cache: 'no-store' });
   return res.ok ? ((await res.json()) as Me) : null;
+});
+
+export async function requireSession(): Promise<Me> {
+  const me = await getSession();
+  if (!me) redirect('/login');
+  return me;
 }
+
+export const canView = (me: Me, module: AdminModule) => can(me.user.role, module, 'view');
+export const canEdit = (me: Me, module: AdminModule) => can(me.user.role, module, 'edit');

@@ -25,6 +25,29 @@ export const ADMIN_MODULES = [
 ] as const;
 export type AdminModule = (typeof ADMIN_MODULES)[number];
 
+export const ADMIN_MODULE_LABELS: Record<AdminModule, string> = {
+  dashboard: 'Dashboard',
+  live: 'Live Activity',
+  analytics: 'Analytics',
+  merchants: 'Merchants',
+  confirmations: 'Confirmations',
+  refunds: 'Refunds',
+  settlements: 'Settlements',
+  mandates: 'Mandates',
+  webhooks: 'Webhooks',
+  subscriptions: 'Subscriptions',
+  vendors: 'Vendors',
+  mapper: 'Mapper',
+  methods: 'Pay Methods',
+  risk: 'Risk Rules',
+  reports: 'Reports',
+  sandbox: 'Dev Sandbox',
+  apiKeys: 'API Keys',
+  team: 'Team & Roles',
+  audit: 'Audit Log',
+  settings: 'Settings',
+};
+
 export type Access = 'none' | 'view' | 'edit';
 
 const all = (a: Access) => Object.fromEntries(ADMIN_MODULES.map((m) => [m, a])) as Record<AdminModule, Access>;

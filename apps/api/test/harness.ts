@@ -74,7 +74,7 @@ export async function startApp() {
     clock,
     prisma,
     /** JSON request helper; pass `cookie` to act as a signed-in user. */
-    async req(method: 'GET' | 'POST', url: string, body?: unknown, cookie?: string) {
+    async req(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, body?: unknown, cookie?: string) {
       const res = await app.inject({
         method,
         url,

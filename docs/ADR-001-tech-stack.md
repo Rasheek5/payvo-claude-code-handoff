@@ -93,3 +93,9 @@ AWS **ap-southeast-1 (Singapore)**: ECS Fargate (or Fly.io to start), RDS Postgr
 - Versions in use: NestJS 12.6 (Fastify 5), Prisma 7.10.1, Zod 4, Vitest 4, Turborepo 2.11, pnpm 12 (via corepack).
 - Integration tests run the real AppModule against **PGlite** (in-process Postgres over the wire protocol) with the real migrations, so no Docker is needed for `pnpm test`. Docker Compose is still the dev setup.
 - Phase 1 sends email inline (not via BullMQ yet). Move it to a queue when Redis/BullMQ is introduced for webhooks (Phase 4).
+
+## Implementation notes (added during Phase 2, 2026-12-13)
+- **Styling: ported CSS instead of Tailwind (for now).** The admin screens are ported straight from the prototype CSS into `packages/ui/src/styles/*.css`, on top of the `@payvo/tokens` CSS variables. Class names match the prototypes (`.nav-item`, `.tbl`, `.fbtn`, `.rbadge`, `.modal`…), so prototype → app diffs stay easy to review and no colour or size is retyped. Tailwind can still be added later for new, undesigned screens (merchant dashboard); the tokens package is ready for it. **Owner: flag if you want Tailwind adopted now.**
+- **Forms and data:** pages are React Server Components that fetch with the forwarded session cookie (`lib/server-api.ts`); mutations go through the same-origin proxy and then `router.refresh()` (`lib/use-api-action.ts`). That covers the current screens without React Hook Form or TanStack Query; both stay options for the larger merchant dashboard forms and live views.
+- **Radix:** not added yet. `Modal` (focus trap, Esc, focus return) and `Menu` are small in-house components; revisit if we need comboboxes or popovers with complex positioning.
+- **Permissions in the UI** are for navigation only (hidden nav items, "no access" pages); the API enforces every route.

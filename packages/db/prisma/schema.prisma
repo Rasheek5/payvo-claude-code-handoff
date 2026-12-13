@@ -56,6 +56,12 @@ enum OtpPurpose {
   SETUP
 }
 
+enum ApiKeyType {
+  live
+  test
+  sandbox
+}
+
 enum ActorType {
   ADMIN
   MERCHANT_USER
@@ -162,4 +168,25 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([actorType, actorId])
   @@index([createdAt])
+}
+
+/// Payvo platform API key. Only a SHA-256 of the secret is stored; it is shown once at creation.
+model ApiKey {
+  id            String     @id @default(cuid())
+  label         String
+  type          ApiKeyType
+  secretHash    String     @unique
+  /// Last 4 characters of the secret, for display.
+  last4         String     @db.Char(4)
+  scopes        String[]
+  expiresAt     DateTime?
+  lastUsedAt    DateTime?
+  revokedAt     DateTime?
+  revokedById   String?
+  /// Set when this key replaced another via rotate.
+  rotatedFromId String?    @unique
+  createdById   String
+  createdAt     DateTime   @default(now())
+
+  @@index([type, createdAt])
 }

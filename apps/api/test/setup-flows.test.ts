@@ -176,6 +176,12 @@ describe('audit log', () => {
     const invites = await t.req('GET', '/admin/audit-log?action=admin.invite', undefined, root);
     expect(invites.body.data[0]).toMatchObject({ actorType: 'ADMIN', entityType: 'AdminUser', ip: '127.0.0.1' });
 
+    const auth = await t.req('GET', '/admin/audit-log?actionPrefix=auth.&limit=200', undefined, root);
+    expect(auth.body.data.length).toBeGreaterThan(0);
+    expect(auth.body.data.every((e: { action: string }) => e.action.startsWith('auth.'))).toBe(true);
+    const loginEmails = auth.body.data.filter((e: { action: string }) => e.action === 'auth.login').map((e: { actorEmail: string }) => e.actorEmail);
+    expect(loginEmails).toEqual(expect.arrayContaining(['root@payvo.io', 'reset@payvo.io']));
+
     const all = JSON.stringify((await t.prisma.auditLog.findMany()).map((e) => [e.before, e.after]));
     expect(all).not.toMatch(/passwordHash|Correct-Horse/);
   });
