@@ -13,8 +13,8 @@ import {
 } from '@payvo/schemas';
 import { Alert, Button, Modal, ModalBody, SelectField, Toggle } from '@payvo/ui';
 import { fieldErrors } from '@payvo/ui/auth';
+import { useApiAction } from '@payvo/ui/views';
 import { currenciesFor, methodsFor, vendorsFor } from '@/lib/routing-format';
-import { useApiAction } from '@/lib/use-api-action';
 
 /** Add or edit a rule. Country, method and currency identify a rule, so they're fixed when editing. */
 export function RuleModal({

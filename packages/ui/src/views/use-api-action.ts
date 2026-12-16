@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useCallback } from 'react';
-import { api, type ApiResult, type HttpMethod } from '@payvo/ui/auth';
+import { api, type ApiResult, type HttpMethod } from '../auth/api';
 
 /**
  * Runs a mutation against the API and, on success, re-renders the server components of the

@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { FastifyRequest } from 'fastify';
-import { can, realmSchema, type AdminModule, type Realm } from '@payvo/schemas';
+import { can, canMerchant, realmSchema, type AdminModule, type MerchantModule, type Realm } from '@payvo/schemas';
 import { apiError } from '../common/errors.js';
 import { SessionService } from '../session/session.service.js';
 import { UsersService, type AuthUser } from '../users/users.service.js';
@@ -16,6 +16,7 @@ import { UsersService, type AuthUser } from '../users/users.service.js';
 const PUBLIC_KEY = 'payvo:public';
 const REALM_KEY = 'payvo:realm';
 const PERMISSION_KEY = 'payvo:permission';
+const MERCHANT_PERMISSION_KEY = 'payvo:merchant-permission';
 
 /** Opt out of the default-deny session guard. */
 export const Public = () => SetMetadata(PUBLIC_KEY, true);
@@ -26,6 +27,13 @@ export const RequireSession = (realm: Realm | 'param') => SetMetadata(REALM_KEY,
 /** Require an admin session whose role grants `access` on `module` (rbac.ts). */
 export const RequirePermission = (module: AdminModule, access: 'view' | 'edit') =>
   applyDecorators(SetMetadata(REALM_KEY, 'admin'), SetMetadata(PERMISSION_KEY, { module, access }));
+
+/**
+ * Require a merchant panel session: the merchant is approved and the user's role grants
+ * `access` on `module` (merchant-rbac.ts). Handlers scope every query with @PanelMerchant().
+ */
+export const RequireMerchantPermission = (module: MerchantModule, access: 'view' | 'edit') =>
+  applyDecorators(SetMetadata(REALM_KEY, 'merchant'), SetMetadata(MERCHANT_PERMISSION_KEY, { module, access }));
 
 export interface AuthContext {
   realm: Realm;
@@ -43,6 +51,16 @@ export const CurrentAuth = createParamDecorator((_: unknown, ctx: ExecutionConte
   const auth = ctx.switchToHttp().getRequest<FastifyRequest>().auth;
   if (!auth) throw apiError(401, 'UNAUTHENTICATED', 'Sign in to continue');
   return auth;
+});
+
+/**
+ * The signed-in merchant user's merchant id: the scope for every merchant panel query.
+ * Only on routes behind @RequireMerchantPermission (or a merchant session).
+ */
+export const PanelMerchant = createParamDecorator((_: unknown, ctx: ExecutionContext): string => {
+  const merchantId = ctx.switchToHttp().getRequest<FastifyRequest>().auth?.user.merchantId;
+  if (!merchantId) throw apiError(403, 'FORBIDDEN', 'Not a merchant user');
+  return merchantId;
 });
 
 /**
@@ -79,6 +97,13 @@ export class SessionGuard implements CanActivate {
     );
     if (perm && !(user.role && can(user.role, perm.module, perm.access))) {
       throw apiError(403, 'FORBIDDEN', 'You do not have permission to do this');
+    }
+    const merchantPerm = this.reflector.getAllAndOverride<{ module: MerchantModule; access: 'view' | 'edit' } | undefined>(MERCHANT_PERMISSION_KEY, targets);
+    if (merchantPerm) {
+      if (user.merchant?.status !== 'APPROVED') throw apiError(403, 'FORBIDDEN', 'Available once your account is approved');
+      if (!(user.merchantRole && canMerchant(user.merchantRole.permissions, merchantPerm.module, merchantPerm.access))) {
+        throw apiError(403, 'FORBIDDEN', 'Your role does not allow this');
+      }
     }
     req.auth = { realm, user, sessionId: session.id };
     return true;

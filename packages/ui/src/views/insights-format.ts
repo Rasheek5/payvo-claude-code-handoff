@@ -60,3 +60,11 @@ export function barHeights(values: number[]): number[] {
 /** Risk score colours from the prototype: ≥70 coral, ≥40 amber, else emerald. */
 export const riskColour = (score: number) =>
   score >= 70 ? 'var(--coral)' : score >= 40 ? 'var(--amber)' : 'var(--emerald)';
+
+/** API query for an insights page from its search params: mode, plus currency and month when valid. */
+export function insightsQuery(params: { currency?: string; month?: string }, mode: PaymentMode): URLSearchParams {
+  const q = new URLSearchParams({ mode });
+  if (params.currency && /^[A-Z]{3}$/.test(params.currency)) q.set('currency', params.currency);
+  if (params.month && /^\d{4}-\d{2}$/.test(params.month)) q.set('month', params.month);
+  return q;
+}

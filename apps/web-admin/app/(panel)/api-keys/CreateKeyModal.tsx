@@ -12,7 +12,7 @@ import {
 } from '@payvo/schemas';
 import { Alert, Button, Modal, ModalBody, SelectField, TextField } from '@payvo/ui';
 import { fieldErrors } from '@payvo/ui/auth';
-import { useApiAction } from '@/lib/use-api-action';
+import { useApiAction } from '@payvo/ui/views';
 
 const TYPE_LABELS: Record<ApiKeyType, string> = { live: 'Live', test: 'Test', sandbox: 'Sandbox' };
 const NEVER = 'never';

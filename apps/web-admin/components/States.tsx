@@ -1,25 +1,14 @@
 import { ADMIN_MODULE_LABELS, type AdminModule } from '@payvo/schemas';
-import { EmptyState, PageHeader } from '@payvo/ui';
+import { ComingSoon as ComingSoonState, NoAccess as NoAccessState } from '@payvo/ui/panel';
 
 export function NoAccess({ module }: { module: AdminModule }) {
-  return (
-    <>
-      <PageHeader title={ADMIN_MODULE_LABELS[module]} />
-      <EmptyState icon="🔒" title="You don't have access to this page">
-        Your role can't view {ADMIN_MODULE_LABELS[module]}. Ask a Super Admin if you need access.
-      </EmptyState>
-    </>
-  );
+  return <NoAccessState title={ADMIN_MODULE_LABELS[module]} askWho="a Super Admin" />;
 }
 
 export function ComingSoon({ module, phase }: { module: AdminModule; phase: number | 'later' }) {
   return (
-    <>
-      <PageHeader title={ADMIN_MODULE_LABELS[module]} />
-      <EmptyState icon="◔" title="Coming soon">
-        {ADMIN_MODULE_LABELS[module]} is scheduled for{' '}
-        {phase === 'later' ? 'a later phase' : `build phase ${phase}`} (docs/06-build-order.md).
-      </EmptyState>
-    </>
+    <ComingSoonState title={ADMIN_MODULE_LABELS[module]}>
+      {ADMIN_MODULE_LABELS[module]} is scheduled for {phase === 'later' ? 'a later phase' : `build phase ${phase}`} (docs/06-build-order.md).
+    </ComingSoonState>
   );
 }

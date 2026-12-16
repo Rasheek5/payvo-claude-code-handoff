@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { useApiAction } from '@payvo/ui/views';
 import { useState, type ReactNode } from 'react';
 import {
   COUNTRY_NAMES,
@@ -23,7 +24,6 @@ import {
   useToast,
 } from '@payvo/ui';
 import { MerchantStatusPill } from '@/components/MerchantStatusPill';
-import { useApiAction } from '@/lib/use-api-action';
 
 const fileUrl = (merchantId: string, fileId: string) =>
   `/api/admin/applications/${encodeURIComponent(merchantId)}/files/${encodeURIComponent(fileId)}`;

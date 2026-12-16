@@ -1,21 +1,18 @@
 'use client';
 import { useState } from 'react';
-import { Menu } from '@payvo/ui';
-import { api } from '@payvo/ui/auth';
-
-export interface ShellUser {
-  name: string;
-  email: string;
-  role: string;
-  initials: string;
-}
+import { api } from '../auth/api';
+import { Menu } from '../components/Menu';
+import type { PanelUser } from './nav';
 
 export function UserMenu({
   user,
+  signOutPath,
   placement,
   avatarTrigger,
 }: {
-  user: ShellUser;
+  user: PanelUser;
+  /** API route that ends the session, e.g. /auth/admin/logout. */
+  signOutPath: string;
   placement: 'up' | 'down';
   avatarTrigger?: boolean;
 }) {
@@ -23,7 +20,7 @@ export function UserMenu({
 
   async function signOut() {
     setSigningOut(true);
-    await api('POST', '/auth/admin/logout');
+    await api('POST', signOutPath);
     window.location.assign('/login');
   }
 
@@ -49,13 +46,7 @@ export function UserMenu({
       }
     >
       {() => (
-        <button
-          type="button"
-          role="menuitem"
-          className="menu-item danger"
-          disabled={signingOut}
-          onClick={() => void signOut()}
-        >
+        <button type="button" role="menuitem" className="menu-item danger" disabled={signingOut} onClick={() => void signOut()}>
           {signingOut ? 'Signing out…' : 'Sign out'}
         </button>
       )}

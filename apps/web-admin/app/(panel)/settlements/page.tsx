@@ -2,12 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { settlementStatusSchema, type PayoutProviderList, type SettlementList } from '@payvo/schemas';
 import { PageHeader } from '@payvo/ui';
-import { ModeCurrencyBar } from '@/components/ModeCurrencyBar';
+import { ModeCurrencyBar, parseMode } from '@payvo/ui/views';
 import { NoAccess } from '@/components/States';
-import { parseMode } from '@/lib/insights-format';
 import { serverGet } from '@/lib/server-api';
 import { canEdit, canView, requireSession } from '@/lib/session';
-import { SettlementsView } from './SettlementsView';
+import { AdminSettlementsView } from './SettlementsView';
 
 export const metadata: Metadata = { title: 'Settlements' };
 
@@ -43,7 +42,7 @@ export default async function SettlementsPage({ searchParams }: { searchParams: 
           </>
         }
       />
-      <SettlementsView list={list} providers={providers} status={status ?? null} mode={mode} editable={canEdit(me, 'settlements')} />
+      <AdminSettlementsView list={list} providers={providers} status={status ?? null} mode={mode} editable={canEdit(me, 'settlements')} />
     </>
   );
 }

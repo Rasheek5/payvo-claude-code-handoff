@@ -85,6 +85,9 @@ export class AuthController {
     return {
       user: publicUser(auth.user),
       ...(auth.user.role ? { permissions: ROLE_PERMISSIONS[auth.user.role] } : {}),
+      ...(auth.user.merchantRole
+        ? { role: { id: auth.user.merchantRole.id, name: auth.user.merchantRole.name, isOwner: auth.user.merchantRole.isOwner }, permissions: auth.user.merchantRole.permissions, merchant: auth.user.merchant }
+        : {}),
     };
   }
 }

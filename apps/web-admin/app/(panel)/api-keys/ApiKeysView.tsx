@@ -1,5 +1,6 @@
 'use client';
 import { useMemo, useState } from 'react';
+import { useApiAction } from '@payvo/ui/views';
 import {
   API_KEY_SCOPE_LABELS,
   type ApiKeyCreated,
@@ -18,7 +19,6 @@ import {
   formatRelative,
   useToast,
 } from '@payvo/ui';
-import { useApiAction } from '@/lib/use-api-action';
 import { CreateKeyModal } from './CreateKeyModal';
 import { SecretModal } from '@/components/SecretModal';
 

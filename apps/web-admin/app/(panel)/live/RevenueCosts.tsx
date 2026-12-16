@@ -6,7 +6,7 @@ import {
   type RevenueView,
 } from '@payvo/schemas';
 import { Card } from '@payvo/ui';
-import { barHeights, compactMoney, count } from '@/lib/insights-format';
+import { barHeights, compactMoney, count } from '@payvo/ui/views';
 import { formatMoney } from '@/lib/payments-format';
 
 const GRANULARITY_LABELS: Record<RevenueGranularity, string> = {

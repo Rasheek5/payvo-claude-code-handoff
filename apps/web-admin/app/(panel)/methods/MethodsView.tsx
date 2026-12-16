@@ -8,7 +8,7 @@ import {
   type MethodSettingView,
 } from '@payvo/schemas';
 import { Card, PageHeader, Toast, Toggle, useToast } from '@payvo/ui';
-import { useApiAction } from '@/lib/use-api-action';
+import { useApiAction } from '@payvo/ui/views';
 
 /** Prototype "Payment Methods": one card per country, a switch per method. */
 export function MethodsView({

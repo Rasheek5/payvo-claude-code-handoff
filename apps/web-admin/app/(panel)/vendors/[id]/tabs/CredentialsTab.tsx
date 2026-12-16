@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { HealthCheckView, VendorCredentialView, VendorDetail } from '@payvo/schemas';
 import { Button, Card, ConfirmDialog, formatDate, formatRelative } from '@payvo/ui';
-import { useApiAction } from '@/lib/use-api-action';
+import { useApiAction } from '@payvo/ui/views';
 import { AddCredentialModal } from './AddCredentialModal';
 
 export function CredentialsTab({

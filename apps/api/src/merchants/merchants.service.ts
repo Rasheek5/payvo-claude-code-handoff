@@ -4,9 +4,10 @@ import type { Country, MerchantDetail, MerchantStatus, MerchantSummary } from '@
 import { notFound } from '../common/errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { volumeByMode } from './merchant-accounts.service.js';
+import { OWNERS } from './merchant-roles.js';
 
 const INCLUDE = {
-  users: { where: { role: 'OWNER' as const }, take: 1, orderBy: { createdAt: 'asc' as const } },
+  users: { where: OWNERS, take: 1, orderBy: { createdAt: 'asc' as const } },
   subscription: { select: { status: true, plan: { select: { id: true, name: true, custom: true } } } },
   _count: { select: { accounts: true } },
 };

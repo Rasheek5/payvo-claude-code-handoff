@@ -65,8 +65,9 @@ export class SettlementsService {
     };
   }
 
-  async get(id: string): Promise<SettlementDetail> {
-    const s = await this.find(id);
+  /** One settlement with its lines; with `merchantId`, only that merchant's (merchant panel). */
+  async get(id: string, merchantId?: string): Promise<SettlementDetail> {
+    const s = await this.find(id, merchantId);
     const [payments, refunds] = await Promise.all([
       this.prisma.payment.findMany({ where: { settlementId: id }, orderBy: { succeededAt: 'asc' }, take: DETAIL_LINES }),
       this.prisma.refund.findMany({ where: { settlementId: id }, include: { payment: { select: { reference: true } } }, orderBy: { succeededAt: 'asc' }, take: DETAIL_LINES }),
@@ -113,8 +114,8 @@ export class SettlementsService {
     return toSettlementView(await this.find(id));
   }
 
-  private async find(id: string): Promise<SettlementRow> {
-    const s = await this.prisma.settlement.findUnique({ where: { id }, include: SETTLEMENT_INCLUDE });
+  private async find(id: string, merchantId?: string): Promise<SettlementRow> {
+    const s = await this.prisma.settlement.findFirst({ where: { id, ...(merchantId ? { merchantId } : {}) }, include: SETTLEMENT_INCLUDE });
     if (!s) throw notFound('Settlement');
     return s;
   }

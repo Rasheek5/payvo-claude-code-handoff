@@ -23,11 +23,9 @@ import {
   formatDateTime,
 } from '@payvo/ui';
 import { api, fieldErrors } from '@payvo/ui/auth';
+import { REFUND_STATUS, riskColour, useApiAction } from '@payvo/ui/views';
 import { parseAmount, toInput } from '@/lib/billing-format';
-import { riskColour } from '@/lib/insights-format';
 import { PAYMENT_STATUS, formatMoney } from '@/lib/payments-format';
-import { REFUND_STATUS } from '@/lib/money-ops-format';
-import { useApiAction } from '@/lib/use-api-action';
 
 const OUTCOME: Record<
   AdminPaymentDetail['attempts'][number]['outcome'],

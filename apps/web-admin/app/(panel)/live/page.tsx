@@ -11,12 +11,10 @@ import {
   type RevenueView,
 } from '@payvo/schemas';
 import { PageHeader } from '@payvo/ui';
-import { ModeCurrencyBar } from '@/components/ModeCurrencyBar';
+import { LiveFeedView, ModeCurrencyBar, parseMode } from '@payvo/ui/views';
 import { NoAccess } from '@/components/States';
-import { parseMode } from '@/lib/insights-format';
 import { serverGet } from '@/lib/server-api';
 import { canView, requireSession } from '@/lib/session';
-import { LiveFeedView } from './LiveFeedView';
 import { RevenueCosts } from './RevenueCosts';
 
 export const metadata: Metadata = { title: 'Live Activity' };
@@ -69,6 +67,7 @@ async function Feed({ params, mode }: { params: Awaited<Search>; mode: 'live' | 
     <LiveFeedView
       // A new filter starts a fresh feed (and a fresh poll).
       key={q.toString()}
+      audience="admin"
       initial={feed}
       mode={mode}
       filter={filter}

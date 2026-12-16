@@ -8,14 +8,17 @@
     ".": "./src/index.ts",
     "./auth": "./src/auth/index.ts",
     "./styles.css": "./src/styles/index.css",
-    "./proxy": "./src/server/proxy.ts"
+    "./proxy": "./src/server/proxy.ts",
+    "./panel": "./src/panel/index.ts",
+    "./views": "./src/views/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "peerDependencies": {
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "next": "^16.0.0"
   },
   "dependencies": {
     "@payvo/schemas": "workspace:*",
@@ -26,6 +29,7 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^5.9.3"

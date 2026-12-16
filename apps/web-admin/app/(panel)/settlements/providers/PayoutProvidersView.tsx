@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { PAYOUT_ADAPTER_INFO, type Currency, type PaymentMode, type PayoutDefaultInput, type PayoutProviderList } from '@payvo/schemas';
 import { Alert, Button, Card, CopyButton, PageHeader, Toast, Toggle, useToast } from '@payvo/ui';
+import { useApiAction } from '@payvo/ui/views';
 import { providersFor } from '@/lib/money-ops-format';
-import { useApiAction } from '@/lib/use-api-action';
 import { AddPayoutProviderModal } from './AddPayoutProviderModal';
 
 const MODE_LABEL: Record<PaymentMode, string> = { live: 'Live', test: 'Test' };

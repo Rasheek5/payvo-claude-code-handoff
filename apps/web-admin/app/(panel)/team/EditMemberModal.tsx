@@ -8,7 +8,7 @@ import {
   type TeamMemberUpdate,
 } from '@payvo/schemas';
 import { Alert, Button, Modal, ModalBody, SelectField } from '@payvo/ui';
-import { useApiAction } from '@/lib/use-api-action';
+import { useApiAction } from '@payvo/ui/views';
 
 type EditableStatus = 'ACTIVE' | 'SUSPENDED';
 

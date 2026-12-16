@@ -1,5 +1,6 @@
 'use client';
 import { useMemo, useState } from 'react';
+import { useApiAction } from '@payvo/ui/views';
 import {
   ADMIN_ROLE_LABELS,
   adminRoleSchema,
@@ -19,7 +20,6 @@ import {
   useToast,
 } from '@payvo/ui';
 import { RoleBadge } from '@/components/RoleBadge';
-import { useApiAction } from '@/lib/use-api-action';
 import { EditMemberModal } from './EditMemberModal';
 import { InviteModal } from './InviteModal';
 

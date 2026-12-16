@@ -8,7 +8,7 @@ import {
 } from '@payvo/schemas';
 import { Alert, Button, Modal, ModalBody, SelectField, TextField } from '@payvo/ui';
 import { fieldErrors } from '@payvo/ui/auth';
-import { useApiAction } from '@/lib/use-api-action';
+import { useApiAction } from '@payvo/ui/views';
 
 export function InviteModal({
   onClose,

@@ -13,7 +13,7 @@ import {
 } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, Public, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, PanelMerchant, Public, RequireMerchantPermission, RequirePermission, type AuthContext } from '../auth/guards.js';
 import { apiError } from '../common/errors.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
@@ -72,7 +72,32 @@ export class AdminMandatesController {
   @Post(':id/cancel')
   @HttpCode(200)
   cancel(@CurrentAuth() auth: AuthContext, @Param('id') id: string, @Body(new ZodPipe(cancelMandateSchema)) body: z.output<typeof cancelMandateSchema>, @Meta() meta: RequestMeta) {
-    return this.mandates.cancelForAdmin(id, body.reason, actorFor(auth.user), meta);
+    return this.mandates.cancelFromPanel(id, body.reason, actorFor(auth.user), meta);
+  }
+}
+
+/** Merchant panel → Mandates: the signed-in merchant's mandates. */
+@Controller('merchant/mandates')
+export class MerchantMandatesController {
+  constructor(private readonly mandates: MandatesService) {}
+
+  @RequireMerchantPermission('mandates', 'view')
+  @Get()
+  list(@PanelMerchant() merchantId: string, @Query(new ZodPipe(adminMandateQuerySchema)) q: AdminMandateQuery) {
+    return this.mandates.adminList({ ...q, merchantId });
+  }
+
+  @RequireMerchantPermission('mandates', 'edit')
+  @Post(':id/cancel')
+  @HttpCode(200)
+  cancel(
+    @CurrentAuth() auth: AuthContext,
+    @PanelMerchant() merchantId: string,
+    @Param('id') id: string,
+    @Body(new ZodPipe(cancelMandateSchema)) body: z.output<typeof cancelMandateSchema>,
+    @Meta() meta: RequestMeta,
+  ) {
+    return this.mandates.cancelFromPanel(id, body.reason, actorFor(auth.user), meta, merchantId);
   }
 }
 

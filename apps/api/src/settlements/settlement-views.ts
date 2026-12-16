@@ -36,6 +36,9 @@ export function toSettlementView(s: SettlementRow): SettlementView {
   };
 }
 
+/** Merchant panel: the admin view without the payout provider (Payvo's own payout rails). */
+export const withoutProvider = <T extends SettlementView>(v: T): T => ({ ...v, payout: null });
+
 /** The settlement.paid webhook payload: the merchant's own figures, no bank, provider or staff details. */
 export function merchantSettlementView(s: SettlementRow) {
   const v = toSettlementView(s);

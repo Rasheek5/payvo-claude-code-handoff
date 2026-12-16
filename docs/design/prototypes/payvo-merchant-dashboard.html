@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Payvo — Merchant Dashboard (proposal)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --violet:#6C47FF;
+  --violet-soft:#EEF0FF;
+  --violet-mid:#C7CAFF;
+  --emerald:#059669;
+  --emerald-soft:#ECFDF5;
+  --coral:#DC2626;
+  --coral-soft:#FEF2F2;
+  --amber:#D97706;
+  --amber-soft:#FFFBEB;
+  --blue:#2563EB;
+  --blue-soft:#EFF6FF;
+  --bg:#F7F7F8;
+  --surface:#FFFFFF;
+  --surface2:#F9F9FA;
+  --border:#E5E7EB;
+  --border2:#D1D5DB;
+  --text:#111827;
+  --text-2:#374151;
+  --text-3:#6B7280;
+  --text-4:#9CA3AF;
+  --sidebar-w:232px;
+  --topbar-h:52px;
+  --radius:8px;
+  --radius-lg:12px;
+}
+html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);overflow:hidden;font-size:14px;-webkit-font-smoothing:antialiased}
+.shell{display:flex;height:100vh}
+
+/* SIDEBAR */
+.sidebar{width:var(--sidebar-w);flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.sidebar-logo{height:var(--topbar-h);padding:0 1rem;display:flex;align-items:center;gap:0.6rem;border-bottom:1px solid var(--border);flex-shrink:0}
+.logo-icon{width:28px;height:28px;border-radius:7px;background:var(--violet);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;letter-spacing:-0.03em}
+.logo-name{font-size:15px;font-weight:700;color:var(--text);letter-spacing:-0.03em}
+.logo-name span{color:var(--violet)}
+.logo-env{margin-left:auto;font-size:10px;font-weight:600;background:var(--violet-soft);color:var(--violet);border-radius:4px;padding:2px 6px}
+.sidebar-scroll{flex:1;overflow-y:auto;padding:0.75rem 0}
+.sidebar-scroll::-webkit-scrollbar{display:none}
+.nav-group-label{font-size:10px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-4);padding:0.5rem 1rem 0.25rem}
+.nav-item{display:flex;align-items:center;gap:0.55rem;padding:0.45rem 0.75rem;margin:1px 0.5rem;border-radius:var(--radius);cursor:pointer;font-size:13px;font-weight:500;color:var(--text-3);transition:all 0.12s}
+.nav-item:hover{background:var(--surface2);color:var(--text-2)}
+.nav-item.active{background:var(--violet-soft);color:var(--violet);font-weight:600}
+.nav-icon{width:15px;font-size:14px;flex-shrink:0;text-align:center;opacity:0.8}
+.nav-item.active .nav-icon{opacity:1}
+.nav-pill{margin-left:auto;font-size:10px;font-weight:600;padding:1px 6px;border-radius:100px}
+.pill-red{background:#FEE2E2;color:var(--coral)}
+.pill-gray{background:var(--surface2);color:var(--text-3);border:1px solid var(--border)}
+.pill-amber{background:#FEF3C7;color:var(--amber)}
+.pill-green{background:var(--emerald-soft);color:var(--emerald)}
+.sidebar-footer{border-top:1px solid var(--border);padding:0.75rem 1rem;display:flex;align-items:center;gap:0.6rem;flex-shrink:0}
+.user-ava{width:30px;height:30px;border-radius:50%;background:var(--violet-soft);border:1px solid var(--violet-mid);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--violet);flex-shrink:0}
+.user-nm{font-size:12px;font-weight:600;color:var(--text)}
+.user-rl{font-size:11px;color:var(--text-4)}
+.sidebar-footer-icon{margin-left:auto;font-size:14px;color:var(--text-4);cursor:pointer}
+
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.topbar{height:var(--topbar-h);flex-shrink:0;border-bottom:1px solid var(--border);background:var(--surface);display:flex;align-items:center;padding:0 1.5rem;gap:0.75rem}
+.breadcrumb{display:flex;align-items:center;gap:0.35rem;font-size:13px}
+.bc-base{color:var(--text-4)}
+.bc-sep{color:var(--border2)}
+.bc-cur{color:var(--text);font-weight:600}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:0.5rem}
+.search-box{display:flex;align-items:center;gap:0.5rem;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:0.35rem 0.75rem;font-size:12px;color:var(--text-4);width:210px;cursor:text;transition:border-color 0.15s}
+.search-box:hover{border-color:var(--border2)}
+.t-btn{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface);cursor:pointer;font-size:14px;color:var(--text-3);transition:all 0.12s;position:relative}
+.t-btn:hover{border-color:var(--border2);background:var(--surface2)}
+.notif-pip::after{content:'';position:absolute;top:5px;right:5px;width:5px;height:5px;border-radius:50%;background:var(--coral);border:1px solid #fff}
+.ava-btn{width:30px;height:30px;border-radius:50%;background:var(--violet-soft);border:1px solid var(--violet-mid);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--violet);cursor:pointer}
+
+.content{flex:1;overflow-y:auto;padding:1.75rem}
+.content::-webkit-scrollbar{width:5px}
+.content::-webkit-scrollbar-track{background:transparent}
+.content::-webkit-scrollbar-thumb{background:var(--border2);border-radius:10px}
+
+.panel{display:none}
+.panel.active{display:block}
+
+/* PAGE HEADER */
+.ph{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.5rem}
+.ph-title{font-size:18px;font-weight:700;color:var(--text);letter-spacing:-0.03em;margin-bottom:2px}
+.ph-sub{font-size:13px;color:var(--text-3)}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:0.35rem;padding:0.45rem 0.875rem;border-radius:var(--radius);font-family:'Inter',sans-serif;font-size:13px;font-weight:500;cursor:pointer;transition:all 0.12s;border:none;text-decoration:none;white-space:nowrap}
+.btn-primary{background:var(--violet);color:#fff}
+.btn-primary:hover{background:#5a38e0}
+.btn-default{background:var(--surface);color:var(--text-2);border:1px solid var(--border)}
+.btn-default:hover{background:var(--surface2);border-color:var(--border2)}
+.btn-ghost{background:transparent;color:var(--text-3)}
+.btn-ghost:hover{color:var(--text-2);background:var(--surface2)}
+.btn-danger-soft{background:var(--coral-soft);color:var(--coral)}
+.btn-success-soft{background:var(--emerald-soft);color:var(--emerald)}
+.btn-sm{padding:0.3rem 0.65rem;font-size:12px}
+
+/* STAT CARDS */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.25rem}
+.sc{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem;transition:box-shadow 0.15s}
+.sc:hover{box-shadow:0 2px 8px rgba(0,0,0,0.06)}
+.sc-label{font-size:12px;color:var(--text-3);font-weight:500;margin-bottom:0.75rem;display:flex;align-items:center;justify-content:space-between}
+.sc-icon{font-size:14px}
+.sc-val{font-size:24px;font-weight:700;letter-spacing:-0.04em;color:var(--text)}
+.sc-val.violet{color:var(--violet)}
+.sc-val.green{color:var(--emerald)}
+.sc-val.red{color:var(--coral)}
+.sc-val.amber{color:var(--amber)}
+.sc-change{font-size:11px;margin-top:4px;color:var(--text-4)}
+.sc-change.up{color:var(--emerald)}
+.sc-change.dn{color:var(--coral)}
+
+/* CARD */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:1.25rem}
+.card-head{padding:0.875rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.card-title{font-size:13px;font-weight:600;color:var(--text)}
+.card-sub{font-size:11px;color:var(--text-4);margin-top:1px}
+.card-body{padding:1.25rem}
+.card-actions{display:flex;gap:0.5rem;align-items:center}
+
+/* TABLE */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:var(--text-4);padding:0.6rem 1.25rem;text-align:left;background:var(--surface2);border-bottom:1px solid var(--border)}
+td{padding:0.75rem 1.25rem;font-size:13px;color:var(--text-3);border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#FAFAFA}
+.td-bold{color:var(--text);font-weight:500}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:0.3rem;font-size:11px;font-weight:600;padding:2px 8px;border-radius:100px;white-space:nowrap}
+.badge::before{content:'';width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.b-green{background:var(--emerald-soft);color:var(--emerald)}.b-green::before{background:var(--emerald)}
+.b-amber{background:var(--amber-soft);color:var(--amber)}.b-amber::before{background:var(--amber)}
+.b-red{background:var(--coral-soft);color:var(--coral)}.b-red::before{background:var(--coral)}
+.b-gray{background:var(--surface2);color:var(--text-3);border:1px solid var(--border)}.b-gray::before{background:var(--text-4)}
+.b-violet{background:var(--violet-soft);color:var(--violet)}.b-violet::before{background:var(--violet)}
+
+/* PLAN TAGS */
+.plan{font-size:11px;font-weight:600;padding:2px 7px;border-radius:4px;white-space:nowrap}
+.plan-starter{background:var(--surface2);color:var(--text-3);border:1px solid var(--border)}
+.plan-growth{background:var(--violet-soft);color:var(--violet)}
+.plan-biz{background:var(--blue-soft);color:var(--blue)}
+.plan-ent{background:#FFF7ED;color:#C2410C}
+
+/* METHOD PILL */
+.mpill{font-size:11px;font-family:'JetBrains Mono',monospace;font-weight:500;background:var(--violet-soft);color:var(--violet);padding:2px 7px;border-radius:4px;white-space:nowrap}
+
+/* GRID */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}
+
+/* FILTERS */
+.filters{display:flex;gap:0.4rem;margin-bottom:1rem;flex-wrap:wrap}
+.fbtn{padding:0.3rem 0.75rem;border-radius:100px;font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text-3);transition:all 0.12s;font-family:'Inter',sans-serif}
+.fbtn:hover{border-color:var(--border2);color:var(--text-2)}
+.fbtn.active{background:var(--violet-soft);border-color:var(--violet-mid);color:var(--violet);font-weight:600}
+
+/* PROGRESS BAR */
+.pbar-row{margin-bottom:0.875rem}
+.pbar-row:last-child{margin-bottom:0}
+.pbar-meta{display:flex;justify-content:space-between;margin-bottom:5px;font-size:12px}
+.pbar-label{color:var(--text-2);font-weight:500}
+.pbar-val{color:var(--text);font-weight:600}
+.pbar-track{height:6px;background:var(--surface2);border-radius:3px;border:1px solid var(--border);overflow:hidden}
+.pbar-fill{height:100%;border-radius:3px}
+
+/* CHART BARS */
+.chart-area{display:flex;align-items:flex-end;gap:6px;height:100px;padding:0 4px}
+.bar{flex:1;border-radius:4px 4px 0 0;background:var(--violet-soft);border:1px solid var(--violet-mid);cursor:pointer;transition:all 0.15s;min-width:0}
+.bar:hover{background:var(--violet-mid)}
+.bar.cur{background:var(--violet)}
+.chart-xlabels{display:flex;gap:6px;padding:0 4px;border-top:1px solid var(--border);padding-top:6px;margin-top:4px}
+.xl{flex:1;font-size:10px;color:var(--text-4);text-align:center}
+
+/* VENDOR HEALTH */
+.vh-row{display:flex;align-items:center;gap:0.75rem;padding:0.7rem 0;border-bottom:1px solid var(--border)}
+.vh-row:last-child{border-bottom:none}
+.vh-logo{width:32px;height:32px;border-radius:7px;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0}
+.vh-name{font-size:13px;font-weight:500;color:var(--text)}
+.vh-country{font-size:11px;color:var(--text-4)}
+.vh-metrics{margin-left:auto;display:flex;align-items:center;gap:1.5rem}
+.vh-metric{text-align:right}
+.vh-metric-val{font-size:12px;font-weight:600;color:var(--text)}
+.vh-metric-lbl{font-size:10px;color:var(--text-4)}
+.vh-uptime-bar{width:80px;height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:4px}
+.vh-uptime-fill{height:100%;border-radius:2px}
+.sdot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.sdot-green{background:#10B981}
+.sdot-amber{background:#F59E0B}
+.sdot-red{background:var(--coral)}
+
+/* TOP MERCHANTS */
+.tm-row{display:flex;align-items:center;gap:0.75rem;padding:0.65rem 0;border-bottom:1px solid var(--border)}
+.tm-row:last-child{border-bottom:none}
+.tm-rank{font-size:12px;font-weight:700;color:var(--text-4);width:20px;text-align:center;flex-shrink:0}
+.tm-rank.gold{color:#F59E0B}
+.tm-rank.silver{color:#9CA3AF}
+.tm-rank.bronze{color:#C2410C}
+.m-ava{width:30px;height:30px;border-radius:7px;background:var(--violet-soft);border:1px solid var(--violet-mid);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--violet);flex-shrink:0}
+.tm-name{font-size:13px;font-weight:500;color:var(--text)}
+.tm-country{font-size:11px;color:var(--text-4)}
+.tm-vol{margin-left:auto;font-size:13px;font-weight:600;color:var(--text)}
+.tm-change{font-size:11px;margin-top:1px;text-align:right}
+.tm-change.up{color:var(--emerald)}
+
+/* QUICK STATS */
+.qs-grid{display:grid;grid-template-columns:1fr 1fr;gap:0.75rem}
+.qs-item{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:0.875rem}
+.qs-val{font-size:20px;font-weight:700;letter-spacing:-0.04em;color:var(--text)}
+.qs-label{font-size:11px;color:var(--text-4);margin-top:2px}
+.qs-change{font-size:11px;margin-top:4px}
+.qs-change.up{color:var(--emerald)}
+.qs-change.dn{color:var(--coral)}
+
+/* LIVE ACTIVITY SCREEN */
+.live-header-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem}
+.live-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.25rem}
+
+/* ACTIVITY FEED */
+.act-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+.act-toolbar{padding:0.875rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:0.75rem;background:var(--surface2)}
+.act-item{display:flex;align-items:flex-start;gap:0.875rem;padding:0.875rem 1.25rem;border-bottom:1px solid var(--border);transition:background 0.12s}
+.act-item:last-child{border-bottom:none}
+.act-item:hover{background:var(--surface2)}
+.act-dot-col{display:flex;flex-direction:column;align-items:center;gap:0;flex-shrink:0;padding-top:3px}
+.act-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.act-line{width:1px;height:100%;background:var(--border);flex:1;margin-top:4px;min-height:12px}
+.act-body{flex:1;min-width:0}
+.act-title{font-size:13px;font-weight:500;color:var(--text);margin-bottom:2px}
+.act-title span{color:var(--violet)}
+.act-detail{font-size:12px;color:var(--text-3)}
+.act-meta{display:flex;align-items:center;gap:0.5rem;margin-top:4px;flex-wrap:wrap}
+.act-right{flex-shrink:0;text-align:right}
+.act-amount{font-size:13px;font-weight:600;color:var(--text)}
+.act-time{font-size:11px;color:var(--text-4);margin-top:2px}
+
+/* EVENT TYPE PILL */
+.ev-pill{font-size:10px;font-weight:600;padding:1px 6px;border-radius:3px;white-space:nowrap}
+.ev-success{background:var(--emerald-soft);color:var(--emerald)}
+.ev-pending{background:var(--amber-soft);color:var(--amber)}
+.ev-failed{background:var(--coral-soft);color:var(--coral)}
+.ev-info{background:var(--violet-soft);color:var(--violet)}
+
+/* ONLINE */
+.online-dot{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--emerald);font-weight:500}
+.online-dot::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--emerald);animation:blink 2s infinite;flex-shrink:0}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+
+/* TOGGLE */
+.toggle{width:36px;height:20px;border-radius:100px;cursor:pointer;position:relative;transition:background 0.2s;flex-shrink:0;border:none}
+.toggle.on{background:var(--violet)}
+.toggle.off{background:var(--border2)}
+.toggle::after{content:'';position:absolute;width:14px;height:14px;border-radius:50%;background:#fff;top:3px;transition:left 0.15s;box-shadow:0 1px 3px rgba(0,0,0,0.2)}
+.toggle.on::after{left:19px}
+.toggle.off::after{left:3px}
+
+/* CONF CARDS */
+.conf-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.25rem;margin-bottom:0.75rem;display:flex;align-items:center;gap:1rem;transition:box-shadow 0.15s}
+.conf-card:hover{box-shadow:0 2px 8px rgba(0,0,0,0.07)}
+.conf-card.hi-risk{border-color:#FECACA;background:#FFFAFA}
+.conf-amt{font-size:16px;font-weight:700;color:var(--text);letter-spacing:-0.03em;min-width:110px}
+.conf-amt.danger{color:var(--coral)}
+.conf-meta{flex:1;min-width:0}
+.conf-merch{font-size:13px;font-weight:600;color:var(--text);margin-bottom:2px;display:flex;align-items:center;gap:0.4rem}
+.conf-detail{font-size:12px;color:var(--text-3)}
+.risk-row{display:flex;align-items:center;gap:0.5rem;margin-top:6px}
+.risk-label{font-size:11px;color:var(--text-4)}
+.risk-track{height:4px;width:120px;background:var(--border);border-radius:2px;overflow:hidden}
+.risk-fill{height:100%;border-radius:2px}
+.risk-score{font-size:11px;font-weight:600}
+.conf-actions{display:flex;gap:0.4rem;flex-shrink:0}
+
+/* VENDOR CARDS */
+.vc{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.25rem;transition:all 0.15s;cursor:pointer}
+.vc:hover{box-shadow:0 2px 10px rgba(0,0,0,0.07);border-color:var(--border2)}
+.vc.live{border-color:var(--violet-mid)}
+.vc-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.vc-name-row{display:flex;align-items:center;gap:0.6rem}
+.vc-logo{width:36px;height:36px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1.1rem}
+.vc-name{font-size:13px;font-weight:600;color:var(--text)}
+.vc-country{font-size:11px;color:var(--text-4)}
+.vc-stats{display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-bottom:0.75rem}
+.vc-stat{background:var(--surface2);border-radius:6px;padding:0.5rem 0.75rem}
+.vc-stat-val{font-size:13px;font-weight:700;color:var(--text)}
+.vc-stat-lbl{font-size:10px;color:var(--text-4);margin-top:1px}
+.vc-methods{display:flex;flex-wrap:wrap;gap:0.3rem}
+
+/* MAPPER */
+.mapper-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+.mapper-toolbar{background:var(--surface2);border-bottom:1px solid var(--border);padding:0.75rem 1.25rem;display:flex;align-items:center;gap:0.75rem}
+.mtabs{display:flex;gap:0.25rem}
+.mtab{padding:0.3rem 0.75rem;border-radius:6px;font-size:12px;font-weight:500;color:var(--text-3);cursor:pointer;transition:all 0.12s}
+.mtab:hover{background:var(--border);color:var(--text-2)}
+.mtab.active{background:var(--surface);color:var(--violet);font-weight:600;border:1px solid var(--border)}
+.mapper-body{padding:1.25rem}
+.mapper-hdr{display:grid;grid-template-columns:1fr 32px 1fr 110px;gap:0.75rem;padding:0 0.25rem;margin-bottom:0.6rem}
+.mhdr-lbl{font-size:10px;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-4)}
+.mrow{display:grid;grid-template-columns:1fr 32px 1fr 110px;gap:0.75rem;margin-bottom:0.5rem;align-items:center}
+.mf{display:flex;align-items:center;justify-content:space-between;padding:0.45rem 0.75rem;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px}
+.mf-our{background:var(--violet-soft);border:1px solid var(--violet-mid)}
+.mf-vendor{background:var(--emerald-soft);border:1px solid #A7F3D0}
+.mf-key-v{color:var(--violet)}
+.mf-key-e{color:var(--emerald)}
+.mf-type{font-size:10px;color:var(--text-4);background:rgba(0,0,0,0.04);padding:1px 5px;border-radius:3px}
+.marrow{display:flex;justify-content:center;align-items:center;color:var(--text-4);font-size:14px}
+.mselect{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:0.35rem 0.6rem;font-family:'Inter',sans-serif;font-size:11px;color:var(--text-2);cursor:pointer;width:100%}
+.mapper-foot{border-top:1px solid var(--border);padding:0.875rem 1.25rem;display:flex;align-items:center;justify-content:space-between}
+.mapper-foot-info{font-size:12px;color:var(--text-4)}
+
+/* METHOD TOGGLES */
+.mtr{display:flex;align-items:center;justify-content:space-between;padding:0.7rem 0;border-bottom:1px solid var(--border)}
+.mtr:last-child{border-bottom:none}
+.mtr-info{display:flex;align-items:center;gap:0.75rem}
+.mtr-flag{font-size:1.1rem}
+.mtr-name{font-size:13px;font-weight:500;color:var(--text)}
+.mtr-type{font-size:11px;color:var(--text-4)}
+
+/* SETTINGS */
+.srow{display:flex;align-items:center;justify-content:space-between;padding:1rem 0;border-bottom:1px solid var(--border)}
+.srow:last-child{border-bottom:none}
+.srow-label{font-size:13px;font-weight:500;color:var(--text);margin-bottom:2px}
+.srow-desc{font-size:12px;color:var(--text-4)}
+
+/* SUBSCRIPTIONS */
+.rbadge{font-size:11px;font-weight:600;padding:2px 7px;border-radius:4px}
+.r-super{background:#FFF7ED;color:#C2410C}
+.r-ops{background:var(--violet-soft);color:var(--violet)}
+.r-fin{background:var(--emerald-soft);color:var(--emerald)}
+.r-sup{background:var(--blue-soft);color:var(--blue)}
+
+.m-cell{display:flex;align-items:center;gap:0.6rem}
+.m-nm{font-size:13px;font-weight:500;color:var(--text)}
+.m-em{font-size:11px;color:var(--text-4)}
+
+.dashed-card{border:1.5px dashed var(--border2);border-radius:var(--radius-lg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:2rem;cursor:pointer;transition:all 0.15s;background:transparent}
+.dashed-card:hover{border-color:var(--violet-mid);background:var(--violet-soft)}
+.vendor-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+
+/* ── COMPLIANCE ROWS ── */
+.compliance-row{display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding:0.7rem 0.875rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);}
+.compliance-row.pass{border-color:#A7F3D0;background:#ECFDF5;}
+.compliance-row.warn{border-color:#FDE68A;background:#FFFBEB;}
+.compliance-row.fail{border-color:#FECACA;background:#FEF2F2;}
+.cr-left{display:flex;align-items:flex-start;gap:0.75rem;flex:1;min-width:0;}
+.cr-check{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;}
+.cr-pass{background:#059669;color:#fff;}
+.cr-warn{background:#D97706;color:#fff;}
+.cr-fail{background:#DC2626;color:#fff;}
+.cr-label{font-size:13px;font-weight:600;color:var(--text);}
+.cr-sub{font-size:11px;color:var(--text-3);margin-top:2px;line-height:1.4;}
+/* ── KYC REVIEW ROWS ── */
+.kyc-review-row{display:flex;align-items:center;gap:0.875rem;padding:0.7rem 0.875rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);}
+.kyc-review-row.pass{border-color:#A7F3D0;background:#ECFDF5;}
+.kyc-review-row.warn{border-color:#FDE68A;background:#FFFBEB;}
+.kyc-review-row.fail{border-color:#FECACA;background:#FEF2F2;}
+.krr-icon{font-size:1.1rem;flex-shrink:0;}
+.krr-info{flex:1;min-width:0;}
+.krr-name{font-size:12px;font-weight:600;color:var(--text);}
+.krr-files{font-size:11px;color:var(--text-3);margin-top:2px;font-family:'JetBrains Mono',monospace;}
+.krr-actions{display:flex;align-items:center;gap:0.5rem;flex-shrink:0;}
+.krr-verdict{font-family:'Inter',sans-serif;font-size:11px;font-weight:600;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:3px 8px;cursor:pointer;color:var(--text-2);outline:none;}
+
+/* ── Merchant dashboard additions (same tokens as admin) ── */
+.logo-env.merchant{background:var(--surface2);color:var(--text-3);border:1px solid var(--border)}
+.acct-switch{margin:.75rem .75rem .25rem;display:flex;align-items:center;gap:.5rem;padding:.5rem .6rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface2);cursor:pointer}
+.acct-switch .a-ico{width:22px;height:22px;border-radius:6px;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--text-2)}
+.acct-switch .a-nm{font-size:12px;font-weight:600;color:var(--text)}
+.acct-switch .a-sub{font-size:10px;color:var(--text-4)}
+.acct-switch .a-car{margin-left:auto;color:var(--text-4);font-size:11px}
+.mode-sw{display:flex;align-items:center;gap:.5rem;font-size:12px;font-weight:500;color:var(--text-3)}
+.test-bar{background:var(--amber-soft);border-bottom:1px solid #FDE68A;color:var(--amber);font-size:12px;font-weight:500;padding:.35rem 1.5rem;display:none;align-items:center;gap:.5rem}
+body.test .test-bar{display:flex}
+body.test .logo-icon{background:var(--amber)}
+.mono{font-family:'JetBrains Mono',monospace;font-size:12px}
+.td-sub{font-size:11px;color:var(--text-4)}
+.neg{color:var(--coral)}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:.55rem 1rem;font-size:13px}
+.kv dt{color:var(--text-4)}
+.kv dd{color:var(--text)}
+.legend{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text-4);margin:1.25rem 0 .6rem}
+.timeline{list-style:none;border-left:2px solid var(--border);margin-left:.4rem;padding-left:1rem}
+.timeline li{position:relative;font-size:12px;color:var(--text-3);padding:.2rem 0 .7rem}
+.timeline li::before{content:'';position:absolute;left:-1.42rem;top:.45rem;width:9px;height:9px;border-radius:50%;background:var(--surface);border:2px solid var(--violet)}
+.timeline b{color:var(--text);font-weight:600}
+.checklist{display:flex;flex-direction:column;gap:.5rem}
+.ck{display:flex;align-items:center;gap:.6rem;font-size:13px;color:var(--text-2)}
+.ck .dot{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;flex-shrink:0}
+.ck.done .dot{background:var(--emerald);border-color:var(--emerald)}
+.ck.done span{color:var(--text-4);text-decoration:line-through}
+.ck .btn{margin-left:auto}
+.payout-hero{display:flex;align-items:baseline;gap:.5rem}
+.payout-hero .v{font-size:26px;font-weight:700;letter-spacing:-.04em;color:var(--text)}
+.secret-box{display:flex;align-items:center;gap:.5rem;background:var(--surface2);border:1px dashed var(--violet-mid);border-radius:var(--radius);padding:.6rem .75rem;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text);word-break:break-all}
+.note{font-size:12px;color:var(--text-3);background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:.6rem .75rem;margin-top:.75rem}
+.note.warn{background:var(--amber-soft);border-color:#FDE68A;color:#92400E}
+.ovl{position:fixed;inset:0;background:rgba(17,24,39,.35);display:none;align-items:center;justify-content:center;z-index:50}
+.ovl.open{display:flex}
+.mdl{background:var(--surface);border-radius:var(--radius-lg);width:520px;max-width:calc(100vw - 2rem);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.18)}
+.mdl.wide{width:720px}
+.mdl-h{padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;gap:.75rem}
+.mdl-t{font-size:15px;font-weight:700;letter-spacing:-.02em;color:var(--text)}
+.mdl-s{font-size:12px;color:var(--text-4);margin-top:2px}
+.mdl-x{margin-left:auto;border:none;background:none;font-size:16px;color:var(--text-4);cursor:pointer}
+.mdl-b{padding:1.25rem;overflow-y:auto}
+.mdl-f{padding:.85rem 1.25rem;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:.5rem}
+.fld{display:flex;flex-direction:column;gap:.35rem;margin-bottom:.9rem}
+.fld label{font-size:12px;font-weight:600;color:var(--text-2)}
+.fld input,.fld select,.fld textarea{font-family:inherit;font-size:13px;padding:.5rem .65rem;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text)}
+.fld input:focus,.fld select:focus{outline:none;border-color:var(--violet);box-shadow:0 0 0 3px rgba(108,71,255,.08)}
+.fld .hint{font-size:11px;color:var(--text-4)}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.choices{display:flex;flex-wrap:wrap;gap:.5rem}
+.choice{display:flex;align-items:center;gap:.4rem;font-size:13px;border:1px solid var(--border);border-radius:var(--radius);padding:.45rem .7rem;cursor:pointer}
+.choice input{accent-color:var(--violet)}
+.ev-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:.35rem .75rem;font-family:'JetBrains Mono',monospace;font-size:12px}
+.ev-grid label{display:flex;gap:.4rem;align-items:center;color:var(--text-2)}
+.toast{position:fixed;bottom:1.25rem;right:1.25rem;background:var(--text);color:#fff;font-size:13px;padding:.6rem .9rem;border-radius:var(--radius);opacity:0;transform:translateY(6px);transition:all .2s;z-index:60}
+.toast.show{opacity:1;transform:none}
+.design-note{background:var(--blue-soft);border:1px solid #BFDBFE;color:#1E40AF;font-size:12px;border-radius:var(--radius);padding:.55rem .8rem;margin-bottom:1rem}
+.design-note b{font-weight:600}
+</style>
+</head>
+<body>
+<!--
+  SUPERSEDED (2026-12-16): the owner chose to mirror the admin panel instead (ADR-001, Phase 9).
+  Kept for reference only; do not build from it.
+  Same design system and shell as payvo-admin-v3.html. Fake demo data. Blue "design note" boxes
+  explain decisions for review and are not part of the product.
+-->
+<div class="shell">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">PV</div>
+      <div class="logo-name">Pay<span>vo</span></div>
+      <div class="logo-env merchant">Merchant</div>
+    </div>
+    <div class="acct-switch" onclick="openM('m-accounts-switch')" title="Switch account">
+      <div class="a-ico">LG</div>
+      <div><div class="a-nm" id="acct-name">All accounts</div><div class="a-sub">Lumen Goods Pte Ltd</div></div>
+      <div class="a-car">▾</div>
+    </div>
+    <div class="sidebar-scroll">
+      <div class="nav-group-label">Overview</div>
+      <div class="nav-item active" data-p="home"><span class="nav-icon">⊞</span>Home</div>
+      <div class="nav-group-label">Money</div>
+      <div class="nav-item" data-p="payments"><span class="nav-icon">◈</span>Payments</div>
+      <div class="nav-item" data-p="refunds"><span class="nav-icon">↩</span>Refunds</div>
+      <div class="nav-item" data-p="payouts"><span class="nav-icon">⇄</span>Payouts<span class="nav-pill pill-gray">1</span></div>
+      <div class="nav-item" data-p="mandates"><span class="nav-icon">▣</span>Mandates</div>
+      <div class="nav-group-label">Developers</div>
+      <div class="nav-item" data-p="keys"><span class="nav-icon">⚿</span>API Keys</div>
+      <div class="nav-item" data-p="webhooks"><span class="nav-icon">⚡</span>Webhooks<span class="nav-pill pill-red">2</span></div>
+      <div class="nav-group-label">Business</div>
+      <div class="nav-item" data-p="accounts"><span class="nav-icon">◫</span>Accounts</div>
+      <div class="nav-item" data-p="team"><span class="nav-icon">◎</span>Team</div>
+      <div class="nav-item" data-p="billing"><span class="nav-icon">↻</span>Plan &amp; Billing</div>
+      <div class="nav-item" data-p="settings"><span class="nav-icon">⚙</span>Settings</div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-ava">WT</div>
+      <div><div class="user-nm">Wei Tan</div><div class="user-rl">Owner</div></div>
+      <div class="sidebar-footer-icon">⋯</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="breadcrumb"><span class="bc-base">Lumen Goods</span><span class="bc-sep">/</span><span class="bc-cur" id="bc">Home</span></div>
+      <div class="topbar-right">
+        <div class="mode-sw">Test mode <button class="toggle off" id="mode-toggle" aria-label="Test mode" onclick="toggleMode()"></button></div>
+        <div class="search-box">⌕ Search payments… <span style="margin-left:auto">⌘K</span></div>
+        <div class="ava-btn">WT</div>
+      </div>
+    </div>
+    <div class="test-bar">● Test mode: you're seeing test data. Nothing here moves real money.</div>
+
+    <div class="content">
+
+<!-- ═══ HOME ═══ -->
+<div class="panel active" id="p-home">
+  <div class="ph"><div><div class="ph-title">Good morning, Wei</div><div class="ph-sub">Here's how Lumen Goods is doing. Figures in SGD; switch currency on any card.</div></div>
+    <div class="card-actions"><select class="btn btn-default btn-sm"><option>SGD</option><option>MYR</option></select><select class="btn btn-default btn-sm"><option>Last 7 days</option><option>Last 30 days</option></select></div></div>
+  <div class="design-note"><b>Design note:</b> no FX, as in admin: money is shown one currency at a time. "All accounts" in the sidebar sums sub-accounts; choosing one filters every page.</div>
+  <div class="stats-row">
+    <div class="sc"><div class="sc-label">Gross volume</div><div class="sc-val">SGD 48,210.50</div><div class="sc-change up">▲ 12.4% vs previous 7 days</div></div>
+    <div class="sc"><div class="sc-label">Successful payments</div><div class="sc-val">1,284</div><div class="sc-change up">▲ 9.1%</div></div>
+    <div class="sc"><div class="sc-label">Success rate</div><div class="sc-val green">96.8%</div><div class="sc-change flat">41 failed · 0 held for review</div></div>
+    <div class="sc"><div class="sc-label">Refunded</div><div class="sc-val red">SGD 1,120.00</div><div class="sc-change">14 refunds</div></div>
+  </div>
+  <div class="g2">
+    <div class="card"><div class="card-head"><div><div class="card-title">Volume</div><div class="card-sub">Successful payments per day, SGD</div></div></div>
+      <div class="card-body">
+        <div class="chart-area"><div class="bar" style="height:42%"></div><div class="bar" style="height:58%"></div><div class="bar" style="height:51%"></div><div class="bar" style="height:66%"></div><div class="bar" style="height:72%"></div><div class="bar" style="height:88%"></div><div class="bar cur" style="height:79%"></div></div>
+        <div class="chart-xlabels" style="font-size:11px;color:var(--text-4);justify-content:space-around"><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span></div>
+      </div></div>
+    <div>
+      <div class="card"><div class="card-head"><div><div class="card-title">Next payout</div><div class="card-sub">Paid daily, two days after the payment (T+2)</div></div><button class="btn btn-ghost btn-sm" onclick="go('payouts')">All payouts →</button></div>
+        <div class="card-body">
+          <div class="payout-hero"><span class="v">SGD 6,904.12</span><span class="badge b-amber">Scheduled</span></div>
+          <div class="td-sub" style="margin-top:.35rem">To DBS Bank ••6789 · covers payments up to 14 Dec</div>
+          <div class="kv" style="margin-top:1rem"><dt>Payments</dt><dd class="mono">SGD 7,180.00</dd><dt>Refunds</dt><dd class="mono neg">−SGD 210.00</dd><dt>Processing fees (at cost)</dt><dd class="mono neg">−SGD 65.88</dd></div>
+        </div></div>
+      <div class="card"><div class="card-head"><div class="card-title">Go-live checklist</div><span class="td-sub">3 of 4</span></div>
+        <div class="card-body checklist">
+          <div class="ck done"><div class="dot">✓</div><span>Application approved</span></div>
+          <div class="ck done"><div class="dot">✓</div><span>Create a test API key and take a test payment</span></div>
+          <div class="ck done"><div class="dot">✓</div><span>Add a webhook endpoint</span></div>
+          <div class="ck"><div class="dot"></div><span>Create a live API key</span><button class="btn btn-primary btn-sm" onclick="go('keys')">Create</button></div>
+        </div></div>
+    </div>
+  </div>
+  <div class="card"><div class="card-head"><div class="card-title">Recent payments</div><button class="btn btn-ghost btn-sm" onclick="go('payments')">View all →</button></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Payment</th><th>Reference</th><th>Method</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody id="recent"></tbody></table></div></div>
+</div>
+
+<!-- ═══ PAYMENTS ═══ -->
+<div class="panel" id="p-payments">
+  <div class="ph"><div><div class="ph-title">Payments</div><div class="ph-sub">Every payment taken through Payvo, by checkout, API or mandate.</div></div>
+    <div class="card-actions"><button class="btn btn-default">↓ Export CSV</button></div></div>
+  <div class="filters"><span class="fbtn active">All</span><span class="fbtn">Succeeded</span><span class="fbtn">Processing</span><span class="fbtn">Pending</span><span class="fbtn">Failed</span><span class="fbtn">Refunded</span>
+    <span style="margin-left:auto;display:flex;gap:.4rem"><select class="btn btn-default btn-sm"><option>All methods</option><option>Cards</option><option>PayNow</option><option>eGIRO</option></select><select class="btn btn-default btn-sm"><option>Last 30 days</option></select></span></div>
+  <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Payment</th><th>Reference</th><th>Customer</th><th>Method</th><th>Amount</th><th>Processing fee</th><th>Status</th><th>Date</th></tr></thead><tbody id="payments"></tbody></table></div></div>
+  <div class="design-note"><b>Design note:</b> the processing fee column is the vendor fee stored on the payment (at cost, never recalculated). The vendor's name is <b>not</b> shown to merchants: Payvo is their only processor. Tell me if you'd rather show it.</div>
+</div>
+
+<!-- ═══ REFUNDS ═══ -->
+<div class="panel" id="p-refunds">
+  <div class="ph"><div><div class="ph-title">Refunds</div><div class="ph-sub">Refunds go back to the customer's original payment method. Start one from a payment.</div></div></div>
+  <div class="filters"><span class="fbtn active">All</span><span class="fbtn">Pending</span><span class="fbtn">Succeeded</span><span class="fbtn">Failed</span></div>
+  <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Refund</th><th>Payment</th><th>Amount</th><th>Reason</th><th>By</th><th>Status</th><th>Date</th></tr></thead><tbody>
+    <tr><td class="mono">re_8Kd2…Lq</td><td class="mono td-sub">pay_3fQ…x9</td><td class="mono td-bold">SGD 120.00</td><td>Requested by customer</td><td>Wei Tan</td><td><span class="badge b-green">Succeeded</span></td><td class="td-sub">15 Dec, 14:02</td></tr>
+    <tr><td class="mono">re_1Hs9…Pa</td><td class="mono td-sub">pay_Tz8…m2</td><td class="mono td-bold">SGD 45.00</td><td>Duplicate</td><td>API</td><td><span class="badge b-amber">Pending</span></td><td class="td-sub">15 Dec, 11:40</td></tr>
+    <tr><td class="mono">re_Q0w3…Ce</td><td class="mono td-sub">pay_Ab1…k7</td><td class="mono td-bold">SGD 45.00</td><td>Fraudulent</td><td>Payvo staff</td><td><span class="badge b-green">Succeeded</span></td><td class="td-sub">13 Dec, 09:15</td></tr>
+  </tbody></table></div></div>
+</div>
+
+<!-- ═══ PAYOUTS ═══ -->
+<div class="panel" id="p-payouts">
+  <div class="ph"><div><div class="ph-title">Payouts</div><div class="ph-sub">Payvo pays your bank account daily: payments two days old, less refunds and processing fees at cost.</div></div></div>
+  <div class="stats-row" style="grid-template-columns:repeat(3,1fr)">
+    <div class="sc"><div class="sc-label">On the way</div><div class="sc-val violet">SGD 6,904.12</div><div class="sc-change">1 payout · Scheduled or Sending</div></div>
+    <div class="sc"><div class="sc-label">Paid (30 days)</div><div class="sc-val green">SGD 162,330.75</div><div class="sc-change">27 payouts</div></div>
+    <div class="sc"><div class="sc-label">Not yet in a payout</div><div class="sc-val">SGD 13,870.40</div><div class="sc-change">Payments from the last two days</div></div>
+  </div>
+  <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Payout</th><th>Covers up to</th><th>Payments</th><th>Refunds</th><th>Fees</th><th>Net</th><th>Bank</th><th>Status</th></tr></thead><tbody>
+    <tr onclick="openM('m-payout')" style="cursor:pointer"><td class="mono">stl_Vb7…2a</td><td class="td-sub">14 Dec</td><td class="mono">SGD 7,180.00</td><td class="mono neg">−SGD 210.00</td><td class="mono neg">−SGD 65.88</td><td class="mono td-bold">SGD 6,904.12</td><td class="td-sub">DBS ••6789</td><td><span class="badge b-amber">Scheduled</span></td></tr>
+    <tr><td class="mono">stl_K2p…9d</td><td class="td-sub">13 Dec</td><td class="mono">SGD 6,412.50</td><td class="mono">—</td><td class="mono neg">−SGD 60.12</td><td class="mono td-bold">SGD 6,352.38</td><td class="td-sub">DBS ••6789</td><td><span class="badge b-violet">Sending</span></td></tr>
+    <tr><td class="mono">stl_3xQ…7c</td><td class="td-sub">12 Dec</td><td class="mono">SGD 5,980.00</td><td class="mono neg">−SGD 45.00</td><td class="mono neg">−SGD 55.20</td><td class="mono td-bold">SGD 5,879.80</td><td class="td-sub">DBS ••6789</td><td><span class="badge b-green">Paid</span><div class="td-sub mono">DBS-PAYOUT-0412</div></td></tr>
+  </tbody></table></div></div>
+  <div class="design-note"><b>Design note:</b> merchants see "Scheduled" for Payvo's internal <i>pending</i>, so they never read "waiting for Finance". A bounced payout shows "Returned by your bank" with the reason and a prompt to check bank details.</div>
+</div>
+
+<!-- ═══ MANDATES ═══ -->
+<div class="panel" id="p-mandates">
+  <div class="ph"><div><div class="ph-title">Mandates</div><div class="ph-sub">Direct debit authorisations (eGIRO, NACH). Charge them through the API.</div></div></div>
+  <div class="filters"><span class="fbtn active">All</span><span class="fbtn">Awaiting customer</span><span class="fbtn">Active</span><span class="fbtn">Ended</span></div>
+  <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Mandate</th><th>Customer</th><th>Method</th><th>Max per charge</th><th>Charges</th><th>Status</th><th></th></tr></thead><tbody>
+    <tr><td class="mono">mdt_Qe2…8n</td><td class="td-bold">li@example.sg<div class="td-sub">PLAN-7 · monthly</div></td><td><span class="mpill">egiro</span></td><td class="mono">SGD 500.00</td><td>3 · SGD 897.00</td><td><span class="badge b-green">Active</span></td><td><button class="btn btn-danger-soft btn-sm" onclick="toast('Mandate cancelled · mandate.canceled webhook sent')">Cancel</button></td></tr>
+    <tr><td class="mono">mdt_7Lm…c1</td><td class="td-bold">ravi@example.sg<div class="td-sub">PLAN-9 · monthly</div></td><td><span class="mpill">egiro</span></td><td class="mono">SGD 300.00</td><td>—</td><td><span class="badge b-amber">Awaiting customer</span></td><td><button class="btn btn-default btn-sm" onclick="toast('Authorisation link copied')">Copy link</button></td></tr>
+  </tbody></table></div></div>
+</div>
+
+<!-- ═══ API KEYS ═══ -->
+<div class="panel" id="p-keys">
+  <div class="ph"><div><div class="ph-title">API Keys</div><div class="ph-sub">Secret keys authenticate your server with the Payvo API. Keep them out of browsers and apps.</div></div>
+    <button class="btn btn-primary" onclick="openM('m-key')">+ Create key</button></div>
+  <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Key</th><th>Mode</th><th>Account</th><th>Last used</th><th>Created</th><th></th></tr></thead><tbody>
+    <tr><td class="td-bold">Server</td><td class="mono">pv_test_sk_…4f2a</td><td><span class="badge b-gray">Test</span></td><td>Online store</td><td class="td-sub">2 min ago</td><td class="td-sub">10 Dec · Wei Tan</td><td><button class="btn btn-danger-soft btn-sm" onclick="toast('Key revoked · requests with it now fail')">Revoke</button></td></tr>
+    <tr><td class="td-bold">Staging</td><td class="mono">pv_test_sk_…91bd</td><td><span class="badge b-gray">Test</span></td><td>Online store</td><td class="td-sub">Never</td><td class="td-sub">11 Dec · Payvo staff</td><td><button class="btn btn-danger-soft btn-sm">Revoke</button></td></tr>
+  </tbody></table></div></div>
+  <div class="design-note"><b>Design note:</b> self-service keys (planned for the dashboard). Owners create and revoke; Members only see the list. Creating a <b>live</b> key asks for an email OTP, like other sensitive actions.</div>
+</div>
+
+<!-- ═══ WEBHOOKS ═══ -->
+<div class="panel" id="p-webhooks">
+  <div class="ph"><div><div class="ph-title">Webhooks</div><div class="ph-sub">Payvo sends signed events to your endpoints when payments, refunds, payouts and mandates change.</div></div>
+    <button class="btn btn-primary" onclick="openM('m-hook')">+ Add endpoint</button></div>
+  <div class="card"><div class="card-head"><div class="card-title">Endpoints</div></div><div class="tbl-wrap"><table><thead><tr><th>URL</th><th>Mode</th><th>Events</th><th>Success (7d)</th><th>Enabled</th></tr></thead><tbody>
+    <tr><td class="mono td-bold">https://lumen.sg/hooks/payvo</td><td><span class="badge b-gray">Test</span></td><td>payment.*, refund.*</td><td><span class="badge b-amber">94%</span></td><td><button class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></button></td></tr>
+  </tbody></table></div></div>
+  <div class="card"><div class="card-head"><div class="card-title">Recent deliveries</div><div class="filters" style="margin:0"><span class="fbtn active">All</span><span class="fbtn">Failed</span></div></div><div class="tbl-wrap"><table><thead><tr><th>Event</th><th>Type</th><th>Attempts</th><th>Response</th><th>Status</th><th>Time</th><th></th></tr></thead><tbody>
+    <tr><td class="mono">evt_Jd8…3k</td><td class="mono">payment.succeeded</td><td>1</td><td class="mono">200</td><td><span class="badge b-green">Delivered</span></td><td class="td-sub">14:02:11</td><td></td></tr>
+    <tr><td class="mono">evt_P1s…0q</td><td class="mono">refund.succeeded</td><td>5</td><td class="mono">500</td><td><span class="badge b-red">Failed</span></td><td class="td-sub">11:40:52</td><td><button class="btn btn-default btn-sm" onclick="toast('Delivery queued again')">Retry</button></td></tr>
+    <tr><td class="mono">evt_Z0c…7m</td><td class="mono">payment.failed</td><td>3</td><td class="mono">timeout</td><td><span class="badge b-red">Failed</span></td><td class="td-sub">09:12:30</td><td><button class="btn btn-default btn-sm">Retry</button></td></tr>
+  </tbody></table></div></div>
+</div>
+
+<!-- ═══ ACCOUNTS ═══ -->
+<div class="panel" id="p-accounts">
+  <div class="ph"><div><div class="ph-title">Accounts</div><div class="ph-sub">Separate your stores or brands. Each account has its own API keys, payments and payouts.</div></div>
+    <button class="btn btn-primary" onclick="openM('m-account')">+ Create account</button></div>
+  <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Account</th><th>Payout bank account</th><th>Volume (30d)</th><th>API keys</th><th>Status</th></tr></thead><tbody>
+    <tr><td class="td-bold">Online store<div class="td-sub">Default</div></td><td>DBS Bank ••6789 · SGD</td><td class="mono">SGD 172,410.00</td><td>2</td><td><span class="badge b-green">Active</span></td></tr>
+    <tr><td class="td-bold">Pop-up kiosk</td><td>DBS Bank ••6789 · SGD</td><td class="mono">SGD 8,950.00</td><td>0</td><td><span class="badge b-green">Active</span></td></tr>
+  </tbody></table></div></div>
+  <div class="design-note"><b>Design note:</b> your plan limits how many accounts a merchant has; past the limit the button says "Upgrade plan". Payout bank accounts come from the ones verified at onboarding.</div>
+</div>
+
+<!-- ═══ TEAM ═══ -->
+<div class="panel" id="p-team">
+  <div class="ph"><div><div class="ph-title">Team</div><div class="ph-sub">People who can sign in to Lumen Goods on Payvo.</div></div>
+    <button class="btn btn-primary" onclick="openM('m-invite')">+ Invite teammate</button></div>
+  <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Member</th><th>Role</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead><tbody>
+    <tr><td><div class="m-cell"><div class="m-ava">WT</div><div><div class="m-nm">Wei Tan</div><div class="m-em">owner@lumen.sg</div></div></div></td><td><span class="badge b-violet">Owner</span></td><td><span class="badge b-green">Active</span></td><td class="td-sub">Today, 08:41</td><td></td></tr>
+    <tr><td><div class="m-cell"><div class="m-ava">SL</div><div><div class="m-nm">Sara Lim</div><div class="m-em">ops@lumen.sg</div></div></div></td><td><span class="badge b-gray">Member</span></td><td><span class="badge b-green">Active</span></td><td class="td-sub">Yesterday</td><td><button class="btn btn-ghost btn-sm">⋯</button></td></tr>
+    <tr><td><div class="m-cell"><div class="m-ava">JK</div><div><div class="m-nm">dev@lumen.sg</div><div class="m-em">Invite sent 14 Dec</div></div></div></td><td><span class="badge b-gray">Member</span></td><td><span class="badge b-amber">Invited</span></td><td class="td-sub">—</td><td><button class="btn btn-ghost btn-sm" onclick="toast('Invite sent again')">Resend</button></td></tr>
+  </tbody></table></div></div>
+  <div class="card"><div class="card-head"><div class="card-title">What each role can do</div></div><div class="tbl-wrap"><table><thead><tr><th>Area</th><th>Owner</th><th>Member</th></tr></thead><tbody>
+    <tr><td>Payments, refunds list, payouts, mandates</td><td>View</td><td>View</td></tr>
+    <tr><td>Refund a payment, cancel a mandate</td><td>✓</td><td>✓</td></tr>
+    <tr><td>API keys, webhooks</td><td>Manage</td><td>View</td></tr>
+    <tr><td>Accounts, team, plan &amp; billing, bank details</td><td>Manage</td><td>—</td></tr>
+  </tbody></table></div></div>
+</div>
+
+<!-- ═══ BILLING ═══ -->
+<div class="panel" id="p-billing">
+  <div class="ph"><div><div class="ph-title">Plan &amp; Billing</div><div class="ph-sub">Your Payvo subscription. Flat monthly fee: Payvo adds nothing on top of processing costs.</div></div></div>
+  <div class="g2">
+    <div class="card"><div class="card-head"><div class="card-title">Current plan</div><span class="plan plan-growth">Growth</span></div><div class="card-body">
+      <div class="payout-hero"><span class="v">SGD 299</span><span class="td-sub">/ month · billed monthly</span></div>
+      <div class="kv" style="margin-top:1rem"><dt>Next invoice</dt><dd>1 Jan 2027</dd><dt>Accounts</dt><dd>2 of 3</dd><dt>Countries</dt><dd>SG, MY</dd></div>
+      <div class="note">To change plan, contact Payvo: <span class="mono">billing@payvo.io</span></div></div></div>
+    <div class="card"><div class="card-head"><div class="card-title">Invoices</div></div><div class="tbl-wrap"><table><thead><tr><th>Invoice</th><th>Period</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>
+      <tr><td class="mono">inv_Dc2…</td><td class="td-sub">Dec 2026</td><td class="mono">SGD 299.00</td><td><span class="badge b-green">Paid</span></td><td><button class="btn btn-ghost btn-sm">View</button></td></tr>
+      <tr><td class="mono">inv_Nv8…</td><td class="td-sub">Nov 2026</td><td class="mono">SGD 299.00</td><td><span class="badge b-green">Paid</span></td><td><button class="btn btn-ghost btn-sm">View</button></td></tr>
+    </tbody></table></div></div>
+  </div>
+  <div class="design-note"><b>Design note:</b> plan changes stay with Payvo staff for now (Subscriptions in admin). Self-service upgrades would need prorating rules from you.</div>
+</div>
+
+<!-- ═══ SETTINGS ═══ -->
+<div class="panel" id="p-settings">
+  <div class="ph"><div><div class="ph-title">Settings</div><div class="ph-sub">Business details from your application, your payout bank accounts and your own sign-in.</div></div></div>
+  <div class="g2">
+    <div class="card"><div class="card-head"><div class="card-title">Business</div><span class="badge b-green">Verified</span></div><div class="card-body">
+      <dl class="kv"><dt>Legal name</dt><dd>Lumen Goods Pte Ltd</dd><dt>UEN</dt><dd class="mono">201912345K</dd><dt>Country</dt><dd>Singapore</dd><dt>Website</dt><dd>lumen.sg</dd><dt>Support email</dt><dd>help@lumen.sg</dd></dl>
+      <div class="note">Verified details can't be edited here. To change them, contact Payvo support; they're checked again.</div></div></div>
+    <div class="card"><div class="card-head"><div class="card-title">Payout bank accounts</div><button class="btn btn-default btn-sm" onclick="openM('m-bank')">Request a change</button></div><div class="card-body">
+      <dl class="kv"><dt>DBS Bank</dt><dd>Lumen Goods Pte Ltd · ••6789 · SGD <span class="badge b-violet">Primary</span></dd></dl>
+      <div class="note warn">Bank changes are reviewed by Payvo before payouts use them, so a stolen password can't redirect your money.</div></div></div>
+  </div>
+  <div class="card"><div class="card-head"><div class="card-title">Your sign-in</div></div><div class="card-body">
+    <div class="srow"><div><div class="srow-label">Password</div><div class="srow-desc">Last changed 10 Dec 2026</div></div><button class="btn btn-default btn-sm">Change password</button></div>
+    <div class="srow"><div><div class="srow-label">Two-factor authentication</div><div class="srow-desc">A 6-digit code is emailed to owner@lumen.sg at each sign-in</div></div><span class="badge b-green">On</span></div>
+  </div></div>
+</div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MODALS ═══ -->
+<div class="ovl" id="m-pay"><div class="mdl wide"><div class="mdl-h"><div><div class="mdl-t">SGD 120.00</div><div class="mdl-s mono">pay_3fQ7d…x9 · order-1042</div></div><button class="mdl-x" onclick="closeM()">✕</button></div>
+  <div class="mdl-b">
+    <dl class="kv"><dt>Status</dt><dd><span class="badge b-green">Succeeded</span></dd><dt>Customer</dt><dd>maya@example.sg</dd><dt>Method</dt><dd><span class="mpill">cards</span> Visa ••4242</dd><dt>Account</dt><dd>Online store</dd><dt>Processing fee</dt><dd class="mono">SGD 1.20 <span class="td-sub">(1.0% + SGD 0.00, fixed when processed)</span></dd><dt>Refunded</dt><dd class="mono">SGD 0.00 of 120.00</dd><dt>In payout</dt><dd class="mono">stl_Vb7…2a (Scheduled)</dd></dl>
+    <h3 class="legend">Timeline</h3>
+    <ul class="timeline"><li><b>Succeeded</b> · 15 Dec, 14:02:09</li><li><b>3-D Secure passed</b> · 15 Dec, 14:01:58</li><li><b>Created</b> by checkout cs_9Kq… · 15 Dec, 14:01:40</li></ul>
+    <h3 class="legend">Refund</h3>
+    <div class="frow"><div class="fld"><label>Amount (SGD)</label><input value="120.00"/><span class="hint">Up to SGD 120.00. A partial refund is fine.</span></div>
+    <div class="fld"><label>Reason</label><select><option>Requested by customer</option><option>Duplicate</option><option>Fraudulent</option></select></div></div>
+    <div class="note">The refund is sent to the processor at once and comes off your next payout. You'll get refund.* webhooks.</div>
+  </div>
+  <div class="mdl-f"><button class="btn btn-default" onclick="closeM()">Close</button><button class="btn btn-danger-soft" onclick="closeM();toast('Refund of SGD 120.00 started')">↩ Refund SGD 120.00</button></div></div></div>
+
+<div class="ovl" id="m-payout"><div class="mdl wide"><div class="mdl-h"><div><div class="mdl-t">SGD 6,904.12</div><div class="mdl-s mono">stl_Vb7…2a · to DBS Bank ••6789</div></div><button class="mdl-x" onclick="closeM()">✕</button></div>
+  <div class="mdl-b"><dl class="kv"><dt>Status</dt><dd><span class="badge b-amber">Scheduled</span></dd><dt>Covers</dt><dd>Payments and refunds before 14 Dec not in an earlier payout</dd><dt>Payments</dt><dd class="mono">SGD 7,180.00 (61)</dd><dt>Refunds</dt><dd class="mono neg">−SGD 210.00 (3)</dd><dt>Processing fees</dt><dd class="mono neg">−SGD 65.88</dd></dl>
+  <h3 class="legend">Lines</h3><div class="td-sub">Every payment and refund in this payout, with its fee. Download as CSV for reconciliation.</div></div>
+  <div class="mdl-f"><button class="btn btn-default">↓ Download CSV</button><button class="btn btn-primary" onclick="closeM()">Done</button></div></div></div>
+
+<div class="ovl" id="m-key"><div class="mdl"><div class="mdl-h"><div><div class="mdl-t">Create API key</div><div class="mdl-s">The secret is shown once. Store it in your server's secrets.</div></div><button class="mdl-x" onclick="closeM()">✕</button></div>
+  <div class="mdl-b" id="key-form">
+    <div class="fld"><label>Name</label><input placeholder="e.g. Production server"/></div>
+    <div class="fld"><label>Mode</label><div class="choices"><label class="choice"><input type="radio" name="km" checked/>Test</label><label class="choice"><input type="radio" name="km"/>Live</label></div><span class="hint">Live keys need a code we email to you.</span></div>
+    <div class="fld"><label>Account</label><select><option>Online store</option><option>Pop-up kiosk</option></select></div>
+  </div>
+  <div class="mdl-b" id="key-done" style="display:none"><div class="fld"><label>Secret key</label><div class="secret-box">pv_test_sk_7Hq2Lw9xPmN4kR8tZb3VfYc1Ds6Ae0Ju4f2a <button class="btn btn-default btn-sm">Copy</button></div></div><div class="note warn">You won't see this again. If you lose it, revoke the key and create another.</div></div>
+  <div class="mdl-f"><button class="btn btn-default" onclick="closeM()">Close</button><button class="btn btn-primary" id="key-btn" onclick="keyDone()">Create key</button></div></div></div>
+
+<div class="ovl" id="m-hook"><div class="mdl"><div class="mdl-h"><div><div class="mdl-t">Add webhook endpoint</div><div class="mdl-s">HTTPS only. The signing secret is shown once after saving.</div></div><button class="mdl-x" onclick="closeM()">✕</button></div>
+  <div class="mdl-b"><div class="fld"><label>Endpoint URL</label><input placeholder="https://example.com/payvo/webhooks"/></div>
+  <div class="fld"><label>Events</label><div class="ev-grid"><label><input type="checkbox" checked/>payment.succeeded</label><label><input type="checkbox" checked/>payment.failed</label><label><input type="checkbox"/>payment.processing</label><label><input type="checkbox" checked/>refund.succeeded</label><label><input type="checkbox"/>refund.failed</label><label><input type="checkbox"/>settlement.paid</label><label><input type="checkbox"/>mandate.active</label><label><input type="checkbox"/>mandate.canceled</label></div></div></div>
+  <div class="mdl-f"><button class="btn btn-default" onclick="closeM()">Cancel</button><button class="btn btn-primary" onclick="closeM();toast('Endpoint added · copy the signing secret now')">Add endpoint</button></div></div></div>
+
+<div class="ovl" id="m-account"><div class="mdl"><div class="mdl-h"><div><div class="mdl-t">Create account</div><div class="mdl-s">For another store or brand under Lumen Goods Pte Ltd.</div></div><button class="mdl-x" onclick="closeM()">✕</button></div>
+  <div class="mdl-b"><div class="fld"><label>Name</label><input placeholder="e.g. Marketplace"/></div><div class="fld"><label>Payout bank account</label><select><option>DBS Bank ••6789 · SGD</option></select></div></div>
+  <div class="mdl-f"><button class="btn btn-default" onclick="closeM()">Cancel</button><button class="btn btn-primary" onclick="closeM();toast('Account created')">Create account</button></div></div></div>
+
+<div class="ovl" id="m-invite"><div class="mdl"><div class="mdl-h"><div><div class="mdl-t">Invite teammate</div><div class="mdl-s">They get an email to set a password and sign in.</div></div><button class="mdl-x" onclick="closeM()">✕</button></div>
+  <div class="mdl-b"><div class="fld"><label>Email</label><input placeholder="name@lumen.sg"/></div><div class="fld"><label>Role</label><div class="choices"><label class="choice"><input type="radio" name="r" checked/>Member</label><label class="choice"><input type="radio" name="r"/>Owner</label></div></div></div>
+  <div class="mdl-f"><button class="btn btn-default" onclick="closeM()">Cancel</button><button class="btn btn-primary" onclick="closeM();toast('Invite sent')">Send invite</button></div></div></div>
+
+<div class="ovl" id="m-bank"><div class="mdl"><div class="mdl-h"><div><div class="mdl-t">Request a bank account change</div><div class="mdl-s">Payvo checks it before any payout goes there.</div></div><button class="mdl-x" onclick="closeM()">✕</button></div>
+  <div class="mdl-b"><div class="frow"><div class="fld"><label>Bank</label><select><option>OCBC Bank</option></select></div><div class="fld"><label>Currency</label><select><option>SGD</option></select></div></div><div class="fld"><label>Account holder</label><input value="Lumen Goods Pte Ltd"/></div><div class="frow"><div class="fld"><label>Account number</label><input/></div><div class="fld"><label>SWIFT / BIC</label><input/></div></div><div class="fld"><label>Bank statement (PDF)</label><input type="file"/></div></div>
+  <div class="mdl-f"><button class="btn btn-default" onclick="closeM()">Cancel</button><button class="btn btn-primary" onclick="closeM();toast('Change requested · we\'ll email you once it\'s approved')">Send for review</button></div></div></div>
+
+<div class="ovl" id="m-accounts-switch"><div class="mdl"><div class="mdl-h"><div><div class="mdl-t">Switch account</div></div><button class="mdl-x" onclick="closeM()">✕</button></div>
+  <div class="mdl-b checklist"><button class="btn btn-default" onclick="pickAcct('All accounts')">All accounts</button><button class="btn btn-default" onclick="pickAcct('Online store')">Online store</button><button class="btn btn-default" onclick="pickAcct('Pop-up kiosk')">Pop-up kiosk</button></div></div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const PAY=[
+ ['pay_3fQ7d…x9','order-1042','maya@example.sg','cards','SGD 120.00','SGD 1.20','b-green','Succeeded','15 Dec, 14:02'],
+ ['pay_Tz8Kp…m2','order-1041','jon@example.sg','paynow','SGD 45.00','SGD 0.23','b-green','Succeeded','15 Dec, 11:31'],
+ ['pay_Lm2Qa…v4','order-1040','—','cards','SGD 310.00','—','b-red','Failed','15 Dec, 10:58'],
+ ['pay_Xc9Rt…p1','PLAN-7-DEC','li@example.sg','egiro','SGD 299.00','SGD 1.70','b-violet','Processing','15 Dec, 09:00'],
+ ['pay_Ab1Ws…k7','order-1038','ana@example.sg','cards','SGD 45.00','SGD 0.45','b-gray','Refunded','13 Dec, 08:47'],
+];
+const row=p=>`<tr onclick="openM('m-pay')" style="cursor:pointer"><td class="mono">${p[0]}</td><td class="mono">${p[1]}</td>`;
+document.getElementById('recent').innerHTML=PAY.map(p=>`${row(p)}<td><span class="mpill">${p[3]}</span></td><td class="mono td-bold">${p[4]}</td><td><span class="badge ${p[6]}">${p[7]}</span></td><td class="td-sub">${p[8]}</td></tr>`).join('');
+document.getElementById('payments').innerHTML=PAY.map(p=>`${row(p)}<td>${p[2]}</td><td><span class="mpill">${p[3]}</span></td><td class="mono td-bold">${p[4]}</td><td class="mono td-sub">${p[5]}</td><td><span class="badge ${p[6]}">${p[7]}</span></td><td class="td-sub">${p[8]}</td></tr>`).join('');
+const TITLES={home:'Home',payments:'Payments',refunds:'Refunds',payouts:'Payouts',mandates:'Mandates',keys:'API Keys',webhooks:'Webhooks',accounts:'Accounts',team:'Team',billing:'Plan & Billing',settings:'Settings'};
+function go(p){document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id==='p-'+p));document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.p===p));document.getElementById('bc').textContent=TITLES[p];}
+document.querySelectorAll('.nav-item').forEach(n=>n.onclick=()=>go(n.dataset.p));
+function openM(id){document.getElementById(id).classList.add('open');}
+function closeM(){document.querySelectorAll('.ovl').forEach(o=>o.classList.remove('open'));document.getElementById('key-form').style.display='';document.getElementById('key-done').style.display='none';document.getElementById('key-btn').style.display='';}
+document.querySelectorAll('.ovl').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)closeM();}));
+function keyDone(){document.getElementById('key-form').style.display='none';document.getElementById('key-done').style.display='';document.getElementById('key-btn').style.display='none';}
+function pickAcct(n){document.getElementById('acct-name').textContent=n;closeM();toast('Showing '+n);}
+function toggleMode(){const t=document.getElementById('mode-toggle');const on=t.classList.toggle('on');t.classList.toggle('off',!on);document.body.classList.toggle('test',on);}
+let tt;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400);}
+</script>
+</body>
+</html>

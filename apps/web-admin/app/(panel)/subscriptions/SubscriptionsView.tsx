@@ -13,14 +13,9 @@ import {
   type SubscriptionList,
   type SubscriptionView,
 } from '@payvo/schemas';
-import { Button, Card, Toast, Toggle, initials, useToast } from '@payvo/ui';
+import { billingDate, Button, Card, initials, Toast, Toggle, useToast } from '@payvo/ui';
 import { countryTag } from '@/lib/payments-format';
-import {
-  BILLING_CURRENCIES,
-  SUBSCRIPTION_BADGE,
-  billingDate,
-  planPillClass,
-} from '@/lib/billing-format';
+import { BILLING_CURRENCIES, SUBSCRIPTION_BADGE, planPillClass } from '@/lib/billing-format';
 import { PlanModal } from './PlanModal';
 import { SubscriptionModal } from './SubscriptionModal';
 

@@ -32,3 +32,15 @@ export function initials(nameOrEmail: string): string {
   const letters = parts.length > 1 ? parts[0]![0]! + parts[1]![0]! : (parts[0] ?? '?').slice(0, 2);
   return letters.toUpperCase();
 }
+
+/** Today as YYYY-MM-DD (UTC). */
+export const todayIso = () => new Date().toISOString().slice(0, 10);
+
+/** "13 Dec 2026" in UTC: for dates that are UTC days (billing, settlements, reports). */
+export const billingDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });

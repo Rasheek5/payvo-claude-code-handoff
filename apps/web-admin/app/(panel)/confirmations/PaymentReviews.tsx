@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { riskColour, useApiAction } from '@payvo/ui/views';
 import { useState, type FormEvent } from 'react';
 import {
   COUNTRY_FLAGS,
@@ -21,9 +22,7 @@ import {
   useToast,
 } from '@payvo/ui';
 import { PaymentModal } from '@/components/PaymentModal';
-import { riskColour } from '@/lib/insights-format';
 import { formatMoney } from '@/lib/payments-format';
-import { useApiAction } from '@/lib/use-api-action';
 
 const FILTERS: { value: RiskQueueFilter; label: string }[] = [
   { value: 'pending', label: 'Pending' },

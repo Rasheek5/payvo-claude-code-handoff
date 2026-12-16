@@ -5,7 +5,7 @@ import { MerchantsModule } from '../merchants/merchants.module.js';
 import { PaymentsModule } from '../payments/payments.module.js';
 import { VendorsModule } from '../vendors/vendors.module.js';
 import { WebhooksModule } from '../webhooks/webhooks.module.js';
-import { AdminRefundsController, PublicRefundsController } from './refunds.controller.js';
+import { AdminRefundsController, MerchantRefundsController, PublicRefundsController } from './refunds.controller.js';
 import { RefundsService } from './refunds.service.js';
 
 /** Sends refunds whose first vendor call failed temporarily, and re-checks ones the vendor left pending. */
@@ -31,7 +31,7 @@ export class RefundsWorker implements OnApplicationBootstrap, OnApplicationShutd
 
 @Module({
   imports: [MerchantsModule, PaymentsModule, VendorsModule, WebhooksModule],
-  controllers: [PublicRefundsController, AdminRefundsController],
+  controllers: [PublicRefundsController, AdminRefundsController, MerchantRefundsController],
   providers: [RefundsService, RefundsWorker],
   exports: [RefundsService],
 })

@@ -8,7 +8,7 @@ import {
 } from '@payvo/schemas';
 import { Alert, Button, Modal, ModalBody, PasswordField, TextField } from '@payvo/ui';
 import { fieldErrors } from '@payvo/ui/auth';
-import { useApiAction } from '@/lib/use-api-action';
+import { useApiAction } from '@payvo/ui/views';
 
 const TYPE_LABEL: Record<CredentialType, string> = {
   live: 'Live',

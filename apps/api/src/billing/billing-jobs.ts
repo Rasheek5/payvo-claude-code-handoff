@@ -20,6 +20,7 @@ import { addDays } from '../common/dates.js';
 import { nextPeriodStart } from './billing-period.js';
 import { invoiceUrl } from './billing-views.js';
 import { BILLING_STATUSES } from './plans.service.js';
+import { OWNERS } from '../merchants/merchant-roles.js';
 
 /** Work items per run; a full batch means "run again right away". */
 const BATCH = 50;
@@ -160,7 +161,7 @@ export class BillingJobs {
   private async toOwners(i: Invoice, send: (to: string, e: InvoiceEmail) => Promise<void>): Promise<void> {
     const merchant = await this.prisma.merchant.findUniqueOrThrow({
       where: { id: i.merchantId },
-      include: { users: { where: { role: 'OWNER', status: 'ACTIVE' }, select: { email: true } } },
+      include: { users: { where: { ...OWNERS, status: 'ACTIVE' }, select: { email: true } } },
     });
     const e: InvoiceEmail = {
       legalName: merchant.legalName,

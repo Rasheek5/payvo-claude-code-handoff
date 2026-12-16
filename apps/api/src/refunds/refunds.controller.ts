@@ -11,7 +11,7 @@ import {
 } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, PanelMerchant, RequireMerchantPermission, RequirePermission, type AuthContext } from '../auth/guards.js';
 import { apiError } from '../common/errors.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
@@ -69,5 +69,17 @@ export class AdminRefundsController {
     @Meta() meta: RequestMeta,
   ) {
     return this.refunds.createForAdmin(paymentId, body, actorFor(auth.user), meta);
+  }
+}
+
+/** Merchant panel → Refunds: the signed-in merchant's refunds. */
+@Controller('merchant/refunds')
+export class MerchantRefundsController {
+  constructor(private readonly refunds: RefundsService) {}
+
+  @RequireMerchantPermission('refunds', 'view')
+  @Get()
+  list(@PanelMerchant() merchantId: string, @Query(new ZodPipe(adminRefundQuerySchema)) q: AdminRefundQuery) {
+    return this.refunds.adminList({ ...q, merchantId }, { staffNames: false });
   }
 }

@@ -27,6 +27,7 @@ import { FileStorage } from '../src/storage/file-storage.js';
 import { WebhookDispatcher } from '../src/webhooks/webhook-dispatcher.js';
 import { WebhookHttp } from '../src/webhooks/webhook-http.js';
 import { defaultAccountData } from '../src/merchants/merchant-accounts.service.js';
+import { defaultRolesData } from '../src/merchants/merchant-roles.js';
 
 export class FakeClock extends Clock {
   private t = new Date('2026-12-13T09:00:00Z').getTime();
@@ -184,9 +185,10 @@ export async function startApp() {
     },
     /** Creates a merchant with an ACTIVE owner directly in the DB (bypasses invite) for test setup. */
     async createActiveMerchant(email: string, legalName = 'Acme Trading Pte Ltd', password = 'Correct-Horse9!') {
-      const merchant = await prisma.merchant.create({ data: { legalName, country: 'SG', status: 'EMAIL_OPENED', accounts: defaultAccountData() } });
+      const { ownerRoleId, roles } = defaultRolesData();
+      const merchant = await prisma.merchant.create({ data: { legalName, country: 'SG', status: 'EMAIL_OPENED', accounts: defaultAccountData(), roles } });
       await prisma.merchantUser.create({
-        data: { merchantId: merchant.id, email, fullName: 'Wei Lim', role: 'OWNER', status: 'ACTIVE', emailVerifiedAt: clock.now(), passwordHash: await crypto.hashPassword(password) },
+        data: { merchantId: merchant.id, email, fullName: 'Wei Lim', roleId: ownerRoleId, status: 'ACTIVE', emailVerifiedAt: clock.now(), passwordHash: await crypto.hashPassword(password) },
       });
       return merchant;
     },

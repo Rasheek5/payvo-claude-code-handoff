@@ -18,9 +18,16 @@ export interface Period {
   to: Date;
 }
 
-/** Merchant payments only: Payvo's own invoice payments are subscription revenue, not volume. */
-export const merchantPayments = (mode: PaymentMode): Prisma.PaymentWhereInput => ({ mode, merchant: { isPlatform: false } });
-const succeededIn = (mode: PaymentMode, p: Period): Prisma.PaymentWhereInput => ({ ...merchantPayments(mode), status: 'succeeded', succeededAt: { gte: p.from, lt: p.to } });
+/** Whose payments a figure covers: every merchant (admin panel) or one (merchant panel). */
+export interface Scope {
+  mode: PaymentMode;
+  merchantId?: string;
+}
+
+/** Merchant payments in scope. Payvo's own invoice payments are subscription revenue, not volume. */
+export const paymentsIn = (s: Scope): Prisma.PaymentWhereInput =>
+  s.merchantId ? { mode: s.mode, merchantId: s.merchantId } : { mode: s.mode, merchant: { isPlatform: false } };
+const succeededIn = (s: Scope, p: Period): Prisma.PaymentWhereInput => ({ ...paymentsIn(s), status: 'succeeded', succeededAt: { gte: p.from, lt: p.to } });
 
 /** Health check thresholds for the Live / Slow / Down badges. */
 const SLOW_UPTIME = 99;
@@ -45,10 +52,10 @@ export class Metrics {
   }
 
   /** Currencies with merchant payments in the last 30 days, by number of payments. */
-  async currencies(mode: PaymentMode): Promise<Currency[]> {
+  async currencies(scope: Scope): Promise<Currency[]> {
     const rows = await this.prisma.payment.groupBy({
       by: ['currency'],
-      where: { ...merchantPayments(mode), createdAt: { gte: addDays(this.now(), -30) } },
+      where: { ...paymentsIn(scope), createdAt: { gte: addDays(this.now(), -30) } },
       _count: { _all: true },
     });
     return rows.sort((a, b) => b._count._all - a._count._all).map((r) => r.currency as Currency);
@@ -60,21 +67,21 @@ export class Metrics {
   }
 
   /** Succeeded volume (in `currency`) and count. */
-  async volume(mode: PaymentMode, currency: Currency, p: Period): Promise<{ amount: number; count: number }> {
-    const r = await this.prisma.payment.aggregate({ where: { ...succeededIn(mode, p), currency }, _sum: { amount: true }, _count: { _all: true } });
+  async volume(scope: Scope, currency: Currency, p: Period): Promise<{ amount: number; count: number }> {
+    const r = await this.prisma.payment.aggregate({ where: { ...succeededIn(scope, p), currency }, _sum: { amount: true }, _count: { _all: true } });
     return { amount: Number(r._sum.amount ?? 0n), count: r._count._all };
   }
 
   /** Succeeded payments in any currency. */
-  succeededCount(mode: PaymentMode, p: Period): Promise<number> {
-    return this.prisma.payment.count({ where: succeededIn(mode, p) });
+  succeededCount(scope: Scope, p: Period): Promise<number> {
+    return this.prisma.payment.count({ where: succeededIn(scope, p) });
   }
 
   /** Succeeded share of payments created in the period that reached a final outcome; null without any. */
-  async successRate(mode: PaymentMode, p: Period): Promise<number | null> {
+  async successRate(scope: Scope, p: Period): Promise<number | null> {
     const rows = await this.prisma.payment.groupBy({
       by: ['status'],
-      where: { ...merchantPayments(mode), createdAt: { gte: p.from, lt: p.to }, status: { in: ['succeeded', 'failed'] } },
+      where: { ...paymentsIn(scope), createdAt: { gte: p.from, lt: p.to }, status: { in: ['succeeded', 'failed'] } },
       _count: { _all: true },
     });
     const n = (s: string) => rows.find((r) => r.status === s)?._count._all ?? 0;
@@ -83,8 +90,8 @@ export class Metrics {
   }
 
   /** Average succeeded payment in `currency`, minor units; null without payments. */
-  async average(mode: PaymentMode, currency: Currency, p: Period): Promise<number | null> {
-    const v = await this.volume(mode, currency, p);
+  async average(scope: Scope, currency: Currency, p: Period): Promise<number | null> {
+    const v = await this.volume(scope, currency, p);
     return v.count ? Math.round(v.amount / v.count) : null;
   }
 
@@ -92,9 +99,9 @@ export class Metrics {
    * Per launch country: succeeded count (any currency) and volume in the country's own
    * currency, with each country's share of all transactions and its change on `previous`.
    */
-  async byCountry(mode: PaymentMode, p: Period, previous: Period): Promise<CountryVolume[]> {
+  async byCountry(scope: Scope, p: Period, previous: Period): Promise<CountryVolume[]> {
     const group = (period: Period) =>
-      this.prisma.payment.groupBy({ by: ['country', 'currency'], where: succeededIn(mode, period), _sum: { amount: true }, _count: { _all: true } });
+      this.prisma.payment.groupBy({ by: ['country', 'currency'], where: succeededIn(scope, period), _sum: { amount: true }, _count: { _all: true } });
     const [now, before] = await Promise.all([group(p), group(previous)]);
     const total = now.reduce((n, r) => n + r._count._all, 0);
     return COUNTRIES.map((country: Country) => {
@@ -149,13 +156,14 @@ export class Metrics {
    * Succeeded volume per time bucket (`unit` hour / day / week), in `currency`, from `from`.
    * Buckets without payments are returned as zero.
    */
-  async series(mode: PaymentMode, currency: Currency, unit: 'hour' | 'day' | 'week', from: Date, buckets: number) {
+  async series(scope: Scope, currency: Currency, unit: 'hour' | 'day' | 'week', from: Date, buckets: number) {
     // Epoch of a timestamp without time zone is its UTC wall clock, which is how Prisma stores DateTime.
     const rows = await this.prisma.$queryRaw<{ bucket: bigint; amount: bigint; count: bigint }[]>`
       SELECT EXTRACT(EPOCH FROM date_trunc(${unit}, p."succeededAt"))::bigint AS bucket, SUM(p."amount")::bigint AS amount, COUNT(*)::bigint AS count
       FROM "Payment" p JOIN "Merchant" m ON m."id" = p."merchantId"
-      WHERE p."mode" = ${mode}::"PaymentMode" AND p."status" = 'succeeded' AND p."currency" = ${currency}
+      WHERE p."mode" = ${scope.mode}::"PaymentMode" AND p."status" = 'succeeded' AND p."currency" = ${currency}
         AND p."succeededAt" >= ${from} AND m."isPlatform" = false
+        AND ${scope.merchantId ? Prisma.sql`p."merchantId" = ${scope.merchantId}` : Prisma.sql`true`}
       GROUP BY 1`;
     const byStart = new Map(rows.map((r) => [Number(r.bucket) * 1000, r]));
     const stepMs = { hour: 3_600_000, day: 86_400_000, week: 7 * 86_400_000 }[unit];

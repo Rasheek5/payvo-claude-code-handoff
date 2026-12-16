@@ -6,7 +6,9 @@ import {
   type AnalyticsView,
   type Country,
   type Currency,
+  type DailyVolume,
   type DashboardView,
+  type MerchantDashboardView,
   type InsightsQuery,
   type PaymentMethod,
   type RevenueQuery,
@@ -14,7 +16,7 @@ import {
 } from '@payvo/schemas';
 import { addDays, startOfUtcDay, startOfUtcMonth } from '../common/dates.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { changePct, merchantPayments, Metrics, type Period } from './metrics.js';
+import { changePct, Metrics, paymentsIn, type Period, type Scope } from './metrics.js';
 
 const TOP_MERCHANTS = 5;
 const REVENUE_DAYS = 30;
@@ -39,8 +41,9 @@ export class InsightsService {
   ) {}
 
   async dashboard(q: InsightsQuery): Promise<DashboardView> {
+    const scope: Scope = { mode: q.mode };
     const now = this.metrics.now();
-    const currencies = await this.metrics.currencies(q.mode);
+    const currencies = await this.metrics.currencies(scope);
     const currency = this.metrics.pick(q.currency, currencies);
     const today = startOfUtcDay(now);
     const day = (offset: number): Period => ({ from: addDays(today, offset), to: addDays(today, offset + 1) });
@@ -52,34 +55,28 @@ export class InsightsService {
       this.prisma.merchant.count({ where: { status: 'APPROVED', isPlatform: false } }),
       this.prisma.merchantReview.count({ where: { decision: 'APPROVED', createdAt: { gte: monthStart } } }),
       this.prisma.merchantReview.count({ where: { decision: 'APPROVED', createdAt: { gte: startOfUtcMonth(now, -1), lt: monthStart } } }),
-      this.metrics.volume(q.mode, currency, day(0)),
-      this.metrics.volume(q.mode, currency, day(-1)),
+      this.metrics.volume(scope, currency, day(0)),
+      this.metrics.volume(scope, currency, day(-1)),
       this.prisma.payment.count({ where: { reviewStatus: 'pending' } }),
       this.prisma.merchant.count({ where: { status: 'PENDING_REVIEW', isPlatform: false } }),
       this.prisma.payment.count({ where: { reviewStatus: 'pending', createdAt: { gte: hourAgo } } }),
       this.prisma.merchantOnboarding.count({ where: { submittedAt: { gte: hourAgo }, merchant: { status: 'PENDING_REVIEW' } } }),
       this.metrics.mrr(currency),
     ]);
-    const volume7d = await Promise.all(
-      Array.from({ length: 7 }, async (_, i) => {
-        const p = day(i - 6);
-        const v = await this.metrics.volume(q.mode, currency, p);
-        return { date: p.from.toISOString().slice(0, 10), ...v };
-      }),
-    );
+    const volume7d = await this.last7Days(scope, currency, today);
     const [successRate, successRatePrev, txMtd, txPrev, churn, churnPrev, avg, avgPrev, renewals, vendorHealth, topMerchants, byCountry] = await Promise.all([
-      this.metrics.successRate(q.mode, mtd),
-      this.metrics.successRate(q.mode, prevMtd),
-      this.metrics.succeededCount(q.mode, mtd),
-      this.metrics.succeededCount(q.mode, prevMtd),
+      this.metrics.successRate(scope, mtd),
+      this.metrics.successRate(scope, prevMtd),
+      this.metrics.succeededCount(scope, mtd),
+      this.metrics.succeededCount(scope, prevMtd),
       this.prisma.subscription.count({ where: { canceledAt: { gte: mtd.from, lt: mtd.to } } }),
       this.prisma.subscription.count({ where: { canceledAt: { gte: prevMtd.from, lt: prevMtd.to } } }),
-      this.metrics.average(q.mode, currency, mtd),
-      this.metrics.average(q.mode, currency, prevMtd),
+      this.metrics.average(scope, currency, mtd),
+      this.metrics.average(scope, currency, prevMtd),
       this.prisma.subscription.count({ where: { status: 'active', nextBillingAt: { gte: now, lt: addDays(now, 7) } } }),
       this.metrics.vendorHealth(),
       this.topMerchants(q.mode, mtd, prevMtd),
-      this.metrics.byCountry(q.mode, mtd, prevMtd),
+      this.metrics.byCountry(scope, mtd, prevMtd),
     ]);
 
     return {
@@ -104,7 +101,72 @@ export class InsightsService {
     };
   }
 
-  async analytics(q: AnalyticsQuery): Promise<AnalyticsView> {
+  /** Merchant panel → Dashboard: the merchant's own payments, held payments, refunds and payouts. */
+  async merchantDashboard(q: InsightsQuery, merchantId: string): Promise<MerchantDashboardView> {
+    const scope: Scope = { mode: q.mode, merchantId };
+    const own = { merchantId, mode: q.mode };
+    const now = this.metrics.now();
+    const currencies = await this.metrics.currencies(scope);
+    const currency = this.metrics.pick(q.currency, currencies);
+    const today = startOfUtcDay(now);
+    const { current: mtd, previous: prevMtd } = monthToDate(now);
+
+    const [volumeToday, volumeYesterday, volume7d, successRate, successRatePrev, txMtd, txPrev, avg, avgPrev, byCountry] = await Promise.all([
+      this.metrics.volume(scope, currency, { from: today, to: addDays(today, 1) }),
+      this.metrics.volume(scope, currency, { from: addDays(today, -1), to: today }),
+      this.last7Days(scope, currency, today),
+      this.metrics.successRate(scope, mtd),
+      this.metrics.successRate(scope, prevMtd),
+      this.metrics.succeededCount(scope, mtd),
+      this.metrics.succeededCount(scope, prevMtd),
+      this.metrics.average(scope, currency, mtd),
+      this.metrics.average(scope, currency, prevMtd),
+      this.metrics.byCountry(scope, mtd, prevMtd),
+    ]);
+    const [heldForReview, pendingRefunds, activeMandates, owed, lastPaid] = await Promise.all([
+      this.prisma.payment.count({ where: { ...own, reviewStatus: 'pending' } }),
+      this.prisma.refund.count({ where: { ...own, status: 'pending' } }),
+      this.prisma.mandate.count({ where: { ...own, status: 'active' } }),
+      this.prisma.settlement.groupBy({ by: ['currency'], where: { ...own, status: { in: ['pending', 'processing', 'failed'] } }, _sum: { net: true }, _count: { _all: true } }),
+      this.prisma.settlement.findFirst({ where: { ...own, status: 'paid' }, orderBy: { paidAt: 'desc' }, select: { id: true, currency: true, net: true, paidAt: true } }),
+    ]);
+
+    return {
+      mode: q.mode,
+      currency,
+      currencies,
+      volumeToday: { value: volumeToday.amount, previous: volumeYesterday.amount },
+      volume7d,
+      quick: {
+        successRate: { value: successRate, previous: successRatePrev },
+        transactionsMtd: { value: txMtd, previous: txPrev },
+        avgTransaction: { value: avg, previous: avgPrev },
+      },
+      heldForReview,
+      pendingRefunds,
+      activeMandates,
+      payoutsOwed: owed
+        .map((o) => ({ currency: o.currency as Currency, net: Number(o._sum.net ?? 0n), count: o._count._all }))
+        .sort((a, b) => b.count - a.count),
+      lastPayout: lastPaid?.paidAt ? { id: lastPaid.id, currency: lastPaid.currency as Currency, net: Number(lastPaid.net), paidAt: lastPaid.paidAt.toISOString() } : null,
+      byCountry,
+    };
+  }
+
+  /** Succeeded volume for each of the last 7 UTC days, today last. */
+  private last7Days(scope: Scope, currency: Currency, today: Date): Promise<DailyVolume[]> {
+    return Promise.all(
+      Array.from({ length: 7 }, async (_, i) => {
+        const from = addDays(today, i - 6);
+        const v = await this.metrics.volume(scope, currency, { from, to: addDays(from, 1) });
+        return { date: from.toISOString().slice(0, 10), ...v };
+      }),
+    );
+  }
+
+  /** All merchants, or one merchant's own figures when `merchantId` is given (merchant panel). */
+  async analytics(q: AnalyticsQuery, merchantId?: string): Promise<AnalyticsView> {
+    const scope: Scope = { mode: q.mode, merchantId };
     const now = this.metrics.now();
     const months = Array.from({ length: 12 }, (_, i) => monthLabel(startOfUtcMonth(now, -i)));
     const month = q.month && months.includes(q.month) ? q.month : months[0]!;
@@ -114,22 +176,22 @@ export class InsightsService {
     const { current, previous } = isCurrent
       ? monthToDate(now)
       : { current: { from, to: startOfUtcMonth(from, 1) }, previous: { from: startOfUtcMonth(from, -1), to: from } };
-    const currencies = await this.metrics.currencies(q.mode);
+    const currencies = await this.metrics.currencies(scope);
     const currency = this.metrics.pick(q.currency, currencies);
 
     const [volume, volumePrev, tx, txPrev, avg, avgPrev, rate, ratePrev, byCountry, methods] = await Promise.all([
-      this.metrics.volume(q.mode, currency, current),
-      this.metrics.volume(q.mode, currency, previous),
-      this.metrics.succeededCount(q.mode, current),
-      this.metrics.succeededCount(q.mode, previous),
-      this.metrics.average(q.mode, currency, current),
-      this.metrics.average(q.mode, currency, previous),
-      this.metrics.successRate(q.mode, current),
-      this.metrics.successRate(q.mode, previous),
-      this.metrics.byCountry(q.mode, current, previous),
+      this.metrics.volume(scope, currency, current),
+      this.metrics.volume(scope, currency, previous),
+      this.metrics.succeededCount(scope, current),
+      this.metrics.succeededCount(scope, previous),
+      this.metrics.average(scope, currency, current),
+      this.metrics.average(scope, currency, previous),
+      this.metrics.successRate(scope, current),
+      this.metrics.successRate(scope, previous),
+      this.metrics.byCountry(scope, current, previous),
       this.prisma.payment.groupBy({
         by: ['method'],
-        where: { ...merchantPayments(q.mode), status: 'succeeded', succeededAt: { gte: current.from, lt: current.to } },
+        where: { ...paymentsIn(scope), status: 'succeeded', succeededAt: { gte: current.from, lt: current.to } },
         _count: { _all: true },
       }),
     ]);
@@ -153,11 +215,12 @@ export class InsightsService {
 
   /** Live Activity → Revenue & Costs: the last 30 days. Fees are the vendor fees stored on each payment. */
   async revenue(q: RevenueQuery): Promise<RevenueView> {
+    const scope: Scope = { mode: q.mode };
     const now = this.metrics.now();
     const since = addDays(now, -REVENUE_DAYS);
-    const currencies = await this.metrics.currencies(q.mode);
+    const currencies = await this.metrics.currencies(scope);
     const currency = this.metrics.pick(q.currency, currencies);
-    const succeeded = { ...merchantPayments(q.mode), status: 'succeeded' as const, succeededAt: { gte: since } };
+    const succeeded = { ...paymentsIn(scope), status: 'succeeded' as const, succeededAt: { gte: since } };
     const { unit, buckets } = SERIES[q.granularity];
     const seriesFrom =
       unit === 'hour'
@@ -169,7 +232,7 @@ export class InsightsService {
     const [byCurrency, refunds, points, vendorHealth, byVendor, invoices, costs] = await Promise.all([
       this.prisma.payment.groupBy({ by: ['currency'], where: succeeded, _sum: { amount: true, vendorFee: true }, _count: { _all: true } }),
       this.prisma.refund.groupBy({ by: ['currency'], where: { mode: q.mode, status: 'succeeded', succeededAt: { gte: since }, merchant: { isPlatform: false } }, _sum: { amount: true } }),
-      this.metrics.series(q.mode, currency, unit, seriesFrom, buckets),
+      this.metrics.series(scope, currency, unit, seriesFrom, buckets),
       this.metrics.vendorHealth(),
       this.prisma.payment.groupBy({ by: ['vendorId'], where: { ...succeeded, currency }, _sum: { amount: true, vendorFee: true }, _count: { _all: true } }),
       this.prisma.invoice.aggregate({ where: { status: 'paid', currency, paidAt: { gte: since } }, _sum: { amount: true } }),
@@ -220,7 +283,7 @@ export class InsightsService {
 
   /** Busiest merchants by succeeded payments this month, with volume in each one's main currency. */
   private async topMerchants(mode: PaymentMode, p: Period, previous: Period): Promise<DashboardView['topMerchants']> {
-    const where = (period: Period) => ({ ...merchantPayments(mode), status: 'succeeded' as const, succeededAt: { gte: period.from, lt: period.to } });
+    const where = (period: Period) => ({ ...paymentsIn({ mode }), status: 'succeeded' as const, succeededAt: { gte: period.from, lt: period.to } });
     const [rows, before] = await Promise.all([
       this.prisma.payment.groupBy({ by: ['merchantId', 'currency'], where: where(p), _sum: { amount: true }, _count: { _all: true } }),
       this.prisma.payment.groupBy({ by: ['merchantId'], where: where(previous), _count: { _all: true } }),

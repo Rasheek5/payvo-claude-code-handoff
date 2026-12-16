@@ -19,9 +19,9 @@ import {
   formatRelative,
 } from '@payvo/ui';
 import { fieldErrors } from '@payvo/ui/auth';
+import { useApiAction } from '@payvo/ui/views';
 import { SecretModal } from '@/components/SecretModal';
 import type { AccountOption } from '../MerchantDetailView';
-import { useApiAction } from '@/lib/use-api-action';
 
 type Dialog =
   | { kind: 'create' }

@@ -42,6 +42,13 @@ export interface CountryVolume {
   changePct: number | null;
 }
 
+/** Succeeded volume per UTC day. */
+export interface DailyVolume {
+  date: string;
+  amount: number;
+  count: number;
+}
+
 export interface DashboardView {
   mode: PaymentMode;
   currency: Currency;
@@ -52,7 +59,7 @@ export interface DashboardView {
   pendingConfirmations: { payments: number; applications: number; newLastHour: number };
   /** MRR in `currency` from subscriptions; null when no subscription bills in it. */
   mrr: number | null;
-  volume7d: { date: string; amount: number; count: number }[];
+  volume7d: DailyVolume[];
   quick: {
     successRate: { value: number | null; previous: number | null };
     transactionsMtd: Compared;
@@ -62,6 +69,28 @@ export interface DashboardView {
   };
   vendorHealth: VendorHealthRow[];
   topMerchants: { id: string; legalName: string; country: Country; currency: Currency; volume: number; count: number; changePct: number | null }[];
+  byCountry: CountryVolume[];
+}
+
+/** Merchant panel → Dashboard: one merchant's day, month and money on its way to them. */
+export interface MerchantDashboardView {
+  mode: PaymentMode;
+  currency: Currency;
+  currencies: Currency[];
+  volumeToday: Compared;
+  volume7d: DailyVolume[];
+  quick: {
+    successRate: { value: number | null; previous: number | null };
+    transactionsMtd: Compared;
+    avgTransaction: { value: number | null; previous: number | null };
+  };
+  /** Payments held by risk rules, waiting for a decision. */
+  heldForReview: number;
+  pendingRefunds: number;
+  activeMandates: number;
+  /** Settlements not paid yet (to pay or sending), per currency, largest first. */
+  payoutsOwed: { currency: Currency; net: number; count: number }[];
+  lastPayout: { id: string; currency: Currency; net: number; paidAt: string } | null;
   byCountry: CountryVolume[];
 }
 
@@ -177,6 +206,14 @@ export const REPORT_INFO: Record<ReportType, { title: string; description: strin
   vendor_costs: { title: 'Vendor processing costs', description: 'Succeeded payments with the fee each vendor charged, as stored at processing time.', icon: '⬡' },
   invoices: { title: 'Subscription invoices', description: "Payvo's invoices to merchants issued in the period.", icon: '↻' },
   mandates: { title: 'Mandates', description: 'eGIRO and NACH mandates created in the period.', icon: '▣' },
+};
+
+/** The same reports in the merchant panel, scoped to the merchant and worded for them. */
+export const MERCHANT_REPORT_INFO: Record<ReportType, { title: string; description: string; icon: string }> = {
+  ...REPORT_INFO,
+  settlements: { title: 'Settlements', description: 'Your payouts: gross, refunds, vendor fees, net and payment status.', icon: '⇄' },
+  vendor_costs: { title: 'Processing fees', description: 'Succeeded payments with the vendor fee taken from your payouts, as stored at processing time.', icon: '⬡' },
+  invoices: { title: 'Subscription invoices', description: 'Your Payvo subscription invoices issued in the period.', icon: '↻' },
 };
 
 /** Longest period one report covers. */

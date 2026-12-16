@@ -39,7 +39,7 @@ export function toAdminRefundView(r: AdminRefundRow, names: Map<string, string>)
     vendor: r.vendor,
     vendorReference: r.vendorReference,
     initiatedBy: r.createdByAdminId
-      ? { type: 'admin', name: names.get(r.createdByAdminId) ?? 'Payvo staff' }
+      ? { type: 'admin', name: names.get(r.createdByAdminId) ?? 'Payvo support' }
       : { type: 'merchant', name: (r.createdByKeyId && names.get(r.createdByKeyId)) || 'Merchant API' },
     settlementId: r.settlementId,
   };

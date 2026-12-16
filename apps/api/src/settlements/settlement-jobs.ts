@@ -7,6 +7,7 @@ import { publicId } from '../common/ids.js';
 import { Poller } from '../common/poller.js';
 import { ENV, type Env } from '../config/env.js';
 import { EmailService } from '../email/email.service.js';
+import { OWNERS } from '../merchants/merchant-roles.js';
 import { OnboardingData } from '../onboarding/onboarding-data.js';
 import { PrismaService, type Db } from '../prisma/prisma.service.js';
 import { SecretBox } from '../secrets/secret-box.service.js';
@@ -70,7 +71,7 @@ export class SettlementJobs {
     for (const s of paid) {
       const { count } = await this.prisma.settlement.updateMany({ where: { id: s.id, paidEmailAt: null }, data: { paidEmailAt: this.clock.now() } });
       if (!count) continue;
-      const owners = await this.prisma.merchantUser.findMany({ where: { merchantId: s.merchantId, role: 'OWNER', status: 'ACTIVE' }, select: { email: true } });
+      const owners = await this.prisma.merchantUser.findMany({ where: { merchantId: s.merchantId, ...OWNERS, status: 'ACTIVE' }, select: { email: true } });
       const money = (v: bigint) => formatMoney(Number(v), s.currency as Currency);
       const e = {
         legalName: s.merchant.legalName,

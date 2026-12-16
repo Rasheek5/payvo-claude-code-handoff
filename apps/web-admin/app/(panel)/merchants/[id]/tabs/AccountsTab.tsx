@@ -17,8 +17,8 @@ import {
   formatDate,
 } from '@payvo/ui';
 import { fieldErrors } from '@payvo/ui/auth';
+import { useApiAction } from '@payvo/ui/views';
 import { VolumeCell } from '@/components/VolumeCell';
-import { useApiAction } from '@/lib/use-api-action';
 
 type Dialog = { kind: 'create' } | { kind: 'edit'; account: MerchantAccountView } | null;
 

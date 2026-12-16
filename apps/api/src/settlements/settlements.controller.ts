@@ -10,11 +10,12 @@ import {
 } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, Public, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, PanelMerchant, Public, RequireMerchantPermission, RequirePermission, type AuthContext } from '../auth/guards.js';
 import { apiError } from '../common/errors.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { SettlementPayouts } from './settlement-payouts.js';
+import { withoutProvider } from './settlement-views.js';
 import { SettlementsService } from './settlements.service.js';
 
 @Controller('admin/settlements')
@@ -72,6 +73,25 @@ export class SettlementsController {
 }
 
 /** Inbound payout provider events. Authenticated by the provider's signature over the raw body. */
+/** Merchant panel → Settlements: the signed-in merchant's payouts (read only). */
+@Controller('merchant/settlements')
+export class MerchantSettlementsController {
+  constructor(private readonly settlements: SettlementsService) {}
+
+  @RequireMerchantPermission('settlements', 'view')
+  @Get()
+  async list(@PanelMerchant() merchantId: string, @Query(new ZodPipe(settlementListQuerySchema)) q: SettlementListQuery) {
+    const list = await this.settlements.list({ ...q, merchantId });
+    return { ...list, data: list.data.map(withoutProvider) };
+  }
+
+  @RequireMerchantPermission('settlements', 'view')
+  @Get(':id')
+  async get(@PanelMerchant() merchantId: string, @Param('id') id: string) {
+    return withoutProvider(await this.settlements.get(id, merchantId));
+  }
+}
+
 @Controller('webhooks/payouts')
 export class PayoutWebhooksController {
   constructor(private readonly payouts: SettlementPayouts) {}

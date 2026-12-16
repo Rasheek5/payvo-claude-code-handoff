@@ -127,22 +127,28 @@ export class RefundsService {
     return this.adminGet(refund.id);
   }
 
-  async adminList(q: AdminRefundQuery): Promise<AdminRefundPage> {
+  /**
+   * Refunds for a panel: all merchants, or one (`q.merchantId`). The merchant panel passes
+   * `staffNames: false` so refunds made by Payvo staff read "Payvo support".
+   */
+  async adminList(q: AdminRefundQuery, { staffNames = true }: { staffNames?: boolean } = {}): Promise<AdminRefundPage> {
     const since = addDays(this.clock.now(), -30);
+    const merchant = q.merchantId ? { merchantId: q.merchantId } : {};
     const [rows, pending, succeeded30d, failed30d] = await Promise.all([
       this.prisma.refund.findMany({
-        where: { ...(q.status ? { status: q.status } : {}), ...(q.merchantId ? { merchantId: q.merchantId } : {}), ...(q.paymentId ? { paymentId: q.paymentId } : {}) },
+        where: { ...(q.status ? { status: q.status } : {}), ...merchant, ...(q.paymentId ? { paymentId: q.paymentId } : {}) },
         include: ADMIN_REFUND_INCLUDE,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: q.limit + 1,
         ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}),
       }),
-      this.prisma.refund.count({ where: { status: 'pending' } }),
-      this.prisma.refund.count({ where: { status: 'succeeded', createdAt: { gte: since } } }),
-      this.prisma.refund.count({ where: { status: 'failed', createdAt: { gte: since } } }),
+      this.prisma.refund.count({ where: { ...merchant, status: 'pending' } }),
+      this.prisma.refund.count({ where: { ...merchant, status: 'succeeded', createdAt: { gte: since } } }),
+      this.prisma.refund.count({ where: { ...merchant, status: 'failed', createdAt: { gte: since } } }),
     ]);
     const page = rows.slice(0, q.limit);
-    return { stats: { pending, succeeded30d, failed30d }, data: await this.adminViews(page), nextCursor: rows.length > q.limit ? page.at(-1)!.id : null };
+    const data = await this.adminViews(page, staffNames);
+    return { stats: { pending, succeeded30d, failed30d }, data, nextCursor: rows.length > q.limit ? page.at(-1)!.id : null };
   }
 
   async adminGet(id: string): Promise<AdminRefundView> {
@@ -152,8 +158,8 @@ export class RefundsService {
   }
 
   /** Who asked for each refund: staff names and API key labels. */
-  async adminViews(rows: AdminRefundRow[]): Promise<AdminRefundView[]> {
-    const adminIds = [...new Set(rows.flatMap((r) => (r.createdByAdminId ? [r.createdByAdminId] : [])))];
+  async adminViews(rows: AdminRefundRow[], staffNames = true): Promise<AdminRefundView[]> {
+    const adminIds = staffNames ? [...new Set(rows.flatMap((r) => (r.createdByAdminId ? [r.createdByAdminId] : [])))] : [];
     const keyIds = [...new Set(rows.flatMap((r) => (r.createdByKeyId ? [r.createdByKeyId] : [])))];
     const [admins, keys] = await Promise.all([
       adminIds.length ? this.prisma.adminUser.findMany({ where: { id: { in: adminIds } }, select: { id: true, fullName: true, email: true } }) : [],

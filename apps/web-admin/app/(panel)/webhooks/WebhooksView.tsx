@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { useApiAction } from '@payvo/ui/views';
 import {
   DELIVERY_STATUSES,
   type DeliveryPage,
@@ -16,7 +17,6 @@ import {
   useToast,
 } from '@payvo/ui';
 import { DELIVERY_STATUS } from '@/lib/payments-format';
-import { useApiAction } from '@/lib/use-api-action';
 
 export type DeliveryFilters = { status?: DeliveryStatus; merchantId?: string; cursor?: string };
 

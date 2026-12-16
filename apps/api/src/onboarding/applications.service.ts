@@ -23,6 +23,7 @@ import { EmailService } from '../email/email.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { KycFilesService } from './kyc-files.service.js';
 import { OnboardingData, toKycFileView, websiteOf } from './onboarding-data.js';
+import { OWNERS } from '../merchants/merchant-roles.js';
 
 const DAY_MS = 86_400_000;
 const LIST_LIMIT = 200;
@@ -92,7 +93,7 @@ export class ApplicationsService {
       where: { id: merchantId },
       include: {
         onboarding: true,
-        users: { where: { role: 'OWNER' }, orderBy: { createdAt: 'asc' }, take: 1 },
+        users: { where: OWNERS, orderBy: { createdAt: 'asc' }, take: 1 },
         reviews: { orderBy: { createdAt: 'asc' } },
       },
     });
@@ -157,7 +158,7 @@ export class ApplicationsService {
     // Billing starts on approval with the plan chosen in onboarding (custom requests: an admin adds it).
     if (status === 'APPROVED') await this.subscriptions.startFromApplication(merchantId, actor);
 
-    const merchant = await this.prisma.merchant.findUniqueOrThrow({ where: { id: merchantId }, include: { users: { where: { role: 'OWNER', status: 'ACTIVE' } } } });
+    const merchant = await this.prisma.merchant.findUniqueOrThrow({ where: { id: merchantId }, include: { users: { where: { ...OWNERS, status: 'ACTIVE' } } } });
     // Committed; a failed email is logged by EmailService, not reported as a failed decision.
     await Promise.all(
       merchant.users.map((u) =>

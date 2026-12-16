@@ -10,7 +10,7 @@ import {
   type VendorSummary,
 } from '@payvo/schemas';
 import { Button, ConfirmDialog, PageHeader, Toast, Toggle, useToast } from '@payvo/ui';
-import { useApiAction } from '@/lib/use-api-action';
+import { useApiAction } from '@payvo/ui/views';
 import { RuleModal } from './RuleModal';
 import { TestRouteModal } from './TestRouteModal';
 

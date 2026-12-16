@@ -6,8 +6,7 @@ import {
   type RiskRuleView,
 } from '@payvo/schemas';
 import { Button, Card, ConfirmDialog, Toast, Toggle, formatDate, useToast } from '@payvo/ui';
-import { riskColour } from '@/lib/insights-format';
-import { useApiAction } from '@/lib/use-api-action';
+import { riskColour, useApiAction } from '@payvo/ui/views';
 import { RuleModal } from './RuleModal';
 
 type Editing = { rule: RiskRuleView | null } | null;

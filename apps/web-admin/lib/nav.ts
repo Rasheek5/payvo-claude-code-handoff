@@ -58,11 +58,3 @@ export const NAV: NavGroup[] = [
 ];
 
 export const NAV_ITEMS = NAV.flatMap((g) => g.items);
-
-/** The nav item a path belongs to ("/team/x" -> team). */
-export function navItemFor(pathname: string): NavItem | undefined {
-  if (pathname === '/') return NAV_ITEMS.find((i) => i.href === '/');
-  return NAV_ITEMS.find(
-    (i) => i.href !== '/' && (pathname === i.href || pathname.startsWith(`${i.href}/`)),
-  );
-}

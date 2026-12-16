@@ -10,7 +10,7 @@ import {
 } from '@payvo/schemas';
 import { Button, Card } from '@payvo/ui';
 import { fieldErrors } from '@payvo/ui/auth';
-import { useApiAction } from '@/lib/use-api-action';
+import { useApiAction } from '@payvo/ui/views';
 
 interface Row {
   /** Stable React key: rows can be added and removed. */

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AdminRole, Realm } from '@payvo/schemas';
+import { MERCHANT_MODULES, merchantPermissionsSchema, type AdminRole, type MerchantContext, type MerchantPermissions, type Realm } from '@payvo/schemas';
 import type { UserStatus } from '@payvo/db';
 import { PrismaService, type Db } from '../prisma/prisma.service.js';
 
@@ -16,7 +16,16 @@ export interface AuthUser {
   role?: AdminRole;
   /** Merchant only. */
   merchantId?: string;
+  /** Merchant only: the user's role and what it grants. */
+  merchantRole?: { id: string; name: string; isOwner: boolean; permissions: MerchantPermissions };
+  /** Merchant only. */
+  merchant?: MerchantContext;
 }
+
+const NO_ACCESS = Object.fromEntries(MERCHANT_MODULES.map((m) => [m, 'none'])) as MerchantPermissions;
+
+/** Stored role permissions, read defensively: a malformed row grants nothing. */
+export const parsePermissions = (json: unknown): MerchantPermissions => merchantPermissionsSchema.safeParse(json).data ?? NO_ACCESS;
 
 export interface UserUpdate {
   passwordHash?: string;
@@ -49,8 +58,16 @@ export class UsersService {
       const u = await db.adminUser.findUnique({ where });
       return u && { ...pick(u), realm, role: u.role };
     }
-    const u = await db.merchantUser.findUnique({ where });
-    return u && { ...pick(u), realm, merchantId: u.merchantId };
+    const u = await db.merchantUser.findUnique({ where, include: { role: true, merchant: { select: { id: true, legalName: true, status: true } } } });
+    return (
+      u && {
+        ...pick(u),
+        realm,
+        merchantId: u.merchantId,
+        merchantRole: { id: u.role.id, name: u.role.name, isOwner: u.role.isOwner, permissions: parsePermissions(u.role.permissions) },
+        merchant: u.merchant,
+      }
+    );
   }
 
   async update(realm: Realm, id: string, data: UserUpdate, db: Db = this.prisma): Promise<void> {

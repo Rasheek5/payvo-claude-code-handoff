@@ -37,15 +37,3 @@ export function parseAmount(text: string, currency: Currency): number | null {
   if (!text.trim()) return null;
   return toMinor(text.replace(/,/g, ''), currency) ?? Number.NaN;
 }
-
-/** Today as YYYY-MM-DD (UTC: billing dates are UTC days). */
-export const todayIso = () => new Date().toISOString().slice(0, 10);
-
-/** "13 Dec 2026" in UTC (billing dates are UTC days). */
-export const billingDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });

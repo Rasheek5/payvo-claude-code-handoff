@@ -1,16 +1,15 @@
 'use client';
 import { useState } from 'react';
-import {
-  REPORT_INFO,
-  REPORT_MAX_DAYS,
-  REPORT_MAX_ROWS,
-  REPORT_TYPES,
-  type PaymentMode,
-  type ReportType,
-} from '@payvo/schemas';
-import { Alert, Button, Card, TextField, Toast, useToast } from '@payvo/ui';
-import { todayIso } from '@/lib/billing-format';
-import { count } from '@/lib/insights-format';
+import { MERCHANT_REPORT_INFO, REPORT_INFO, REPORT_MAX_DAYS, REPORT_MAX_ROWS, REPORT_TYPES, type PaymentMode, type ReportType } from '@payvo/schemas';
+import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
+import { TextField } from '../components/Field';
+import { todayIso } from '../components/format';
+import { useToast } from '../components/hooks';
+import { Card } from '../components/Page';
+import { Toast } from '../components/Toast';
+import { apiPath, type Audience } from './audience';
+import { count } from './insights-format';
 
 const DAY_MS = 86_400_000;
 const monthStart = () => `${todayIso().slice(0, 8)}01`;
@@ -25,7 +24,9 @@ async function errorMessage(res: Response): Promise<string> {
   }
 }
 
-export function ReportsView() {
+/** The Reports page body (/reports in both panels): CSV downloads for a period; merchants get only their own rows. */
+export function ReportsView({ audience }: { audience: Audience }) {
+  const info = audience === 'admin' ? REPORT_INFO : MERCHANT_REPORT_INFO;
   const [from, setFrom] = useState(monthStart());
   const [to, setTo] = useState(todayIso());
   const [mode, setMode] = useState<PaymentMode>('live');
@@ -49,7 +50,7 @@ export function ReportsView() {
     const q = new URLSearchParams({ from, to, mode });
     let res: Response;
     try {
-      res = await fetch(`/api/admin/reports/${type}?${q}`, { credentials: 'same-origin' });
+      res = await fetch(`/api${apiPath(audience, `/reports/${type}`)}?${q}`, { credentials: 'same-origin' });
     } catch {
       setBusy(null);
       return setError('Could not reach Payvo. Check your connection and try again.');
@@ -70,8 +71,8 @@ export function ReportsView() {
     const rows = Number(res.headers.get('x-report-rows') ?? 0);
     showToast(
       res.headers.get('x-report-truncated') === 'true'
-        ? `${REPORT_INFO[type].title}: first ${count(REPORT_MAX_ROWS)} rows only. Narrow the period for the rest.`
-        : `${REPORT_INFO[type].title}: ${count(rows)} row${rows === 1 ? '' : 's'} downloaded`,
+        ? `${info[type].title}: first ${count(REPORT_MAX_ROWS)} rows only. Narrow the period for the rest.`
+        : `${info[type].title}: ${count(rows)} row${rows === 1 ? '' : 's'} downloaded`,
     );
   }
 
@@ -100,16 +101,16 @@ export function ReportsView() {
       {error && <Alert tone="err">{error}</Alert>}
       <div className="report-grid">
         {REPORT_TYPES.map((type) => {
-          const info = REPORT_INFO[type];
+          const report = info[type];
           return (
             <div key={type} className="report-card">
               <div className="report-title">
-                <span aria-hidden>{info.icon}</span>
-                {info.title}
+                <span aria-hidden>{report.icon}</span>
+                {report.title}
               </div>
-              <p className="report-desc">{info.description}</p>
+              <p className="report-desc">{report.description}</p>
               <div>
-                <Button size="sm" variant="default" aria-label={`Download ${info.title} CSV`} disabled={!!rangeError || (busy !== null && busy !== type)} loading={busy === type} onClick={() => void download(type)}>
+                <Button size="sm" variant="default" aria-label={`Download ${report.title} CSV`} disabled={!!rangeError || (busy !== null && busy !== type)} loading={busy === type} onClick={() => void download(type)}>
                   ↓ Download CSV
                 </Button>
               </div>

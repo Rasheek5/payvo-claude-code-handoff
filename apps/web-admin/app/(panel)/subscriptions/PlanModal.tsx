@@ -3,8 +3,8 @@ import { useState, type FormEvent } from 'react';
 import type { Currency, PlanFeature, PlanInput, PlanView } from '@payvo/schemas';
 import { Alert, Button, Modal, ModalBody, TextAreaField, TextField, Toggle } from '@payvo/ui';
 import { fieldErrors } from '@payvo/ui/auth';
+import { useApiAction } from '@payvo/ui/views';
 import { BILLING_CURRENCIES, parseAmount, toInput } from '@/lib/billing-format';
-import { useApiAction } from '@/lib/use-api-action';
 
 type PriceText = Record<Currency, { monthly: string; annual: string }>;
 

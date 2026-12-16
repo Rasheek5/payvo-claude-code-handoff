@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { PageHeader } from '@payvo/ui';
+import { ReportsView } from '@payvo/ui/views';
 import { NoAccess } from '@/components/States';
 import { canView, requireSession } from '@/lib/session';
-import { ReportsView } from './ReportsView';
 
 export const metadata: Metadata = { title: 'Reports' };
 
@@ -13,7 +13,7 @@ export default async function ReportsPage() {
   return (
     <>
       <PageHeader title="Reports" subtitle="Download CSV exports for a period (UTC days, up to a year)." />
-      <ReportsView />
+      <ReportsView audience="admin" />
     </>
   );
 }

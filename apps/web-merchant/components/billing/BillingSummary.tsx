@@ -5,14 +5,9 @@ import {
   formatPrice,
   type MerchantBilling,
 } from '@payvo/schemas';
+import { billingDate } from '@payvo/ui';
 
-const date = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+const date = billingDate;
 
 type Invoice = MerchantBilling['invoices'][number];
 
@@ -24,7 +19,7 @@ function InvoiceBadge({ invoice }: { invoice: Invoice }) {
 
 /**
  * The merchant's plan and recent invoices, each linking to its hosted invoice page to pay or
- * view the receipt. Shown on the approved status screen until the dashboard (Phase 9).
+ * view the receipt. Shown in Settings.
  */
 export function BillingSummary({ billing }: { billing: MerchantBilling }) {
   const sub = billing.subscription;

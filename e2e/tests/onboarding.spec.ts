@@ -130,7 +130,7 @@ test('merchant onboarding -> review -> changes requested -> resubmit -> approved
   await expect(m.getByRole('heading', { name: 'Application under review' })).toBeVisible();
   // Submitted applications can't be edited.
   await m.goto(`${MERCHANT}/onboarding`);
-  await expect(m).toHaveURL(`${MERCHANT}/`);
+  await expect(m).toHaveURL(`${MERCHANT}/application`);
 
   // ── Admin: Confirmations -> Applications ──
   await page.goto(`${ADMIN}/confirmations`);
@@ -176,14 +176,41 @@ test('merchant onboarding -> review -> changes requested -> resubmit -> approved
   await waitForMail(OWNER, 'application-approved', before);
   await expect(page.getByText('✓ Approved by Arjun Mehta')).toBeVisible();
 
+  // Approved merchants land in the panel (same shell as admin); the owner sees every section.
   await m.goto(`${MERCHANT}/`);
-  await expect(m.getByRole('heading', { name: 'Your account is approved' })).toBeVisible();
-  // Approval started the chosen plan and issued the first invoice.
+  await expect(m.locator('.sidebar-footer .user-rl')).toHaveText('Owner');
+  await expect(m.getByRole('navigation').getByRole('link', { name: 'Team & Roles' })).toBeVisible();
+  // Approval started the chosen plan and issued the first invoice (Settings → Plan & billing).
+  await m.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
   const billing = m.getByRole('region', { name: 'Billing' });
   await expect(billing).toContainText('Growth · Annual');
   await expect(billing).toContainText('SGD 3,990/year');
   await expect(billing.getByRole('link', { name: /INV-\d{4}-\d{6}/ })).toContainText('SGD 3,990.00');
   await waitForMail(OWNER, 'invoice-issued');
+
+  // The admin panel's money screens, scoped to Lumen (no activity yet: fresh account).
+  const nav = m.getByRole('navigation');
+  await nav.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(m.getByRole('heading', { name: /Good (morning|afternoon|evening), Mei/ })).toBeVisible();
+  await expect(m.getByText("Here's how Lumen Goods Pte Ltd is doing today.")).toBeVisible();
+  await expect(m.locator('.sc', { hasText: 'Owed to You' })).toContainText('No payouts pending');
+  await nav.getByRole('link', { name: 'Live Activity' }).click();
+  await expect(m.getByText('No events yet. New ones appear here as they happen.')).toBeVisible();
+  await nav.getByRole('link', { name: 'Analytics' }).click();
+  await expect(m.getByText('Your payment volume and growth.')).toBeVisible();
+  await nav.getByRole('link', { name: 'Refunds' }).click();
+  await expect(m.getByRole('cell', { name: 'No refunds here.' })).toBeVisible();
+  await expect(m.getByRole('columnheader', { name: 'Merchant' })).toHaveCount(0);
+  await nav.getByRole('link', { name: 'Settlements' }).click();
+  await expect(m.getByRole('link', { name: 'Scheduled' })).toBeVisible();
+  await expect(m.getByRole('cell', { name: /No payouts yet/ })).toBeVisible();
+  await nav.getByRole('link', { name: 'Mandates' }).click();
+  await expect(m.getByRole('cell', { name: /No mandates here\. Create them/ })).toBeVisible();
+  await nav.getByRole('link', { name: 'Reports' }).click();
+  const csv = m.waitForEvent('download');
+  await m.getByRole('button', { name: 'Download Processing fees CSV' }).click();
+  expect((await csv).suggestedFilename()).toMatch(/^payvo-vendor-costs-live-.*\.csv$/);
+  await expect(m.getByText('Processing fees: 0 rows downloaded')).toBeVisible();
   await merchantCtx.close();
 });
 

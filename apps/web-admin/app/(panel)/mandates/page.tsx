@@ -1,12 +1,10 @@
 import type { Metadata } from 'next';
 import { mandateStatusSchema, type AdminMandateList } from '@payvo/schemas';
 import { PageHeader } from '@payvo/ui';
-import { ModeCurrencyBar } from '@/components/ModeCurrencyBar';
+import { MandatesView, ModeCurrencyBar, parseMode } from '@payvo/ui/views';
 import { NoAccess } from '@/components/States';
-import { parseMode } from '@/lib/insights-format';
 import { serverGet } from '@/lib/server-api';
 import { canEdit, canView, requireSession } from '@/lib/session';
-import { MandatesView } from './MandatesView';
 
 export const metadata: Metadata = { title: 'Mandates' };
 
@@ -33,7 +31,7 @@ export default async function MandatesPage({ searchParams }: { searchParams: Sea
         subtitle="Customers' authorisations for merchants to debit their bank account on a schedule."
         actions={<ModeCurrencyBar path="/mandates" params={{ status }} mode={mode} />}
       />
-      <MandatesView list={list} status={status ?? null} mode={mode} editable={canEdit(me, 'mandates')} />
+      <MandatesView audience="admin" list={list} status={status ?? null} mode={mode} editable={canEdit(me, 'mandates')} />
     </>
   );
 }

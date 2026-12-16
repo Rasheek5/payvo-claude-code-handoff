@@ -16,7 +16,7 @@ import {
 } from '@payvo/schemas';
 import { Alert, Button, CheckboxGroup, Modal, ModalBody, SelectField, TextField } from '@payvo/ui';
 import { fieldErrors } from '@payvo/ui/auth';
-import { useApiAction } from '@/lib/use-api-action';
+import { useApiAction } from '@payvo/ui/views';
 
 type Props =
   | { mode: 'create'; vendor?: undefined; onClose: () => void; onSaved: (id: string) => void }

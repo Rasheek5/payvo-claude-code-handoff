@@ -172,7 +172,7 @@ export class MandatesService {
       ...(q.merchantId ? { merchantId: q.merchantId } : {}),
       ...(q.mode ? { mode: q.mode } : {}),
     };
-    const charged = { mandateId: { not: null }, createdAt: { gte: month } } as const;
+    const charged = { mandateId: { not: null }, createdAt: { gte: month }, ...(q.merchantId ? { merchantId: q.merchantId } : {}) } as const;
     const [rows, active, pending, chargesThisMonth, failedThisMonth] = await Promise.all([
       this.prisma.mandate.findMany({ where, include: MANDATE_INCLUDE, orderBy: [{ createdAt: 'desc' }], take: ADMIN_LIST_LIMIT }),
       this.prisma.mandate.count({ where: { ...where, status: 'active' } }),
@@ -187,9 +187,13 @@ export class MandatesService {
     };
   }
 
-  async cancelForAdmin(id: string, reason: string | undefined, actor: Actor, meta: RequestMeta) {
-    const m = await this.find(id);
-    await this.cancel(m, reason || 'Canceled by Payvo', async (tx) =>
+  /**
+   * Cancel from a panel: Payvo staff (any mandate) or a merchant user (`merchantId`: only
+   * their own). Audited either way.
+   */
+  async cancelFromPanel(id: string, reason: string | undefined, actor: Actor, meta: RequestMeta, merchantId?: string) {
+    const m = await this.find(id, merchantId);
+    await this.cancel(m, reason || (merchantId ? 'Canceled by the merchant' : 'Canceled by Payvo'), async (tx) =>
       this.audit.record({ actor, action: 'mandate.canceled', entityType: 'Mandate', entityId: id, before: { status: m.status }, after: { status: 'canceled', reason: reason ?? null }, meta }, tx),
     );
     const row = await this.find(id);
@@ -386,8 +390,8 @@ export class MandatesService {
     );
   }
 
-  private async find(id: string): Promise<MandateRow> {
-    const m = await this.prisma.mandate.findUnique({ where: { id }, include: MANDATE_INCLUDE });
+  private async find(id: string, merchantId?: string): Promise<MandateRow> {
+    const m = await this.prisma.mandate.findFirst({ where: { id, ...(merchantId ? { merchantId } : {}) }, include: MANDATE_INCLUDE });
     if (!m) throw notFound('Mandate');
     return m;
   }

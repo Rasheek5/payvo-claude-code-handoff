@@ -6,7 +6,7 @@ import { PaymentsModule } from '../payments/payments.module.js';
 import { RoutingModule } from '../routing/routing.module.js';
 import { VendorsModule } from '../vendors/vendors.module.js';
 import { WebhooksModule } from '../webhooks/webhooks.module.js';
-import { AdminMandatesController, HostedMandatesController, PublicMandatesController } from './mandates.controller.js';
+import { AdminMandatesController, MerchantMandatesController, HostedMandatesController, PublicMandatesController } from './mandates.controller.js';
 import { MandatesService } from './mandates.service.js';
 
 /** Fails mandates nobody authorised in time, expires ones past their end date, and re-checks ones waiting at the bank. */
@@ -36,7 +36,7 @@ export class MandatesWorker implements OnApplicationBootstrap, OnApplicationShut
 
 @Module({
   imports: [MerchantsModule, PaymentsModule, RoutingModule, VendorsModule, WebhooksModule],
-  controllers: [PublicMandatesController, AdminMandatesController, HostedMandatesController],
+  controllers: [PublicMandatesController, AdminMandatesController, MerchantMandatesController, HostedMandatesController],
   providers: [MandatesService, MandatesWorker],
   exports: [MandatesService],
 })

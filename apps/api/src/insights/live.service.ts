@@ -15,7 +15,7 @@ import {
 } from '@payvo/schemas';
 import { addDays, startOfUtcDay } from '../common/dates.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { Metrics, merchantPayments } from './metrics.js';
+import { Metrics, paymentsIn, type Scope } from './metrics.js';
 
 const PAYMENT_TEXT: Record<PaymentStatus, { verb: string; tone: LiveTone; label: string }> = {
   created: { verb: 'payment created', tone: 'pending', label: 'Pending' },
@@ -67,28 +67,30 @@ export class LiveService {
     private readonly metrics: Metrics,
   ) {}
 
-  async feed(q: LiveQuery): Promise<LiveFeed> {
-    const [stats, events] = await Promise.all([this.stats(q.mode), this.events(q)]);
+  /** Every merchant's events, or one merchant's when `merchantId` is given (merchant panel). */
+  async feed(q: LiveQuery, merchantId?: string): Promise<LiveFeed> {
+    const scope: Scope = { mode: q.mode, merchantId };
+    const [stats, events] = await Promise.all([this.stats(scope), this.events(q, scope)]);
     const more = events.length > q.limit;
     const page = events.slice(0, q.limit);
     return { stats, events: page, nextBefore: more ? page.at(-1)!.at : null };
   }
 
-  private async stats(mode: LiveQuery['mode']): Promise<LiveFeed['stats']> {
+  private async stats(scope: Scope): Promise<LiveFeed['stats']> {
     const now = this.metrics.now();
     const today = startOfUtcDay(now);
-    const created = (from: Date, to: Date): Prisma.PaymentWhereInput => ({ ...merchantPayments(mode), createdAt: { gte: from, lt: to } });
+    const created = (from: Date, to: Date): Prisma.PaymentWhereInput => ({ ...paymentsIn(scope), createdAt: { gte: from, lt: to } });
     const [todayCount, yesterday, succeeded, failed, processingNow] = await Promise.all([
       this.prisma.payment.count({ where: created(today, now) }),
       this.prisma.payment.count({ where: created(addDays(today, -1), today) }),
       this.prisma.payment.count({ where: { ...created(today, now), status: 'succeeded' } }),
       this.prisma.payment.count({ where: { ...created(today, now), status: { in: ['failed', 'canceled'] } } }),
-      this.prisma.payment.count({ where: { ...merchantPayments(mode), status: { in: ['in_review', 'pending', 'processing'] }, createdAt: { gte: new Date(now.getTime() - 3_600_000) } } }),
+      this.prisma.payment.count({ where: { ...paymentsIn(scope), status: { in: ['in_review', 'pending', 'processing'] }, createdAt: { gte: new Date(now.getTime() - 3_600_000) } } }),
     ]);
     return { eventsToday: { value: todayCount, previous: yesterday }, succeeded, failed, processingNow };
   }
 
-  private async events(q: LiveQuery): Promise<LiveEvent[]> {
+  private async events(q: LiveQuery, scope: Scope): Promise<LiveEvent[]> {
     const take = q.limit + 1;
     const at = { ...(q.before ? { lt: new Date(q.before) } : {}), ...(q.after ? { gt: new Date(q.after) } : {}) };
     const status = q.filter === 'all' || q.filter === 'recurring' ? null : q.filter;
@@ -96,7 +98,7 @@ export class LiveService {
     const mandateMethods = country ? (Object.entries(MANDATE_COUNTRY) as [MandateMethod, Country][]).filter(([, c]) => c === country).map(([m]) => m) : null;
 
     const paymentWhere: Prisma.PaymentWhereInput = {
-      ...merchantPayments(q.mode),
+      ...paymentsIn(scope),
       updatedAt: at,
       ...(status ? { status: { in: PAYMENT_STATUS_FOR[status] } } : {}),
       ...(q.filter === 'recurring' ? { mandateId: { not: null } } : {}),
@@ -110,7 +112,7 @@ export class LiveService {
             where: {
               mode: q.mode,
               updatedAt: at,
-              merchant: { isPlatform: false },
+              ...(scope.merchantId ? { merchantId: scope.merchantId } : { merchant: { isPlatform: false } }),
               ...(status ? { status: { in: REFUND_STATUS_FOR[status] } } : {}),
               ...(country ? { payment: { country } } : {}),
             },
@@ -124,6 +126,7 @@ export class LiveService {
             where: {
               mode: q.mode,
               updatedAt: at,
+              ...(scope.merchantId ? { merchantId: scope.merchantId } : {}),
               ...(status ? { status: { in: MANDATE_STATUS_FOR[status] } } : {}),
               ...(mandateMethods ? { method: { in: mandateMethods } } : {}),
             },

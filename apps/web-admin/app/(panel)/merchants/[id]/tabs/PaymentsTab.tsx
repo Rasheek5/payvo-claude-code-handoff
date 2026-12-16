@@ -8,10 +8,10 @@ import {
   type AdminPaymentView,
 } from '@payvo/schemas';
 import { Card, formatDateTime } from '@payvo/ui';
+import { SelectNav } from '@payvo/ui/views';
 import { PAYMENT_STATUS, formatMoney } from '@/lib/payments-format';
 import type { AccountOption, PaymentFilters } from '../MerchantDetailView';
 import { PaymentModal, type RefundAccess } from '@/components/PaymentModal';
-import { SelectNav } from '@/components/SelectNav';
 
 const MODES = [
   { value: undefined, label: 'All' },

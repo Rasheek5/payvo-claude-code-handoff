@@ -7,19 +7,25 @@ import {
   type VendorHealthRow,
 } from '@payvo/schemas';
 import { Card, initials } from '@payvo/ui';
-import { ModeCurrencyBar } from '@/components/ModeCurrencyBar';
-import { NoAccess } from '@/components/States';
 import {
-  barHeights,
+  CountriesCard,
+  ModeCurrencyBar,
+  QuickStat,
+  Stat,
+  VolumeWeekCard,
   changeText,
   compactCount,
   compactMoney,
   count,
+  currentMonthLabel,
+  greeting,
+  insightsQuery,
   parseMode,
   pctChange,
   percent,
   pointsText,
-} from '@/lib/insights-format';
+} from '@payvo/ui/views';
+import { NoAccess } from '@/components/States';
 import { serverGet } from '@/lib/server-api';
 import { canView, requireSession } from '@/lib/session';
 
@@ -37,36 +43,17 @@ const VENDOR_STATUS: Record<
   unknown: { dot: 'sdot-gray', badge: 'b-gray', label: 'No checks', fill: 'var(--border2)' },
 };
 const RANK = ['gold', 'silver', 'bronze'];
-const COUNTRY_COLOURS = [
-  'var(--violet)',
-  'var(--blue)',
-  'var(--emerald)',
-  'var(--amber)',
-  'var(--coral)',
-  '#8B5CF6',
-  'var(--text-4)',
-];
-
-const greeting = (hour: number) =>
-  hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-const weekday = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
-
 /** Dashboard (payvo-admin-v3 #panel-dashboard): today's platform overview. */
 export default async function DashboardPage({ searchParams }: { searchParams: Search }) {
   const me = await requireSession();
   if (!canView(me, 'dashboard')) return <NoAccess module="dashboard" />;
   const params = await searchParams;
   const mode = parseMode(params.mode);
-  const q = new URLSearchParams({ mode });
-  if (params.currency && /^[A-Z]{3}$/.test(params.currency)) q.set('currency', params.currency);
-  const d = await serverGet<DashboardView>(`/admin/insights/dashboard?${q}`);
+  const d = await serverGet<DashboardView>(`/admin/insights/dashboard?${insightsQuery(params, mode)}`);
 
   const firstName = me.user.fullName?.split(' ')[0];
   const merchantsChange = d.merchants.newThisMonth - d.merchants.newLastMonth;
   const today = changeText(pctChange(d.volumeToday.value, d.volumeToday.previous), 'yesterday');
-  const heights = barHeights(d.volume7d.map((v) => v.amount));
-  const weekTotal = d.volume7d.reduce((sum, v) => sum + v.amount, 0);
   const pending = d.pendingConfirmations.payments + d.pendingConfirmations.applications;
   const q7 = d.quick;
   const txn = changeText(
@@ -76,11 +63,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const success = pointsText(q7.successRate.value, q7.successRate.previous);
   const churnDelta = q7.churnMtd.value - q7.churnMtd.previous;
   const anyDown = d.vendorHealth.some((v) => v.status === 'down' || v.status === 'slow');
-  const monthLabel = new Date().toLocaleDateString('en-GB', {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  const monthLabel = currentMonthLabel();
 
   return (
     <>
@@ -104,126 +87,53 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       </header>
 
       <div className="g4">
-        <div className="sc">
-          <div className="sc-label">
-            Total Merchants<span className="sc-icon">◉</span>
-          </div>
-          <div className="sc-val violet">{count(d.merchants.total)}</div>
-          <div className={`sc-change ${d.merchants.newThisMonth > 0 ? 'up' : 'flat'}`}>
-            Approved · {d.merchants.newThisMonth} new this month
-            {merchantsChange !== 0 &&
-              ` (${merchantsChange > 0 ? '+' : ''}${merchantsChange} vs last)`}
-          </div>
-        </div>
-        <div className="sc">
-          <div className="sc-label">
-            Volume Today<span className="sc-icon">◈</span>
-          </div>
-          <div className="sc-val">{compactMoney(d.volumeToday.value, d.currency)}</div>
-          <div className={`sc-change ${today.trend}`}>{today.text}</div>
-        </div>
-        <div className="sc">
-          <div className="sc-label">
-            Pending Confirms<span className="sc-icon">✓</span>
-          </div>
-          <div className="sc-val amber">
+        <Stat
+          label="Total Merchants"
+          icon="◉"
+          tone="violet"
+          value={count(d.merchants.total)}
+          change={`Approved · ${d.merchants.newThisMonth} new this month${merchantsChange !== 0 ? ` (${merchantsChange > 0 ? '+' : ''}${merchantsChange} vs last)` : ''}`}
+          trend={d.merchants.newThisMonth > 0 ? 'up' : 'flat'}
+        />
+        <Stat label="Volume Today" icon="◈" value={compactMoney(d.volumeToday.value, d.currency)} change={today.text} trend={today.trend} />
+        <Stat
+          label="Pending Confirms"
+          icon="✓"
+          tone="amber"
+          value={
             <Link href="/confirmations?tab=payments" className="plain-link">
               {count(pending)}
             </Link>
-          </div>
-          <div className={`sc-change ${d.pendingConfirmations.newLastHour > 0 ? 'dn' : 'flat'}`}>
-            {d.pendingConfirmations.payments} payments · {d.pendingConfirmations.applications}{' '}
-            applications
-          </div>
-        </div>
-        <div className="sc">
-          <div className="sc-label">
-            MRR<span className="sc-icon">↻</span>
-          </div>
-          <div className="sc-val violet">
-            {d.mrr === null ? '—' : compactMoney(d.mrr, d.currency)}
-          </div>
-          <div className="sc-change flat">Subscriptions billed in {d.currency}</div>
-        </div>
+          }
+          change={`${d.pendingConfirmations.payments} payments · ${d.pendingConfirmations.applications} applications`}
+          trend={d.pendingConfirmations.newLastHour > 0 ? 'dn' : 'flat'}
+        />
+        <Stat label="MRR" icon="↻" tone="violet" value={d.mrr === null ? '—' : compactMoney(d.mrr, d.currency)} change={`Subscriptions billed in ${d.currency}`} />
       </div>
 
       <div className="g2">
-        <Card
-          title="Transaction Volume"
-          subtitle={`Last 7 days · ${compactMoney(weekTotal, d.currency)} total`}
-        >
-          <div className="card-body">
-            <div
-              className="chart-area"
-              role="img"
-              aria-label={`Daily ${d.currency} volume, last 7 days`}
-            >
-              {d.volume7d.map((v, i) => (
-                <div
-                  key={v.date}
-                  className={`bar${i === d.volume7d.length - 1 ? ' cur' : ''}`}
-                  style={{ height: `${heights[i]}%` }}
-                  title={`${v.date}: ${compactMoney(v.amount, d.currency)} · ${count(v.count)} payments`}
-                />
-              ))}
-            </div>
-            <div className="chart-xlabels">
-              {d.volume7d.map((v, i) => (
-                <div key={v.date} className={`xl${i === d.volume7d.length - 1 ? ' cur' : ''}`}>
-                  {i === d.volume7d.length - 1 ? 'Today' : weekday(v.date)}
-                </div>
-              ))}
-            </div>
-          </div>
-        </Card>
+        <VolumeWeekCard days={d.volume7d} currency={d.currency} />
 
         <Card title="Quick Stats Summary" actions={<span className="card-sub">{monthLabel}</span>}>
           <div className="card-body">
             <div className="qs-grid">
-              <div className="qs-item">
-                <div className="qs-val mono" style={{ color: 'var(--violet)' }}>
-                  {d.mrr === null ? '—' : compactMoney(d.mrr, d.currency)}
-                </div>
-                <div className="qs-label">MRR</div>
-              </div>
-              <div className="qs-item">
-                <div className="qs-val">{q7.churnMtd.value}</div>
-                <div className="qs-label">Churn MTD</div>
-                <div className={`qs-change ${churnDelta > 0 ? 'dn' : churnDelta < 0 ? 'up' : ''}`}>
-                  {churnDelta === 0
-                    ? 'Same as last month'
-                    : `${churnDelta > 0 ? '↑' : '↓'} ${Math.abs(churnDelta)} from last mo`}
-                </div>
-              </div>
-              <div className="qs-item">
-                <div className="qs-val" style={{ color: 'var(--emerald)' }}>
-                  {percent(q7.successRate.value)}
-                </div>
-                <div className="qs-label">Success Rate</div>
-                <div className={`qs-change ${success.trend}`}>{success.text}</div>
-              </div>
-              <div className="qs-item">
-                <div className="qs-val">{compactCount(q7.transactionsMtd.value)}</div>
-                <div className="qs-label">Transactions MTD</div>
-                <div className={`qs-change ${txn.trend}`}>{txn.text}</div>
-              </div>
-              <div className="qs-item">
-                <div className="qs-val mono" style={{ color: 'var(--amber)' }}>
-                  {q7.avgTransaction.value === null
-                    ? '—'
-                    : compactMoney(q7.avgTransaction.value, d.currency)}
-                </div>
-                <div className="qs-label">Avg Transaction</div>
-                {q7.avgTransaction.previous !== null && (
-                  <div className="qs-change">
-                    Last month {compactMoney(q7.avgTransaction.previous, d.currency)}
-                  </div>
-                )}
-              </div>
-              <div className="qs-item">
-                <div className="qs-val">{q7.renewalsThisWeek}</div>
-                <div className="qs-label">Renewals this week</div>
-              </div>
+              <QuickStat label="MRR" mono colour="var(--violet)" value={d.mrr === null ? '—' : compactMoney(d.mrr, d.currency)} />
+              <QuickStat
+                label="Churn MTD"
+                value={q7.churnMtd.value}
+                change={churnDelta === 0 ? 'Same as last month' : `${churnDelta > 0 ? '↑' : '↓'} ${Math.abs(churnDelta)} from last mo`}
+                trend={churnDelta > 0 ? 'dn' : churnDelta < 0 ? 'up' : ''}
+              />
+              <QuickStat label="Success Rate" colour="var(--emerald)" value={percent(q7.successRate.value)} change={success.text} trend={success.trend} />
+              <QuickStat label="Transactions MTD" value={compactCount(q7.transactionsMtd.value)} change={txn.text} trend={txn.trend} />
+              <QuickStat
+                label="Avg Transaction"
+                mono
+                colour="var(--amber)"
+                value={q7.avgTransaction.value === null ? '—' : compactMoney(q7.avgTransaction.value, d.currency)}
+                change={q7.avgTransaction.previous !== null ? `Last month ${compactMoney(q7.avgTransaction.previous, d.currency)}` : undefined}
+              />
+              <QuickStat label="Renewals this week" value={q7.renewalsThisWeek} />
             </div>
           </div>
         </Card>
@@ -326,45 +236,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         </Card>
       </div>
 
-      <Card
-        title="Transactions by Country"
-        actions={
-          <span className="card-sub">{monthLabel} · each country in its local currency</span>
-        }
-      >
-        <div className="card-body">
-          <div className="country-grid">
-            {d.byCountry.map((c, i) => (
-              <div key={c.country}>
-                <div className="pbar-meta">
-                  <span className="pbar-label">
-                    {COUNTRY_FLAGS[c.country]} {COUNTRY_NAMES[c.country]}
-                  </span>
-                </div>
-                <div className="country-vol">{compactMoney(c.volume, c.currency)}</div>
-                <div className="pbar-track">
-                  <div
-                    className="pbar-fill"
-                    style={{
-                      width: `${c.sharePct}%`,
-                      background: COUNTRY_COLOURS[i % COUNTRY_COLOURS.length],
-                    }}
-                  />
-                </div>
-                <div className="country-meta">
-                  {count(c.count)} payments · {Math.round(c.sharePct)}% of total
-                </div>
-                {c.changePct !== null && (
-                  <div className={`country-meta ${c.changePct >= 0 ? 'up' : 'dn'}`}>
-                    {c.changePct >= 0 ? '↑' : '↓'} {Math.abs(Math.round(c.changePct))}%
-                  </div>
-                )}
-              </div>
-            ))}
-            {d.byCountry.length === 0 && <div className="td-sub">No payments this month yet.</div>}
-          </div>
-        </div>
-      </Card>
+      <CountriesCard countries={d.byCountry} monthLabel={monthLabel} />
     </>
   );
 }

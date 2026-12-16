@@ -5,32 +5,34 @@ import {
   MANDATE_FREQUENCY_LABELS,
   MANDATE_STATUSES,
   PAYMENT_METHOD_INFO,
+  formatMoney,
   type AdminMandateList,
   type AdminMandateView,
   type MandateStatus,
   type PaymentMode,
 } from '@payvo/schemas';
-import {
-  Alert,
-  Button,
-  Card,
-  Modal,
-  ModalBody,
-  TextAreaField,
-  Toast,
-  formatDate,
-  useToast,
-} from '@payvo/ui';
-import { MANDATE_STATUS } from '@/lib/money-ops-format';
-import { formatMoney } from '@/lib/payments-format';
-import { useApiAction } from '@/lib/use-api-action';
+import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
+import { TextAreaField } from '../components/Field';
+import { formatDate } from '../components/format';
+import { useToast } from '../components/hooks';
+import { Modal, ModalBody } from '../components/Modal';
+import { Card } from '../components/Page';
+import { Toast } from '../components/Toast';
+import { apiPath, type Audience } from './audience';
+import { Stat } from './InsightCards';
+import { MANDATE_STATUS } from './status';
+import { useApiAction } from './use-api-action';
 
+/** The Mandates page body (/mandates in both panels). Admins see every merchant's; `editable` allows canceling. */
 export function MandatesView({
+  audience,
   list,
   status,
   mode,
   editable,
 }: {
+  audience: Audience;
   list: AdminMandateList;
   status: MandateStatus | null;
   mode: PaymentMode;
@@ -39,6 +41,7 @@ export function MandatesView({
   const [canceling, setCanceling] = useState<AdminMandateView | null>(null);
   const [toast, showToast] = useToast();
   const { stats, data } = list;
+  const admin = audience === 'admin';
   const href = (s: MandateStatus | null) => {
     const q = new URLSearchParams();
     if (s) q.set('status', s);
@@ -49,23 +52,10 @@ export function MandatesView({
   return (
     <>
       <div className="g4">
-        <div className="sc">
-          <div className="sc-label">Active</div>
-          <div className="sc-val green">{stats.active}</div>
-        </div>
-        <div className="sc">
-          <div className="sc-label">Awaiting customer</div>
-          <div className="sc-val amber">{stats.pending}</div>
-          <div className="sc-change flat">Lapse after 7 days</div>
-        </div>
-        <div className="sc">
-          <div className="sc-label">Charges this month</div>
-          <div className="sc-val violet">{stats.chargesThisMonth}</div>
-        </div>
-        <div className="sc">
-          <div className="sc-label">Failed charges this month</div>
-          <div className="sc-val red">{stats.failedThisMonth}</div>
-        </div>
+        <Stat label="Active" tone="green" value={stats.active} />
+        <Stat label="Awaiting customer" tone="amber" value={stats.pending} change="Lapse after 7 days" />
+        <Stat label="Charges this month" tone="violet" value={stats.chargesThisMonth} />
+        <Stat label="Failed charges this month" tone="red" value={stats.failedThisMonth} />
       </div>
       <div className="filters" role="group" aria-label="Filter mandates">
         <Link href={href(null)} className={`fbtn${!status ? ' active' : ''}`} aria-current={!status ? 'true' : undefined}>
@@ -83,7 +73,7 @@ export function MandatesView({
             <thead>
               <tr>
                 <th>Mandate</th>
-                <th>Merchant</th>
+                {admin && <th>Merchant</th>}
                 <th>Customer</th>
                 <th>Method</th>
                 <th>Limit</th>
@@ -98,12 +88,17 @@ export function MandatesView({
                 <tr key={m.id}>
                   <td className="mono">
                     {m.id}
-                    <div className="td-sub">{m.reference}</div>
+                    <div className="td-sub">
+                      {m.reference}
+                      {!admin && ` · ${m.account.name} account`}
+                    </div>
                   </td>
-                  <td className="td-bold">
-                    {m.merchant.legalName}
-                    <div className="td-sub">{m.account.name} account</div>
-                  </td>
+                  {admin && (
+                    <td className="td-bold">
+                      {m.merchant.legalName}
+                      <div className="td-sub">{m.account.name} account</div>
+                    </td>
+                  )}
                   <td className="td-sub">
                     {m.customerName ?? m.customerEmail}
                     {m.customerName && <div>{m.customerEmail}</div>}
@@ -143,8 +138,8 @@ export function MandatesView({
               ))}
               {data.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="tbl-empty">
-                    No mandates here. Merchants create them with POST /v1/mandates.
+                  <td colSpan={admin ? 9 : 8} className="tbl-empty">
+                    No mandates here. {admin ? 'Merchants create' : 'Create'} them with POST /v1/mandates.
                   </td>
                 </tr>
               )}
@@ -154,6 +149,7 @@ export function MandatesView({
       </Card>
       {canceling && (
         <CancelModal
+          audience={audience}
           mandate={canceling}
           onClose={() => setCanceling(null)}
           onDone={() => {
@@ -167,7 +163,7 @@ export function MandatesView({
   );
 }
 
-function CancelModal({ mandate: m, onClose, onDone }: { mandate: AdminMandateView; onClose: () => void; onDone: () => void }) {
+function CancelModal({ audience, mandate: m, onClose, onDone }: { audience: Audience; mandate: AdminMandateView; onClose: () => void; onDone: () => void }) {
   const run = useApiAction();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -177,14 +173,14 @@ function CancelModal({ mandate: m, onClose, onDone }: { mandate: AdminMandateVie
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const res = await run('POST', `/admin/mandates/${encodeURIComponent(m.id)}/cancel`, reason.trim() ? { reason } : {});
+    const res = await run('POST', apiPath(audience, `/mandates/${encodeURIComponent(m.id)}/cancel`), reason.trim() ? { reason } : {});
     setBusy(false);
     if (res.ok) onDone();
     else setError(res.error.message);
   }
 
   return (
-    <Modal title={`Cancel ${m.id}?`} subtitle={`${m.merchant.legalName} · ${m.customerEmail}`} onClose={onClose} dismissible={!busy}>
+    <Modal title={`Cancel ${m.id}?`} subtitle={audience === 'admin' ? `${m.merchant.legalName} · ${m.customerEmail}` : m.customerEmail} onClose={onClose} dismissible={!busy}>
       <form onSubmit={(e) => void submit(e)} noValidate>
         <ModalBody>
           <TextAreaField
@@ -196,8 +192,9 @@ function CancelModal({ mandate: m, onClose, onDone }: { mandate: AdminMandateVie
             onChange={(e) => setReason(e.target.value)}
           />
           <div className="modal-note">
-            The merchant can no longer charge this mandate and gets a mandate.canceled webhook. To collect again they
-            need a new authorisation from the customer.
+            {audience === 'admin'
+              ? 'The merchant can no longer charge this mandate and gets a mandate.canceled webhook. To collect again they need a new authorisation from the customer.'
+              : 'You can no longer charge this mandate and get a mandate.canceled webhook. To collect again, ask the customer for a new authorisation.'}
           </div>
           {error && <Alert tone="err">{error}</Alert>}
         </ModalBody>

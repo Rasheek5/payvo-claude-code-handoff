@@ -40,11 +40,6 @@ enum MerchantStatus {
   REJECTED
 }
 
-enum MerchantUserRole {
-  OWNER
-  MEMBER
-}
-
 enum SetupTokenType {
   admin
   merchant
@@ -96,6 +91,7 @@ model Merchant {
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
   users                 MerchantUser[]
+  roles                 MerchantRole[]
   apiKeys               MerchantApiKey[]
   payments              Payment[]
   webhookEndpoints      WebhookEndpoint[]
@@ -143,7 +139,8 @@ model MerchantUser {
   fullName        String?
   jobTitle        String?
   phone           String?
-  role            MerchantUserRole @default(OWNER)
+  roleId          String
+  role            MerchantRole     @relation(fields: [roleId], references: [id], onDelete: Restrict)
   status          UserStatus       @default(INVITED)
   passwordHash    String?
   emailVerifiedAt DateTime?
@@ -152,6 +149,25 @@ model MerchantUser {
   updatedAt       DateTime         @updatedAt
 
   @@index([merchantId])
+  @@index([roleId])
+}
+
+/// A merchant's own role (owner decision 2026-12-16: custom roles). `permissions` maps each
+/// MerchantModule to none | view | edit (merchant-rbac.ts). Every merchant has exactly one locked
+/// Owner role with full access.
+model MerchantRole {
+  id          String         @id
+  merchantId  String
+  merchant    Merchant       @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  isOwner     Boolean        @default(false)
+  permissions Json
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  users       MerchantUser[]
+
+  @@unique([merchantId, name])
 }
 
 /// Invite / password-reset link token. Only the SHA-256 of the token is stored.

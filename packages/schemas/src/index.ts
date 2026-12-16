@@ -17,6 +17,7 @@ export * from './billing.js';
 export * from './risk.js';
 export * from './refunds.js';
 export * from './payouts.js';
+export * from './merchant-rbac.js';
 export * from './settlements.js';
 export * from './mandates.js';
 export * from './insights.js';

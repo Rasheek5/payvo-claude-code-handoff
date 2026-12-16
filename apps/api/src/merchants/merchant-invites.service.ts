@@ -7,8 +7,9 @@ import type { RequestMeta } from '../common/request-meta.js';
 import { EmailService } from '../email/email.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { defaultAccountData } from './merchant-accounts.service.js';
+import { defaultRolesData } from './merchant-roles.js';
 
-/** Merchants are invite-only: creates the Merchant (INVITED) and its owner, and emails a 72 h setup link. */
+/** Merchants are invite-only: creates the Merchant (INVITED) with its default roles and its owner, and emails a 72 h setup link. */
 @Injectable()
 export class MerchantInvitesService {
   constructor(
@@ -23,8 +24,9 @@ export class MerchantInvitesService {
       throw apiError(409, 'EMAIL_TAKEN', 'A merchant user with this email already exists');
     }
     const { merchant, user, token } = await this.prisma.$transaction(async (tx) => {
-      const merchant = await tx.merchant.create({ data: { legalName: body.legalName, country: body.country, accounts: defaultAccountData() } });
-      const user = await tx.merchantUser.create({ data: { merchantId: merchant.id, email: body.email, role: 'OWNER' } });
+      const { ownerRoleId, roles } = defaultRolesData();
+      const merchant = await tx.merchant.create({ data: { legalName: body.legalName, country: body.country, accounts: defaultAccountData(), roles } });
+      const user = await tx.merchantUser.create({ data: { merchantId: merchant.id, email: body.email, roleId: ownerRoleId } });
       const { token } = await this.setupTokens.issue(tx, { type: 'merchant', realm: 'merchant', subjectId: user.id, createdById: actor.id });
       await this.audit.record(
         {

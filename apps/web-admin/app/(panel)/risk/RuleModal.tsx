@@ -28,8 +28,8 @@ import {
   TextField,
 } from '@payvo/ui';
 import { fieldErrors } from '@payvo/ui/auth';
+import { useApiAction } from '@payvo/ui/views';
 import { parseAmount, toInput } from '@/lib/billing-format';
-import { useApiAction } from '@/lib/use-api-action';
 
 const TYPES = Object.keys(RISK_CONDITION_LABELS) as RiskConditionType[];
 const COUNTRIES = Object.keys(COUNTRY_NAMES) as Country[];

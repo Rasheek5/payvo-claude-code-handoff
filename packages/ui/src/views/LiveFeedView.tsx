@@ -4,16 +4,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   COUNTRY_FLAGS,
   COUNTRY_NAMES,
+  formatMoney,
   type Country,
   type LiveEvent,
   type LiveFeed,
   type LiveFilter,
   type PaymentMode,
 } from '@payvo/schemas';
-import { Alert, Button, formatRelative } from '@payvo/ui';
-import { api } from '@payvo/ui/auth';
-import { compactCount, count, percent } from '@/lib/insights-format';
-import { formatMoney } from '@/lib/payments-format';
+import { api } from '../auth/api';
+import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
+import { formatRelative } from '../components/format';
+import { apiPath, type Audience } from './audience';
+import { Stat } from './InsightCards';
+import { compactCount, count, percent } from './insights-format';
 
 /** How often the feed asks for newer events while it is visible and not paused. */
 const POLL_MS = 5_000;
@@ -33,14 +37,17 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 /**
  * The real-time feed: polls for newer events (pausable), loads older ones on demand. Filters
  * are links so the server renders the first page; this component then keeps it current.
+ * Admins see every merchant's events (named); merchants see their own.
  */
 export function LiveFeedView({
+  audience,
   initial,
   mode,
   filter,
   country,
   countries,
 }: {
+  audience: Audience;
   initial: LiveFeed;
   mode: PaymentMode;
   filter: LiveFilter;
@@ -60,9 +67,9 @@ export function LiveFeedView({
     (extra: Record<string, string>) => {
       const q = new URLSearchParams({ mode, filter, ...extra });
       if (country) q.set('country', country);
-      return `/admin/insights/live?${q}`;
+      return `${apiPath(audience, '/insights/live')}?${q}`;
     },
-    [mode, filter, country],
+    [audience, mode, filter, country],
   );
 
   useEffect(() => {
@@ -120,32 +127,16 @@ export function LiveFeedView({
         <Button variant="default" onClick={() => setPaused((p) => !p)}>
           {paused ? 'Resume feed' : 'Pause feed'}
         </Button>
-        <a className="btn btn-default" href={`/api/admin/reports/payments?from=${today}&to=${today}&mode=${mode}`} download>
+        <a className="btn btn-default" href={`/api${apiPath(audience, '/reports/payments')}?from=${today}&to=${today}&mode=${mode}`} download>
           ↓ Export
         </a>
       </div>
 
       <div className="g4">
-        <div className="sc">
-          <div className="sc-label">Events Today</div>
-          <div className="sc-val">{compactCount(stats.eventsToday.value)}</div>
-          <div className="sc-change flat">{count(stats.eventsToday.previous)} yesterday</div>
-        </div>
-        <div className="sc">
-          <div className="sc-label">Succeeded</div>
-          <div className="sc-val green">{compactCount(stats.succeeded)}</div>
-          <div className="sc-change up">{percent(total ? (stats.succeeded / total) * 100 : null)} success rate</div>
-        </div>
-        <div className="sc">
-          <div className="sc-label">Failed</div>
-          <div className="sc-val red">{compactCount(stats.failed)}</div>
-          <div className="sc-change dn">{percent(total ? (stats.failed / total) * 100 : null)} failure rate</div>
-        </div>
-        <div className="sc">
-          <div className="sc-label">Processing Now</div>
-          <div className="sc-val amber">{count(stats.processingNow)}</div>
-          <div className="sc-change flat">Active right now</div>
-        </div>
+        <Stat label="Events Today" value={compactCount(stats.eventsToday.value)} change={`${count(stats.eventsToday.previous)} yesterday`} />
+        <Stat label="Succeeded" tone="green" value={compactCount(stats.succeeded)} change={`${percent(total ? (stats.succeeded / total) * 100 : null)} success rate`} trend="up" />
+        <Stat label="Failed" tone="red" value={compactCount(stats.failed)} change={`${percent(total ? (stats.failed / total) * 100 : null)} failure rate`} trend="dn" />
+        <Stat label="Processing Now" tone="amber" value={count(stats.processingNow)} change="Active right now" />
       </div>
 
       <div className="filters" role="group" aria-label="Filter events">
@@ -175,7 +166,7 @@ export function LiveFeedView({
         </div>
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }} aria-live="polite">
           {events.map((e) => (
-            <EventRow key={e.key} event={e} fresh={fresh.has(e.key)} />
+            <EventRow key={e.key} event={e} fresh={fresh.has(e.key)} showMerchant={audience === 'admin'} />
           ))}
         </ul>
         {events.length === 0 && <div className="act-empty">No events yet. New ones appear here as they happen.</div>}
@@ -184,7 +175,7 @@ export function LiveFeedView({
   );
 }
 
-function EventRow({ event: e, fresh }: { event: LiveEvent; fresh: boolean }) {
+function EventRow({ event: e, fresh, showMerchant }: { event: LiveEvent; fresh: boolean; showMerchant: boolean }) {
   const detail = [e.customerEmail && `Customer: ${e.customerEmail}`, e.processor, e.objectId].filter(Boolean).join(' · ');
   return (
     <li className={`act-item${fresh ? ' fresh' : ''}`}>
@@ -193,7 +184,13 @@ function EventRow({ event: e, fresh }: { event: LiveEvent; fresh: boolean }) {
       </div>
       <div className="act-body">
         <div className="act-title">
-          <span>{e.merchant.legalName}</span> — {e.title}
+          {showMerchant ? (
+            <>
+              <span>{e.merchant.legalName}</span> — {e.title}
+            </>
+          ) : (
+            e.title
+          )}
         </div>
         <div className="act-detail">{detail}</div>
         <div className="act-meta">

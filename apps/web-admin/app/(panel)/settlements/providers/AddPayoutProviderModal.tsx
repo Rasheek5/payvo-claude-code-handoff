@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { PAYOUT_ADAPTERS, PAYOUT_ADAPTER_INFO, type Currency, type PaymentMode, type PayoutAdapterId, type PayoutProviderCreate, type PayoutProviderView } from '@payvo/schemas';
 import { Alert, Button, CheckboxGroup, Modal, ModalBody, PasswordField, SelectField, TextField } from '@payvo/ui';
 import { fieldErrors } from '@payvo/ui/auth';
-import { useApiAction } from '@/lib/use-api-action';
+import { useApiAction } from '@payvo/ui/views';
 
 /** Adds a payout provider. Secret fields are encrypted before they're stored and can't be viewed again. */
 export function AddPayoutProviderModal({ onClose, onSaved }: { onClose: () => void; onSaved: (name: string) => void }) {

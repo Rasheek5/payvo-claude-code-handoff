@@ -118,7 +118,10 @@ describe('merchant invite -> setup (pw -> 2fa -> profile -> ok)', () => {
     expect(await t.prisma.merchantUser.findUniqueOrThrow({ where: { id: inv.body.userId } })).toMatchObject({ jobTitle: 'Director', phone: null });
     const me = await t.req('GET', '/auth/merchant/me', undefined, done.cookie);
     expect(me.status).toBe(200);
-    expect(me.body.permissions).toBeUndefined();
+    // The invited user holds the merchant's locked Owner role: full access to the merchant app.
+    expect(me.body).toMatchObject({ role: { name: 'Owner', isOwner: true }, permissions: { team: 'edit', apiKeys: 'edit' }, merchant: { id: inv.body.merchantId } });
+    const roles = await t.prisma.merchantRole.findMany({ where: { merchantId: inv.body.merchantId }, orderBy: { name: 'asc' } });
+    expect(roles.map((r) => r.name)).toEqual(['Admin', 'Developer', 'Finance', 'Owner', 'Viewer']);
     // A merchant session never opens admin routes.
     expect((await t.req('GET', '/admin/audit-log', undefined, done.cookie)).status).toBe(401);
   });
