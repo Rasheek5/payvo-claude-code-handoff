@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from
 import { riskDecisionSchema, riskQueueQuerySchema, riskRuleInputSchema, type RiskDecision } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, PanelMerchant, RequireMerchantPermission, RequirePermission, type AuthContext } from '../auth/guards.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { RiskReviewsService } from './risk-reviews.service.js';
@@ -56,5 +56,30 @@ export class RiskReviewsController {
   @HttpCode(200)
   decide(@CurrentAuth() auth: AuthContext, @Param('paymentId') id: string, @Body(new ZodPipe(riskDecisionSchema)) body: RiskDecision, @Meta() meta: RequestMeta) {
     return this.reviews.decide(id, body, actorFor(auth.user), auth.user.fullName ?? auth.user.email, meta);
+  }
+}
+
+/** Merchant panel → Confirmations: the merchant's own held payments. Merchants may decline, not approve. */
+@Controller('merchant/risk-reviews')
+export class MerchantRiskReviewsController {
+  constructor(private readonly reviews: RiskReviewsService) {}
+
+  @RequireMerchantPermission('confirmations', 'view')
+  @Get()
+  queue(@PanelMerchant() merchantId: string, @Query(new ZodPipe(riskQueueQuerySchema)) q: z.output<typeof riskQueueQuerySchema>) {
+    return this.reviews.queue(q.filter, merchantId);
+  }
+
+  @RequireMerchantPermission('confirmations', 'edit')
+  @Post(':paymentId')
+  @HttpCode(200)
+  decide(
+    @CurrentAuth() auth: AuthContext,
+    @PanelMerchant() merchantId: string,
+    @Param('paymentId') id: string,
+    @Body(new ZodPipe(riskDecisionSchema)) body: RiskDecision,
+    @Meta() meta: RequestMeta,
+  ) {
+    return this.reviews.decide(id, body, actorFor(auth.user), auth.user.fullName ?? auth.user.email, meta, merchantId);
   }
 }

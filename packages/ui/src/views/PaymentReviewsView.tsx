@@ -1,28 +1,26 @@
 'use client';
 import Link from 'next/link';
-import { riskColour, useApiAction } from '@payvo/ui/views';
-import { useState, type FormEvent } from 'react';
+import { useState, type ComponentType, type FormEvent } from 'react';
 import {
   COUNTRY_FLAGS,
   HIGH_RISK_SCORE,
   PAYMENT_METHOD_INFO,
+  formatMoney,
   type AdminPaymentView,
   type RiskDecision,
   type RiskQueue,
   type RiskQueueFilter,
 } from '@payvo/schemas';
-import {
-  Alert,
-  Button,
-  Modal,
-  ModalBody,
-  TextAreaField,
-  Toast,
-  formatRelative,
-  useToast,
-} from '@payvo/ui';
-import { PaymentModal } from '@/components/PaymentModal';
-import { formatMoney } from '@/lib/payments-format';
+import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
+import { TextAreaField } from '../components/Field';
+import { formatRelative } from '../components/format';
+import { useToast } from '../components/hooks';
+import { Modal, ModalBody } from '../components/Modal';
+import { Toast } from '../components/Toast';
+import { apiPath, type Audience } from './audience';
+import { riskColour } from './insights-format';
+import { useApiAction } from './use-api-action';
 
 const FILTERS: { value: RiskQueueFilter; label: string }[] = [
   { value: 'pending', label: 'Pending' },
@@ -33,20 +31,33 @@ const FILTERS: { value: RiskQueueFilter; label: string }[] = [
 
 type Decision = RiskDecision['decision'];
 
+/** Where each filter lives: a tab of admin Confirmations, the whole merchant Confirmations page. */
+const hrefFor = (audience: Audience, f: RiskQueueFilter) => {
+  const base = audience === 'admin' ? '/confirmations?tab=payments' : '/confirmations';
+  if (f === 'pending') return base;
+  return `${base}${base.includes('?') ? '&' : '?'}filter=${f}`;
+};
+
 /**
- * Confirmations → Payments (payvo-admin-v3 #panel-confirmations conf-cards). Payments a risk
- * rule held before reaching a vendor (owner decision 2026-12-13): approving sends the payment
- * on to its vendor, declining fails it.
+ * Held payments (payvo-admin-v3 #panel-confirmations conf-cards): payments a risk rule held
+ * before reaching a vendor (owner decision 2026-12-13). Approving sends the payment on to its
+ * vendor, declining fails it. Staff see every merchant's and decide both ways; a merchant sees
+ * its own and may only decline (the API enforces this). `PaymentDetail` adds a Review button.
  */
-export function PaymentReviews({
+export function PaymentReviewsView({
+  audience,
   queue,
   filter,
   editable,
+  PaymentDetail,
 }: {
+  audience: Audience;
   queue: RiskQueue;
   filter: RiskQueueFilter;
   editable: boolean;
+  PaymentDetail?: ComponentType<{ payment: AdminPaymentView; onClose: () => void }>;
 }) {
+  const admin = audience === 'admin';
   const [deciding, setDeciding] = useState<{ payment: AdminPaymentView; decision: Decision } | null>(
     null,
   );
@@ -78,7 +89,7 @@ export function PaymentReviews({
         {FILTERS.map((f) => (
           <Link
             key={f.value}
-            href={`/confirmations?tab=payments${f.value === 'pending' ? '' : `&filter=${f.value}`}`}
+            href={hrefFor(audience, f.value)}
             className={`fbtn${f.value === filter ? ' active' : ''}`}
             aria-current={f.value === filter ? 'true' : undefined}
           >
@@ -100,15 +111,17 @@ export function PaymentReviews({
           <ReviewCard
             key={p.id}
             payment={p}
+            admin={admin}
             editable={editable && p.risk?.review?.status === 'pending'}
             onDecide={(decision) => setDeciding({ payment: p, decision })}
-            onView={() => setViewing(p)}
+            onView={PaymentDetail && (() => setViewing(p))}
           />
         ))
       )}
 
       {deciding && (
         <DecisionModal
+          audience={audience}
           payment={deciding.payment}
           decision={deciding.decision}
           onClose={() => setDeciding(null)}
@@ -118,7 +131,7 @@ export function PaymentReviews({
           }}
         />
       )}
-      {viewing && <PaymentModal payment={viewing} onClose={() => setViewing(null)} />}
+      {viewing && PaymentDetail && <PaymentDetail payment={viewing} onClose={() => setViewing(null)} />}
       <Toast message={toast} />
     </>
   );
@@ -126,14 +139,16 @@ export function PaymentReviews({
 
 function ReviewCard({
   payment: p,
+  admin,
   editable,
   onDecide,
   onView,
 }: {
   payment: AdminPaymentView;
+  admin: boolean;
   editable: boolean;
   onDecide: (d: Decision) => void;
-  onView: () => void;
+  onView?: () => void;
 }) {
   const risk = p.risk!;
   const high = risk.score >= HIGH_RISK_SCORE;
@@ -154,7 +169,7 @@ function ReviewCard({
       </div>
       <div className="conf-meta">
         <div className="conf-merch">
-          {p.merchant.legalName}
+          {admin ? p.merchant.legalName : p.reference}
           {high && (
             <span className="badge b-red" style={{ fontSize: 10 }}>
               High Risk
@@ -187,10 +202,12 @@ function ReviewCard({
             ✕ Decline
           </Button>
         )}
-        <Button size="sm" variant="default" onClick={onView}>
-          🔍 Review
-        </Button>
-        {editable && (
+        {onView && (
+          <Button size="sm" variant="default" onClick={onView}>
+            🔍 Review
+          </Button>
+        )}
+        {editable && admin && (
           <Button size="sm" variant="success-soft" onClick={() => onDecide('approve')}>
             ✓ Approve
           </Button>
@@ -201,11 +218,13 @@ function ReviewCard({
 }
 
 function DecisionModal({
+  audience,
   payment: p,
   decision,
   onClose,
   onDone,
 }: {
+  audience: Audience;
   payment: AdminPaymentView;
   decision: Decision;
   onClose: () => void;
@@ -224,7 +243,7 @@ function DecisionModal({
     const body: RiskDecision = { decision, ...(note.trim() ? { note } : {}) };
     const res = await run<AdminPaymentView>(
       'POST',
-      `/admin/risk-reviews/${encodeURIComponent(p.id)}`,
+      apiPath(audience, `/risk-reviews/${encodeURIComponent(p.id)}`),
       body,
     );
     setBusy(false);
@@ -256,7 +275,9 @@ function DecisionModal({
           <div className="modal-note">
             {approve
               ? 'The payment goes to its vendor now and the customer can complete it.'
-              : 'The payment fails with “This payment was declined.” The merchant gets a payment.failed webhook.'}
+              : audience === 'admin'
+                ? 'The payment fails with “This payment was declined.” The merchant gets a payment.failed webhook.'
+                : 'The payment fails with “This payment was declined.” You get a payment.failed webhook.'}
           </div>
           {error && <Alert tone="err">{error}</Alert>}
         </ModalBody>

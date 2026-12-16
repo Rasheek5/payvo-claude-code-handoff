@@ -29,7 +29,7 @@ export const NAV: NavGroup[] = [
   {
     label: 'Management',
     items: [
-      { module: 'confirmations', href: '/confirmations', icon: '✓', soon: true },
+      { module: 'confirmations', href: '/confirmations', icon: '✓' },
       { module: 'refunds', href: '/refunds', icon: '↩' },
       { module: 'settlements', href: '/settlements', icon: '⇄' },
       { module: 'mandates', href: '/mandates', icon: '▣' },

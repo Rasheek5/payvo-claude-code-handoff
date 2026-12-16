@@ -22,7 +22,7 @@ async function seed(merchantId: string, tag: string, amount: number) {
     data: { ...own, id: `pay_${tag}`, amount, country: 'SG', method: 'cards', status: 'succeeded', reference: `order-${tag}`, idempotencyKey: tag, requestHash: 'x', succeededAt: now, customerEmail: `buyer@${tag}.sg` },
   });
   await t.prisma.payment.create({
-    data: { ...own, id: `pay_${tag}_held`, amount: 999, country: 'SG', method: 'cards', status: 'in_review', reviewStatus: 'pending', reference: `held-${tag}`, idempotencyKey: `${tag}-held`, requestHash: 'x' },
+    data: { ...own, id: `pay_${tag}_held`, amount: 999, country: 'SG', method: 'cards', status: 'in_review', reviewStatus: 'pending', riskScore: 72, riskAction: 'review', reference: `held-${tag}`, idempotencyKey: `${tag}-held`, requestHash: 'x' },
   });
   await t.prisma.refund.create({ data: { ...own, id: `rf_${tag}`, paymentId: payment.id, amount: 100, reason: 'requested_by_customer', createdByAdminId: (await t.prisma.adminUser.findFirstOrThrow()).id } });
   await t.prisma.mandate.create({
@@ -216,5 +216,36 @@ describe('merchant panel access', () => {
     expect((await t.req('GET', '/merchant/refunds', undefined, root)).status).toBe(401);
     expect((await t.req('GET', '/admin/refunds', undefined, owner)).status).toBe(401);
     expect((await t.req('GET', '/merchant/refunds')).status).toBe(401);
+  });
+});
+
+describe('confirmations (held payments)', () => {
+  it('shows only the merchant’s held payments; merchants decline but don’t approve', async () => {
+    const queue = (await t.req('GET', `/merchant/risk-reviews?merchantId=${ids.other}`, undefined, owner)).body;
+    expect(queue.data.map((p: { id: string }) => p.id)).toEqual(['pay_lumen_held']);
+    expect(queue.stats.pending).toBe(1);
+
+    const approve = await t.req('POST', '/merchant/risk-reviews/pay_lumen_held', { decision: 'approve' }, owner);
+    expect(approve.status).toBe(403);
+    expect((await t.req('POST', '/merchant/risk-reviews/pay_other_held', { decision: 'decline' }, owner)).status).toBe(404);
+    expect((await t.req('POST', '/merchant/risk-reviews/pay_lumen_held', { decision: 'decline' }, viewer)).status).toBe(403);
+
+    const declined = await t.req('POST', '/merchant/risk-reviews/pay_lumen_held', { decision: 'decline', note: 'Not our customer' }, owner);
+    expect(declined.status).toBe(200);
+    expect(declined.body.status).toBe('failed');
+    expect(await t.prisma.auditLog.count({ where: { action: 'payment.review_declined', entityId: 'pay_lumen_held', merchantId: ids.lumen } })).toBe(1);
+  });
+
+  it('decisions by Payvo staff show as Payvo support, without the internal note', async () => {
+    const { accountId } = await t.prisma.payment.findUniqueOrThrow({ where: { id: 'pay_lumen' } });
+    await t.prisma.payment.create({
+      data: { id: 'pay_lumen_held2', merchantId: ids.lumen, accountId, mode: 'test', currency: 'SGD', amount: 500, country: 'SG', method: 'cards', status: 'in_review', reviewStatus: 'pending', riskScore: 72, riskAction: 'review', reference: 'held-2', idempotencyKey: 'held-2', requestHash: 'x', createdAt: t.clock.now() },
+    });
+    expect((await t.req('POST', '/admin/risk-reviews/pay_lumen_held2', { decision: 'decline', note: 'Internal: card testing ring' }, root)).status).toBe(200);
+    const declined = (await t.req('GET', '/merchant/risk-reviews?filter=declined', undefined, owner)).body.data as { id: string; risk: { review: { by: string; note: string | null } } }[];
+    const staff = declined.find((p) => p.id === 'pay_lumen_held2')!;
+    expect(staff.risk.review).toMatchObject({ by: 'Payvo support', note: null });
+    const own = declined.find((p) => p.id === 'pay_lumen_held')!;
+    expect(own.risk.review).toMatchObject({ by: 'Wei Lim', note: 'Not our customer' });
   });
 });

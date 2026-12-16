@@ -12,7 +12,7 @@ import { NoAccess } from '@/components/States';
 import { serverGet } from '@/lib/server-api';
 import { canEdit, canView, requireSession } from '@/lib/session';
 import { ApplicationCard } from './ApplicationCard';
-import { PaymentReviews } from './PaymentReviews';
+import { AdminPaymentReviews } from './AdminPaymentReviews';
 
 export const metadata: Metadata = { title: 'Confirmations' };
 
@@ -126,5 +126,5 @@ async function Payments({ filter: raw, editable }: { filter?: string; editable: 
     filter: riskQueueQuerySchema.shape.filter.safeParse(raw).data,
   });
   const queue = await serverGet<RiskQueue>(`/admin/risk-reviews?filter=${filter}`);
-  return <PaymentReviews queue={queue} filter={filter} editable={editable} />;
+  return <AdminPaymentReviews queue={queue} filter={filter} editable={editable} />;
 }
