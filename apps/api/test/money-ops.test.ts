@@ -234,6 +234,47 @@ describe('mandates', () => {
     expect((await api('GET', `/v1/mandates/${stale.id}`)).body).toMatchObject({ status: 'failed', failure: { code: 'authorisation_expired' } });
     t.clock.advance(-7 * DAY);
   });
+  it('runs NACH through Razorpay e-mandates: registration link, bank approval in the background, recurring charges', async () => {
+    const rzp = (await t.req('POST', '/admin/vendors', { name: 'Razorpay', slug: 'razorpay', adapter: 'razorpay', countries: ['IN'], methods: ['nach'] }, root)).body.id;
+    await t.req('POST', `/admin/vendors/${rzp}/credentials`, { label: 'test', type: 'test', keyId: 'rzp_test_1', secret: 'rzp_secret_1234' }, root);
+    await t.req('PUT', `/admin/vendors/${rzp}/fees`, { fees: [{ method: 'nach', currency: 'INR', percent: '0', fixed: '5' }] }, root);
+    await t.req('PATCH', `/admin/vendors/${rzp}`, { status: 'ACTIVE' }, root);
+    await t.req('PUT', '/admin/payment-methods', { country: 'IN', method: 'nach', enabled: true }, root);
+    await t.req('POST', '/admin/routing/rules', { country: 'IN', method: 'nach', currency: 'INR', primaryVendorId: rzp }, root);
+
+    let token = 'initiated';
+    t.vendorHttp.respond = (req) => {
+      const path = new URL(req.url).pathname;
+      const json = (body: object) => ({ status: 200, body: JSON.stringify(body) });
+      if (path === '/v1/subscription_registration/auth_links') return json({ id: 'inv_nach', short_url: 'https://rzp.io/i/nach' });
+      if (path === '/v1/invoices/inv_nach') return json({ id: 'inv_nach', status: 'paid', payment_id: 'pay_auth', short_url: 'https://rzp.io/i/nach' });
+      if (path === '/v1/payments/pay_auth') return json({ customer_id: 'cust_1', token_id: 'token_1' });
+      if (path === '/v1/customers/cust_1/tokens/token_1') return json({ recurring_details: { status: token } });
+      if (path === '/v1/customers/cust_1') return json({ email: 'asha@home.in', contact: '+919000000000' });
+      if (path === '/v1/orders') return json({ id: 'order_nach_1' });
+      if (path === '/v1/payments/create/recurring') return json({ razorpay_payment_id: 'pay_rec_1' });
+      return json({});
+    };
+    const created = await api('POST', '/v1/mandates', { method: 'nach', currency: 'INR', maxAmount: 500_000, frequency: 'monthly', reference: 'gym-12', customerEmail: 'asha@home.in' }, 'mandate-nach');
+    expect(created.body).toMatchObject({ status: 'pending', method: 'nach' });
+    const id = created.body.id as string;
+    const go = await t.req('POST', `/mandates/${id}/authorise`, { bank: 'hdfc' });
+    expect(go.body.action).toEqual({ type: 'redirect', url: 'https://rzp.io/i/nach' });
+
+    // The bank is still deciding: nothing changes. Once it confirms, the background check activates the mandate.
+    t.clock.advance(11 * 60);
+    await t.mandates.syncPending();
+    expect((await api('GET', `/v1/mandates/${id}`)).body.status).toBe('pending');
+    token = 'confirmed';
+    t.clock.advance(11 * 60);
+    await t.mandates.syncPending();
+    expect((await api('GET', `/v1/mandates/${id}`)).body.status).toBe('active');
+
+    const charge = await api('POST', '/v1/payments', { amount: 99_900, currency: 'INR', country: 'IN', method: 'nach', reference: 'gym-12-jan', mandateId: id }, 'charge-nach');
+    expect(charge.body).toMatchObject({ status: 'processing', processor: 'razorpay' });
+    expect((await payment(charge.body.id)).vendorReference).toBe('order_nach_1');
+    t.vendorHttp.respond = () => ({ status: 200, body: '{}' });
+  });
 });
 
 describe('settlements', () => {
@@ -308,7 +349,7 @@ describe('settlements', () => {
 describe('dashboard, live activity, analytics, reports', () => {
   it('dashboard and analytics report SGD figures', async () => {
     const d = (await t.req('GET', '/admin/insights/dashboard?mode=test', undefined, support)).body;
-    expect(d).toMatchObject({ mode: 'test', currency: 'SGD', currencies: ['SGD'] });
+    expect(d).toMatchObject({ mode: 'test', currency: 'SGD', currencies: expect.arrayContaining(['SGD']) });
     expect(d.volume7d).toHaveLength(7);
     expect(d.vendorHealth.map((v: { name: string }) => v.name)).toContain('Test Processor');
     expect(d.byCountry[0]).toMatchObject({ country: 'SG', currency: 'SGD', sharePct: 100 });

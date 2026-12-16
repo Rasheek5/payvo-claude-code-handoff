@@ -184,9 +184,68 @@ describe('refunds via adapters', () => {
 
   it('vendors without mandates step aside for routing', async () => {
     const http = new StubHttp(ok);
-    expect(await new RazorpayAdapter(http).createMandate()).toMatchObject({ kind: 'retryable_error' });
     expect(await new StripeAdapter(http).createMandate()).toMatchObject({ kind: 'retryable_error' });
     expect(http.last).toBeUndefined();
+  });
+});
+
+describe('Razorpay NACH e-mandates', () => {
+  const cred = { type: 'test' as const, keyId: 'rzp_test_1', secret: 's3cret' };
+  const mandate = { mandateId: 'mdt_1', method: 'nach' as const, currency: 'INR' as const, maxAmount: 500_000, frequency: 'monthly', reference: 'PLAN-1', customerEmail: 'a@b.in', customerName: 'Asha', validUntil: '2027-12-31' };
+  /** Razorpay as seen by the adapter: a registration link authorised by pay_auth, token confirmed. */
+  const razorpay = (tokenStatus = 'confirmed', invoice: object = { id: 'inv_1', status: 'paid', payment_id: 'pay_auth', short_url: 'https://rzp.io/i/abc' }) =>
+    new StubHttp(async (req) => {
+      const path = new URL(req.url).pathname;
+      const body = (json: object, status = 200) => ({ status, body: JSON.stringify(json) });
+      if (path === '/v1/subscription_registration/auth_links') return body({ id: 'inv_1', short_url: 'https://rzp.io/i/abc' });
+      if (path === '/v1/invoices/inv_1') return body(invoice);
+      if (path === '/v1/payments/pay_auth') return body({ id: 'pay_auth', customer_id: 'cust_1', token_id: 'token_1' });
+      if (path === '/v1/customers/cust_1/tokens/token_1') return body(req.method === 'DELETE' ? { deleted: true } : { id: 'token_1', recurring_details: { status: tokenStatus } });
+      if (path === '/v1/customers/cust_1') return body({ id: 'cust_1', email: 'a@b.in', contact: '+919000000000' });
+      if (path === '/v1/orders') return body({ id: 'order_9' });
+      if (path === '/v1/payments/create/recurring') return body({ razorpay_payment_id: 'pay_9', razorpay_order_id: 'order_9' });
+      return body({}, 404);
+    });
+
+  it('registers a mandate as a registration link and redirects the customer to it', async () => {
+    const http = razorpay();
+    const a = new RazorpayAdapter(http);
+    expect(await a.createMandate(cred, mandate)).toMatchObject({ kind: 'created', vendorReference: 'inv_1' });
+    expect(JSON.parse(http.requests[0]!.body!)).toMatchObject({
+      type: 'link',
+      amount: 0,
+      currency: 'INR',
+      receipt: 'mdt_1',
+      subscription_registration: { method: 'emandate', max_amount: 500_000, frequency: 'monthly', expire_at: 1830297599 },
+    });
+    expect(await a.mandateAction(cred, { vendorReference: 'inv_1' })).toEqual({ ok: true, action: { type: 'redirect', url: 'https://rzp.io/i/abc' } });
+    expect(await a.createMandate(cred, { ...mandate, method: 'egiro', currency: 'SGD' })).toMatchObject({ kind: 'retryable_error' });
+  });
+
+  it('reads the mandate state from the recurring token', async () => {
+    expect(await new RazorpayAdapter(razorpay('confirmed')).getMandateStatus(cred, 'inv_1')).toEqual({ ok: true, status: 'active', failure: null });
+    expect(await new RazorpayAdapter(razorpay('initiated')).getMandateStatus(cred, 'inv_1')).toEqual({ ok: true, status: null, failure: null });
+    expect(await new RazorpayAdapter(razorpay('rejected')).getMandateStatus(cred, 'inv_1')).toMatchObject({ ok: true, status: 'failed' });
+    const unpaid = razorpay('confirmed', { id: 'inv_1', status: 'issued' });
+    expect(await new RazorpayAdapter(unpaid).getMandateStatus(cred, 'inv_1')).toEqual({ ok: true, status: null, failure: null });
+    const expired = razorpay('confirmed', { id: 'inv_1', status: 'expired' });
+    expect(await new RazorpayAdapter(expired).getMandateStatus(cred, 'inv_1')).toMatchObject({ ok: true, status: 'failed', failure: { code: 'authorisation_expired' } });
+  });
+
+  it('charges with an auto-captured order and a recurring payment on the token', async () => {
+    const http = razorpay();
+    const r = await new RazorpayAdapter(http).createPayment(cred, { paymentId: 'pay_x', amount: 29_900, currency: 'INR', method: 'nach', reference: 'PLAN-1-JAN', description: null, customerEmail: null, mandateReference: 'inv_1' });
+    expect(r).toMatchObject({ kind: 'created', vendorReference: 'order_9', status: 'processing' });
+    const order = http.requests.find((q) => q.url.endsWith('/v1/orders'))!;
+    expect(JSON.parse(order.body!)).toMatchObject({ amount: 29_900, currency: 'INR', payment_capture: true });
+    const charge = http.requests.find((q) => q.url.endsWith('/v1/payments/create/recurring'))!;
+    expect(JSON.parse(charge.body!)).toMatchObject({ email: 'a@b.in', contact: '+919000000000', order_id: 'order_9', customer_id: 'cust_1', token: 'token_1', recurring: true });
+  });
+
+  it('cancels by deleting the token', async () => {
+    const http = razorpay();
+    expect(await new RazorpayAdapter(http).cancelMandate(cred, 'inv_1')).toEqual({ ok: true, error: null });
+    expect(http.last).toMatchObject({ method: 'DELETE', url: 'https://api.razorpay.com/v1/customers/cust_1/tokens/token_1' });
   });
 });
 

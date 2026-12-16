@@ -9,7 +9,7 @@ import { WebhooksModule } from '../webhooks/webhooks.module.js';
 import { AdminMandatesController, HostedMandatesController, PublicMandatesController } from './mandates.controller.js';
 import { MandatesService } from './mandates.service.js';
 
-/** Fails mandates nobody authorised in time and expires ones past their end date. */
+/** Fails mandates nobody authorised in time, expires ones past their end date, and re-checks ones waiting at the bank. */
 @Injectable()
 export class MandatesWorker implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly poller: Poller;
@@ -18,7 +18,11 @@ export class MandatesWorker implements OnApplicationBootstrap, OnApplicationShut
     mandates: MandatesService,
     @Inject(ENV) private readonly env: Env,
   ) {
-    this.poller = new Poller(MandatesWorker.name, env.MONEY_JOBS_POLL_MS, () => mandates.expireDue());
+    this.poller = new Poller(MandatesWorker.name, env.MONEY_JOBS_POLL_MS, async () => {
+      const moreToExpire = await mandates.expireDue();
+      const moreToSync = await mandates.syncPending();
+      return moreToExpire || moreToSync;
+    });
   }
 
   onApplicationBootstrap() {

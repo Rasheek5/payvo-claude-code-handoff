@@ -55,6 +55,9 @@ const EVENT_FOR: Partial<Record<MandateStatus, WebhookEventType>> = {
 };
 const ADMIN_LIST_LIMIT = 200;
 const EXPIRY_BATCH = 100;
+/** Mandates waiting at the bank are re-checked at most this often, a batch at a time. */
+const SYNC_INTERVAL_MS = 10 * 60_000;
+const SYNC_BATCH = 25;
 
 /**
  * eGIRO / NACH direct debit mandates (Phase 8). Created through the merchant API with a
@@ -233,15 +236,7 @@ export class MandatesService {
 
   /** Back from the bank: ask the processor whether the customer authorised. */
   async sync(id: string): Promise<PublicMandateView> {
-    const m = await this.find(id);
-    if (m.status === 'pending' && m.bank) {
-      const vendor = await this.vendorFor(m);
-      const r = vendor ? await vendor.adapter.getMandateStatus(vendor.cred, m.vendorReference!) : null;
-      if (r?.ok && r.status && r.status !== 'pending') {
-        const failure = r.status === 'failed' ? { failureCode: r.failure?.code ?? 'authorisation_failed', failureMessage: r.failure?.message ?? 'The mandate was not authorised.' } : {};
-        await this.prisma.$transaction((tx) => this.move(tx, m, r.status as MandateStatus, r.status === 'active' ? { activatedAt: this.clock.now() } : failure));
-      }
-    }
+    await this.syncWithProcessor(await this.find(id));
     return this.publicView(id);
   }
 
@@ -259,7 +254,42 @@ export class MandatesService {
     return due.length === EXPIRY_BATCH;
   }
 
+  /**
+   * Bank approval of a real e-mandate (NACH) can take days and the customer may never come back
+   * to the hosted page, so mandates the customer sent to their bank are re-checked in the
+   * background. Returns true if a batch was full.
+   */
+  async syncPending(): Promise<boolean> {
+    const now = this.clock.now();
+    const due = await this.prisma.mandate.findMany({
+      where: {
+        status: 'pending',
+        bank: { not: null },
+        vendor: { adapter: { not: 'simulator' } },
+        OR: [{ bankCheckedAt: null }, { bankCheckedAt: { lt: new Date(now.getTime() - SYNC_INTERVAL_MS) } }],
+      },
+      include: MANDATE_INCLUDE,
+      orderBy: { bankCheckedAt: { sort: 'asc', nulls: 'first' } },
+      take: SYNC_BATCH,
+    });
+    for (const m of due) {
+      await this.prisma.mandate.update({ where: { id: m.id }, data: { bankCheckedAt: now } });
+      await this.syncWithProcessor(m);
+    }
+    return due.length === SYNC_BATCH;
+  }
+
   // ── internals ──
+
+  /** Applies the processor's view of a pending mandate the customer took to their bank. */
+  private async syncWithProcessor(m: MandateRow): Promise<void> {
+    if (m.status !== 'pending' || !m.bank) return;
+    const vendor = await this.vendorFor(m);
+    const r = vendor ? await vendor.adapter.getMandateStatus(vendor.cred, m.vendorReference!) : null;
+    if (!r?.ok || !r.status || r.status === 'pending') return;
+    const failure = r.status === 'failed' ? { failureCode: r.failure?.code ?? 'authorisation_failed', failureMessage: r.failure?.message ?? 'The mandate was not authorised.' } : {};
+    await this.prisma.$transaction((tx) => this.move(tx, m, r.status as MandateStatus, r.status === 'active' ? { activatedAt: this.clock.now() } : failure));
+  }
 
   /** Registers the mandate with the first processor (routing order) that accepts it, or fails it. */
   private async register(id: string, candidates: { vendorId: string }[]) {
