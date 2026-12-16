@@ -18,18 +18,14 @@ import {
   type RiskRuleInput,
   type RiskRuleView,
 } from '@payvo/schemas';
-import {
-  Alert,
-  Button,
-  CheckboxGroup,
-  Modal,
-  ModalBody,
-  SelectField,
-  TextField,
-} from '@payvo/ui';
-import { fieldErrors } from '@payvo/ui/auth';
-import { useApiAction } from '@payvo/ui/views';
-import { parseAmount, toInput } from '@/lib/billing-format';
+import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
+import { CheckboxGroup } from '../components/CheckboxGroup';
+import { SelectField, TextField } from '../components/Field';
+import { Modal, ModalBody } from '../components/Modal';
+import { fieldErrors } from '../auth/api';
+import { useApiAction } from './use-api-action';
+import { parseAmount, toInput } from '../components/format';
 
 const TYPES = Object.keys(RISK_CONDITION_LABELS) as RiskConditionType[];
 const COUNTRIES = Object.keys(COUNTRY_NAMES) as Country[];
@@ -95,10 +91,12 @@ function toCondition(d: Draft): RiskCondition {
 
 /** Add or edit a rule: name, action, score and up to six conditions (each type once). */
 export function RuleModal({
+  endpoint,
   rule,
   onClose,
   onDone,
 }: {
+  endpoint: string;
   rule: RiskRuleView | null;
   onClose: () => void;
   onDone: (name: string) => void;
@@ -129,8 +127,8 @@ export function RuleModal({
       active: rule?.active ?? true,
     };
     const res = rule
-      ? await run('PUT', `/admin/risk-rules/${rule.id}`, body)
-      : await run('POST', '/admin/risk-rules', body);
+      ? await run('PUT', `${endpoint}/${rule.id}`, body)
+      : await run('POST', endpoint, body);
     setBusy(false);
     if (res.ok) return onDone(name.trim());
     if (res.error.code === 'VALIDATION_FAILED') setErrors(fieldErrors(res.error));

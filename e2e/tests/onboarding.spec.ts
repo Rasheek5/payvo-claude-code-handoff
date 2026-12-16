@@ -201,6 +201,8 @@ test('merchant onboarding -> review -> changes requested -> resubmit -> approved
   await expect(m.getByText('Your payment volume and growth.')).toBeVisible();
   await nav.getByRole('link', { name: 'Confirmations' }).click();
   await expect(m.getByText('No payments waiting for review.')).toBeVisible();
+  await m.getByRole('link', { name: 'Rules', exact: true }).click();
+  await expect(m.getByRole('cell', { name: 'No rules of your own yet.' })).toBeVisible();
   await nav.getByRole('link', { name: 'Refunds' }).click();
   await expect(m.getByRole('cell', { name: 'No refunds here.' })).toBeVisible();
   await expect(m.getByRole('columnheader', { name: 'Merchant' })).toHaveCount(0);

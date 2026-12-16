@@ -5,13 +5,34 @@ import {
   describeCondition,
   type RiskRuleView,
 } from '@payvo/schemas';
-import { Button, Card, ConfirmDialog, Toast, Toggle, formatDate, useToast } from '@payvo/ui';
-import { riskColour, useApiAction } from '@payvo/ui/views';
+import { Button } from '../components/Button';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { Card } from '../components/Page';
+import { Toast } from '../components/Toast';
+import { Toggle } from '../components/Toggle';
+import { formatDate } from '../components/format';
+import { useToast } from '../components/hooks';
+import { riskColour } from './insights-format';
+import { useApiAction } from './use-api-action';
 import { RuleModal } from './RuleModal';
 
 type Editing = { rule: RiskRuleView | null } | null;
 
-export function RiskRulesView({ rules, editable }: { rules: RiskRuleView[]; editable: boolean }) {
+/**
+ * Risk rules table with on/off, edit and delete (admin → Risk Rules for Payvo's rules; merchant →
+ * Confirmations → Rules for its own). `endpoint` is the rules collection, e.g. /merchant/risk-rules.
+ */
+export function RiskRulesView({
+  endpoint,
+  rules,
+  editable,
+  emptyText = 'No risk rules yet: every payment goes straight to its vendor.',
+}: {
+  endpoint: string;
+  rules: RiskRuleView[];
+  editable: boolean;
+  emptyText?: string;
+}) {
   const run = useApiAction();
   const [editing, setEditing] = useState<Editing>(null);
   const [deleting, setDeleting] = useState<RiskRuleView | null>(null);
@@ -19,7 +40,7 @@ export function RiskRulesView({ rules, editable }: { rules: RiskRuleView[]; edit
 
   async function setActive(rule: RiskRuleView, active: boolean) {
     const { id: _id, matches30d: _m, updatedAt: _u, ...input } = rule;
-    const res = await run('PUT', `/admin/risk-rules/${rule.id}`, { ...input, active });
+    const res = await run('PUT', `${endpoint}/${rule.id}`, { ...input, active });
     showToast(res.ok ? `${rule.name} ${active ? 'turned on' : 'turned off'}` : res.error.message);
   }
 
@@ -90,7 +111,7 @@ export function RiskRulesView({ rules, editable }: { rules: RiskRuleView[]; edit
               {rules.length === 0 && (
                 <tr>
                   <td colSpan={7} className="tbl-empty">
-                    No risk rules yet: every payment goes straight to its vendor.
+                    {emptyText}
                   </td>
                 </tr>
               )}
@@ -101,6 +122,7 @@ export function RiskRulesView({ rules, editable }: { rules: RiskRuleView[]; edit
 
       {editing && (
         <RuleModal
+          endpoint={endpoint}
           rule={editing.rule}
           onClose={() => setEditing(null)}
           onDone={(name) => {
@@ -115,7 +137,7 @@ export function RiskRulesView({ rules, editable }: { rules: RiskRuleView[]; edit
           confirmLabel="Delete Rule"
           onClose={() => setDeleting(null)}
           onConfirm={async () => {
-            const res = await run('DELETE', `/admin/risk-rules/${deleting.id}`);
+            const res = await run('DELETE', `${endpoint}/${deleting.id}`);
             if (!res.ok) return res.error.message;
             showToast(`${deleting.name} deleted`);
             setDeleting(null);

@@ -56,25 +56,42 @@ export class RiskReviewsService {
     return { stats: { pending, highRisk, approvedToday, declinedToday }, data: merchantId ? await this.asMerchantSees(merchantId, rows, views) : views };
   }
 
-  /** Staff decisions read "Payvo support", without the staff member's name or internal note. */
+  /**
+   * What a merchant sees: Payvo's rules as "Payvo risk check" (their conditions stay private), and
+   * staff decisions as "Payvo support", without the staff member's name or internal note.
+   */
   private async asMerchantSees(merchantId: string, rows: { reviewedById: string | null }[], views: AdminPaymentView[]): Promise<AdminPaymentView[]> {
-    const team = new Set((await this.prisma.merchantUser.findMany({ where: { merchantId }, select: { id: true } })).map((u) => u.id));
+    const [users, rules] = await Promise.all([
+      this.prisma.merchantUser.findMany({ where: { merchantId }, select: { id: true } }),
+      this.prisma.riskRule.findMany({ where: { merchantId }, select: { id: true } }),
+    ]);
+    const team = new Set(users.map((u) => u.id));
+    const ownRules = new Set(rules.map((r) => r.id));
     return views.map((v, i) => {
-      const review = v.risk?.review;
-      if (!review?.by || team.has(rows[i]!.reviewedById ?? '')) return v;
-      return { ...v, risk: { ...v.risk!, review: { ...review, by: 'Payvo support', note: null } } };
+      if (!v.risk) return v;
+      const review = v.risk.review;
+      const byStaff = review?.by && !team.has(rows[i]!.reviewedById ?? '');
+      return {
+        ...v,
+        risk: {
+          ...v.risk,
+          rules: v.risk.rules.map((r) => (ownRules.has(r.id) ? r : { id: 'payvo', name: 'Payvo risk check' })),
+          review: review && byStaff ? { ...review, by: 'Payvo support', note: null } : review,
+        },
+      };
     });
   }
 
   /**
-   * With `merchantId`, the merchant's own team is deciding: it may decline its held payments, but
-   * only Payvo approves them, since today every hold comes from Payvo's risk rules.
+   * With `merchantId`, the merchant's own team is deciding: it may decline any of its held
+   * payments, but approve only those its own rules alone held. Payvo's holds are Payvo's to approve.
    */
   async decide(paymentId: string, body: RiskDecision, actor: Actor, reviewerName: string, meta: RequestMeta, merchantId?: string) {
-    if (merchantId && body.decision === 'approve') {
-      throw apiError(403, 'FORBIDDEN', 'Payvo approves payments held by its risk checks. You can decline them.');
-    }
     const own = merchantId ? { merchantId } : {};
+    if (merchantId && body.decision === 'approve') {
+      const held = await this.prisma.payment.findFirst({ where: { id: paymentId, ...own }, select: { reviewByMerchant: true } });
+      if (held && !held.reviewByMerchant) throw apiError(403, 'FORBIDDEN', 'Payvo approves payments held by its risk checks. You can decline them.');
+    }
     const now = this.clock.now();
     const review = { reviewedById: actor.id ?? null, reviewedByName: reviewerName, reviewedAt: now, reviewNote: body.note ?? null };
     const payment = await this.prisma.$transaction(async (tx) => {

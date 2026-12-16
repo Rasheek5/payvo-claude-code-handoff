@@ -1,3 +1,5 @@
+import { fromMinor, toMinor, type Currency } from '@payvo/schemas';
+
 const RTF = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365 * 86400],
@@ -44,3 +46,13 @@ export const billingDate = (iso: string) =>
     year: 'numeric',
     timeZone: 'UTC',
   });
+
+/** Minor units -> input text ("399" or "12.50"); '' for none. */
+export const toInput = (minor: number | undefined, currency: Currency) =>
+  minor === undefined ? '' : fromMinor(minor, currency).replace(/\.0+$/, '');
+
+/** Input text -> minor units; null when blank, NaN when not a valid amount. */
+export function parseAmount(text: string, currency: Currency): number | null {
+  if (!text.trim()) return null;
+  return toMinor(text.replace(/,/g, ''), currency) ?? Number.NaN;
+}

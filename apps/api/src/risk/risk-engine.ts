@@ -23,13 +23,16 @@ export interface RiskOutcome {
   riskRuleIds: string[];
   riskRuleNames: string[];
   riskNewCustomer: boolean;
+  /** Held by the merchant's own rules alone, so its team may approve it. */
+  reviewByMerchant: boolean;
 }
 
 const conditionsSchema = z.array(riskConditionSchema);
 const emailDomain = (email: string) => email.slice(email.lastIndexOf('@') + 1).toLowerCase();
 
 /**
- * Evaluates active risk rules against a payment before it is stored. A rule matches when all
+ * Evaluates active risk rules (Payvo's, plus the paying merchant's own) against a payment before
+ * it is stored. A rule matches when all
  * of its conditions do; matched scores add up (capped at 100). Any matching `block` rule
  * blocks; otherwise any matching `review` rule holds the payment for review.
  *
@@ -41,7 +44,10 @@ export class RiskEngine {
   constructor(private readonly clock: Clock) {}
 
   async evaluate(db: Db, subject: RiskSubject): Promise<RiskOutcome | null> {
-    const rules = await db.riskRule.findMany({ where: { active: true }, orderBy: { createdAt: 'asc' } });
+    const rules = await db.riskRule.findMany({
+      where: { active: true, OR: [{ merchantId: null }, { merchantId: subject.merchantId }] },
+      orderBy: { createdAt: 'asc' },
+    });
     if (!rules.length) return null;
 
     const history = new CustomerHistory(db, subject, this.clock.now());
@@ -60,6 +66,7 @@ export class RiskEngine {
       riskRuleIds: matched.map((r) => r.id),
       riskRuleNames: matched.map((r) => r.name),
       riskNewCustomer: await history.isNewCustomer(),
+      reviewByMerchant: matched.every((r) => r.merchantId !== null),
     };
   }
 }

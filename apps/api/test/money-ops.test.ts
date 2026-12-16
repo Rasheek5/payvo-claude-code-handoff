@@ -119,6 +119,30 @@ describe('risk rules', () => {
     await t.req('PUT', `/admin/risk-rules/${rule.id}`, { name: rule.name, action: rule.action, score: rule.score, conditions: rule.conditions, active: false }, compliance).then((r) => expect(r.status).toBe(200));
     expect((await pay(4)).body.status).toBe('pending');
   });
+
+  it('merchants add their own rules; they approve holds only their rules made', async () => {
+    const owner = await login(t, 'merchant', 'owner@lumen.sg');
+    const rule = await t.req('POST', '/merchant/risk-rules', { name: 'Big orders', action: 'review', score: 40, conditions: [{ type: 'amount_at_least', currency: 'SGD', amount: 200_000 }] }, owner);
+    expect(rule.status).toBe(201);
+    expect((await t.req('GET', '/merchant/risk-rules', undefined, owner)).body.map((r: { name: string }) => r.name)).toEqual(['Big orders']);
+    expect((await t.req('GET', '/admin/risk-rules', undefined, compliance)).body.some((r: { id: string }) => r.id === rule.body.id)).toBe(false);
+    const payvoRule = (await t.req('GET', '/admin/risk-rules', undefined, compliance)).body[0];
+    expect((await t.req('DELETE', `/merchant/risk-rules/${payvoRule.id}`, undefined, owner)).status).toBe(404);
+
+    const pay = (amount: number, n: number) => api('POST', '/v1/payments', { amount, currency: 'SGD', country: 'SG', method: 'cards', reference: `m-${n}`, customerEmail: `m${n}@shop.sg` }, `merchant-rule-${n}`);
+    const ours = (await pay(250_000, 1)).body.id as string;
+    const both = (await pay(600_000, 2)).body.id as string;
+    const queue = (await t.req('GET', '/merchant/risk-reviews', undefined, owner)).body.data as { id: string; risk: { approvedBy: string; rules: { name: string }[] } }[];
+    expect(queue.find((p) => p.id === ours)!.risk).toMatchObject({ approvedBy: 'merchant', rules: [{ name: 'Big orders' }] });
+    // Payvo's rule names stay private.
+    expect(queue.find((p) => p.id === both)!.risk).toMatchObject({ approvedBy: 'payvo', rules: [{ name: 'Payvo risk check' }, { name: 'Big orders' }] });
+
+    expect((await t.req('POST', `/merchant/risk-reviews/${both}`, { decision: 'approve' }, owner)).status).toBe(403);
+    const approved = await t.req('POST', `/merchant/risk-reviews/${ours}`, { decision: 'approve' }, owner);
+    expect(approved.body).toMatchObject({ status: 'pending', vendor: { id: simId } });
+    expect((await t.req('POST', `/admin/risk-reviews/${both}`, { decision: 'decline' }, compliance)).status).toBe(200);
+    expect((await t.req('DELETE', `/merchant/risk-rules/${rule.body.id}`, undefined, owner)).status).toBe(204);
+  });
 });
 
 describe('refunds', () => {

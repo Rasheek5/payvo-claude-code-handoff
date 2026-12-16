@@ -24,7 +24,7 @@ import {
 } from '@payvo/ui';
 import { api, fieldErrors } from '@payvo/ui/auth';
 import { REFUND_STATUS, riskColour, useApiAction } from '@payvo/ui/views';
-import { parseAmount, toInput } from '@/lib/billing-format';
+import { parseAmount, toInput } from '@payvo/ui';
 import { PAYMENT_STATUS, formatMoney } from '@/lib/payments-format';
 
 const OUTCOME: Record<

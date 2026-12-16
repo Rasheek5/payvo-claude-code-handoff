@@ -59,7 +59,38 @@ export class RiskReviewsController {
   }
 }
 
-/** Merchant panel → Confirmations: the merchant's own held payments. Merchants may decline, not approve. */
+/** Merchant panel → Confirmations → Rules: the merchant's own risk rules, alongside Payvo's. */
+@Controller('merchant/risk-rules')
+export class MerchantRiskRulesController {
+  constructor(private readonly rules: RiskRulesService) {}
+
+  @RequireMerchantPermission('confirmations', 'view')
+  @Get()
+  list(@PanelMerchant() merchantId: string) {
+    return this.rules.list(merchantId);
+  }
+
+  @RequireMerchantPermission('confirmations', 'edit')
+  @Post()
+  create(@CurrentAuth() auth: AuthContext, @PanelMerchant() merchantId: string, @Body(new ZodPipe(riskRuleInputSchema)) body: RuleInput, @Meta() meta: RequestMeta) {
+    return this.rules.create(body, actorFor(auth.user), meta, merchantId);
+  }
+
+  @RequireMerchantPermission('confirmations', 'edit')
+  @Put(':id')
+  update(@CurrentAuth() auth: AuthContext, @PanelMerchant() merchantId: string, @Param('id') id: string, @Body(new ZodPipe(riskRuleInputSchema)) body: RuleInput, @Meta() meta: RequestMeta) {
+    return this.rules.update(id, body, actorFor(auth.user), meta, merchantId);
+  }
+
+  @RequireMerchantPermission('confirmations', 'edit')
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@CurrentAuth() auth: AuthContext, @PanelMerchant() merchantId: string, @Param('id') id: string, @Meta() meta: RequestMeta) {
+    return this.rules.remove(id, actorFor(auth.user), meta, merchantId);
+  }
+}
+
+/** Merchant panel → Confirmations: the merchant's own held payments. It approves those only its own rules held. */
 @Controller('merchant/risk-reviews')
 export class MerchantRiskReviewsController {
   constructor(private readonly reviews: RiskReviewsService) {}

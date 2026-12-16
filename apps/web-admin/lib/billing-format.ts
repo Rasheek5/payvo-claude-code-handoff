@@ -1,7 +1,5 @@
 import {
   COUNTRY_CURRENCY,
-  fromMinor,
-  toMinor,
   type Currency,
   type InvoiceView,
   type SubscriptionStatus,
@@ -28,12 +26,3 @@ export function invoiceBadge(i: Pick<InvoiceView, 'status' | 'overdue'>): { tone
 /** Local billing currencies, one per country (owner decision: plans are billed locally). */
 export const BILLING_CURRENCIES = [...new Set(Object.values(COUNTRY_CURRENCY))] as Currency[];
 
-/** Minor units -> input text ("399" or "12.50"); '' for none. */
-export const toInput = (minor: number | undefined, currency: Currency) =>
-  minor === undefined ? '' : fromMinor(minor, currency).replace(/\.0+$/, '');
-
-/** Input text -> minor units; null when blank, NaN when not a valid amount. */
-export function parseAmount(text: string, currency: Currency): number | null {
-  if (!text.trim()) return null;
-  return toMinor(text.replace(/,/g, ''), currency) ?? Number.NaN;
-}

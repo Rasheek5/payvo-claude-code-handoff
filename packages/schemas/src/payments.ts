@@ -162,6 +162,8 @@ export interface PaymentRiskView {
   /** No earlier successful payment from this customer email at this merchant. */
   newCustomer: boolean;
   review: { status: RiskReviewStatus; by: string | null; at: string | null; note: string | null } | null;
+  /** Who may approve a held payment: Payvo, or the merchant when only its own rules held it. */
+  approvedBy: 'payvo' | 'merchant';
 }
 
 export interface AdminPaymentDetail extends AdminPaymentView {

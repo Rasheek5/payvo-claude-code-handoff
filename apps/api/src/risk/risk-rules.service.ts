@@ -13,7 +13,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 type Input = z.output<typeof riskRuleInputSchema>;
 const conditionsSchema = z.array(riskConditionSchema);
 
-/** Admin → Risk Rules. Every change is audited with the rule before and after. */
+/**
+ * Risk rules: Payvo's own (admin → Risk Rules, `merchantId` omitted) or one merchant's (merchant
+ * panel → Confirmations → Rules). Each side only sees and changes its own. Every change is audited
+ * with the rule before and after.
+ */
 @Injectable()
 export class RiskRulesService {
   constructor(
@@ -22,39 +26,39 @@ export class RiskRulesService {
     private readonly clock: Clock,
   ) {}
 
-  async list(): Promise<RiskRuleView[]> {
-    const rules = await this.prisma.riskRule.findMany({ orderBy: [{ active: 'desc' }, { createdAt: 'asc' }] });
+  async list(merchantId: string | null = null): Promise<RiskRuleView[]> {
+    const rules = await this.prisma.riskRule.findMany({ where: { merchantId }, orderBy: [{ active: 'desc' }, { createdAt: 'asc' }] });
     const since = addDays(this.clock.now(), -30);
     const counts = await Promise.all(rules.map((r) => this.prisma.payment.count({ where: { riskRuleIds: { has: r.id }, createdAt: { gte: since } } })));
     return rules.map((r, i) => toView(r, counts[i]!));
   }
 
-  async create(input: Input, actor: Actor, meta: RequestMeta): Promise<RiskRuleView> {
+  async create(input: Input, actor: Actor, meta: RequestMeta, merchantId: string | null = null): Promise<RiskRuleView> {
     const rule = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.riskRule.create({ data: { id: publicId('rr'), ...data(input), createdById: actor.id!, updatedById: actor.id! } });
-      await this.audit.record({ actor, action: 'risk_rule.created', entityType: 'RiskRule', entityId: created.id, after: snapshot(created), meta }, tx);
+      const created = await tx.riskRule.create({ data: { id: publicId('rr'), merchantId, ...data(input), createdById: actor.id!, updatedById: actor.id! } });
+      await this.audit.record({ actor, merchantId, action: 'risk_rule.created', entityType: 'RiskRule', entityId: created.id, after: snapshot(created), meta }, tx);
       return created;
     });
     return toView(rule, 0);
   }
 
-  async update(id: string, input: Input, actor: Actor, meta: RequestMeta): Promise<RiskRuleView> {
+  async update(id: string, input: Input, actor: Actor, meta: RequestMeta, merchantId: string | null = null): Promise<RiskRuleView> {
     await this.prisma.$transaction(async (tx) => {
-      const before = await tx.riskRule.findUnique({ where: { id } });
+      const before = await tx.riskRule.findFirst({ where: { id, merchantId } });
       if (!before) throw notFound('Risk rule');
       const after = await tx.riskRule.update({ where: { id }, data: { ...data(input), updatedById: actor.id! } });
-      await this.audit.record({ actor, action: 'risk_rule.updated', entityType: 'RiskRule', entityId: id, before: snapshot(before), after: snapshot(after), meta }, tx);
+      await this.audit.record({ actor, merchantId, action: 'risk_rule.updated', entityType: 'RiskRule', entityId: id, before: snapshot(before), after: snapshot(after), meta }, tx);
     });
-    return (await this.list()).find((r) => r.id === id)!;
+    return (await this.list(merchantId)).find((r) => r.id === id)!;
   }
 
   /** Payments keep the rule's id and name from when it matched, so deleting loses no history. */
-  async remove(id: string, actor: Actor, meta: RequestMeta): Promise<void> {
+  async remove(id: string, actor: Actor, meta: RequestMeta, merchantId: string | null = null): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      const before = await tx.riskRule.findUnique({ where: { id } });
+      const before = await tx.riskRule.findFirst({ where: { id, merchantId } });
       if (!before) throw notFound('Risk rule');
       await tx.riskRule.delete({ where: { id } });
-      await this.audit.record({ actor, action: 'risk_rule.deleted', entityType: 'RiskRule', entityId: id, before: snapshot(before), meta }, tx);
+      await this.audit.record({ actor, merchantId, action: 'risk_rule.deleted', entityType: 'RiskRule', entityId: id, before: snapshot(before), meta }, tx);
     });
   }
 }

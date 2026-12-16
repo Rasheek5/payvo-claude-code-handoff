@@ -468,6 +468,8 @@ model Payment {
   /// Rule names when they matched (rules can be renamed or deleted later).
   riskRuleNames          String[]          @default([])
   riskNewCustomer        Boolean           @default(false)
+  /// Held only by the merchant's own rules: its team may approve it. Otherwise only Payvo does.
+  reviewByMerchant       Boolean           @default(false)
   reviewStatus           RiskReviewStatus?
   reviewedById           String?
   reviewedByName         String?
@@ -810,6 +812,8 @@ enum RiskReviewStatus {
 /// Matches a new payment when all `conditions` (RiskCondition[] in @payvo/schemas) match.
 model RiskRule {
   id          String     @id
+  /// Null: a Payvo rule, applied to every merchant. Set: one merchant's own rule.
+  merchantId  String?
   name        String
   action      RiskAction
   score       Int
@@ -819,6 +823,8 @@ model RiskRule {
   updatedById String
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
+
+  @@index([merchantId])
 }
 
 enum RefundStatus {

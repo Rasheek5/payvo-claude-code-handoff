@@ -4,7 +4,7 @@ import { PageHeader } from '@payvo/ui';
 import { NoAccess } from '@/components/States';
 import { serverGet } from '@/lib/server-api';
 import { canEdit, canView, requireSession } from '@/lib/session';
-import { RiskRulesView } from './RiskRulesView';
+import { RiskRulesView } from '@payvo/ui/views';
 
 export const metadata: Metadata = { title: 'Risk Rules' };
 
@@ -22,7 +22,7 @@ export default async function RiskPage() {
         title="Risk Rules"
         subtitle="Hold or block new payments that match. A payment's score is the sum of the rules it matches."
       />
-      <RiskRulesView rules={rules} editable={canEdit(me, 'risk')} />
+      <RiskRulesView endpoint="/admin/risk-rules" rules={rules} editable={canEdit(me, 'risk')} />
     </>
   );
 }

@@ -78,6 +78,7 @@ function riskView(p: PaymentRow): PaymentRiskView | null {
     review: p.reviewStatus
       ? { status: p.reviewStatus, by: p.reviewedByName, at: p.reviewedAt?.toISOString() ?? null, note: p.reviewNote }
       : null,
+    approvedBy: p.reviewByMerchant ? 'merchant' : 'payvo',
   };
 }
 

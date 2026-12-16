@@ -31,18 +31,14 @@ const FILTERS: { value: RiskQueueFilter; label: string }[] = [
 
 type Decision = RiskDecision['decision'];
 
-/** Where each filter lives: a tab of admin Confirmations, the whole merchant Confirmations page. */
-const hrefFor = (audience: Audience, f: RiskQueueFilter) => {
-  const base = audience === 'admin' ? '/confirmations?tab=payments' : '/confirmations';
-  if (f === 'pending') return base;
-  return `${base}${base.includes('?') ? '&' : '?'}filter=${f}`;
-};
+/** Each filter is a link on the Confirmations page's Payments tab, in both panels. */
+const hrefFor = (f: RiskQueueFilter) => `/confirmations?tab=payments${f === 'pending' ? '' : `&filter=${f}`}`;
 
 /**
  * Held payments (payvo-admin-v3 #panel-confirmations conf-cards): payments a risk rule held
  * before reaching a vendor (owner decision 2026-12-13). Approving sends the payment on to its
  * vendor, declining fails it. Staff see every merchant's and decide both ways; a merchant sees
- * its own and may only decline (the API enforces this). `PaymentDetail` adds a Review button.
+ * its own, declines any, and approves those only its own rules held (the API enforces this). `PaymentDetail` adds a Review button.
  */
 export function PaymentReviewsView({
   audience,
@@ -89,7 +85,7 @@ export function PaymentReviewsView({
         {FILTERS.map((f) => (
           <Link
             key={f.value}
-            href={hrefFor(audience, f.value)}
+            href={hrefFor(f.value)}
             className={`fbtn${f.value === filter ? ' active' : ''}`}
             aria-current={f.value === filter ? 'true' : undefined}
           >
@@ -207,7 +203,7 @@ function ReviewCard({
             🔍 Review
           </Button>
         )}
-        {editable && admin && (
+        {editable && (admin || risk.approvedBy === 'merchant') && (
           <Button size="sm" variant="success-soft" onClick={() => onDecide('approve')}>
             ✓ Approve
           </Button>
