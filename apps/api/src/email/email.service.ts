@@ -40,6 +40,10 @@ export class EmailService {
     );
   }
 
+  sendMemberInvite(to: string, token: string, legalName: string, invitedBy: string) {
+    return this.deliver(to, 'member-invite', t.memberInviteEmail(this.setupLink('merchant', token), legalName, invitedBy, SETUP_TOKEN_TTL_SECONDS.member / 3600));
+  }
+
   sendPasswordReset(realm: Realm, to: string, token: string) {
     return this.deliver(to, 'password-reset', t.passwordResetEmail(this.setupLink(realm, token), SETUP_TOKEN_TTL_SECONDS.reset / 60));
   }

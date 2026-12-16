@@ -44,7 +44,9 @@ export type ErrorCode =
   | 'REFUND_NOT_ALLOWED'
   | 'REFUND_TOO_LARGE'
   | 'NAME_TAKEN'
-  | 'LIMIT_REACHED';
+  | 'LIMIT_REACHED'
+  | 'LAST_OWNER'
+  | 'ROLE_IN_USE';
 
 export function apiError(
   status: number,

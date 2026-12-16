@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, MERCHANT, SUPPORT, adminSignIn, mailCount, merchantFromInvite, waitForMail } from './helpers';
+import { ADMIN, MERCHANT, SUPPORT, adminSignIn, mailCount, merchantFromInvite, otpOf, setupPathOf, typeOtp, waitForMail } from './helpers';
 
 /**
  * Phase 6: merchant onboarding (payvo-onboarding.html) -> admin review in Confirmations ->
@@ -15,7 +15,8 @@ const heading = (page: Page, name: string) => expect(page.getByRole('heading', {
 const saved = (page: Page) => expect(page.getByText('All changes saved')).toBeVisible();
 
 test('merchant onboarding -> review -> changes requested -> resubmit -> approved', async ({ page, browser }) => {
-  test.setTimeout(120_000);
+  // Onboarding, review and a walk through every merchant panel screen.
+  test.setTimeout(240_000);
 
   // Admin invites the merchant; the owner finishes account setup in their own browser.
   await adminSignIn(page);
@@ -240,6 +241,43 @@ test('merchant onboarding -> review -> changes requested -> resubmit -> approved
   await expect(m.getByRole('row', { name: /merchant\.api_key_created/ })).toContainText(OWNER);
   await expect(m.getByRole('row', { name: /merchant\.application\.approved/ })).toContainText('Payvo support');
   await expect(m.getByText('merchant.application.viewed')).toHaveCount(0);
+
+  // Team & Roles: a custom role, and a teammate who joins with it and sees only those sections.
+  await nav.getByRole('link', { name: 'Team & Roles' }).click();
+  await m.getByRole('button', { name: '+ New Role' }).click();
+  const roleModal = m.getByRole('dialog', { name: 'New role' });
+  await roleModal.getByLabel('Name').fill('Support desk');
+  await roleModal.getByRole('radiogroup', { name: 'Dashboard access' }).getByRole('radio', { name: 'View' }).click();
+  await roleModal.getByRole('radiogroup', { name: 'Refunds access' }).getByRole('radio', { name: 'Edit' }).click();
+  await roleModal.getByRole('button', { name: 'Create role' }).click();
+  await expect(m.getByRole('row', { name: /Support desk/ })).toContainText('Edit 1 · View 1');
+
+  const MATE = 'ana@lumen.sg';
+  await m.getByRole('button', { name: '+ Invite Teammate' }).click();
+  const invite = m.getByRole('dialog', { name: 'Invite teammate' });
+  await invite.getByLabel('Work email').fill(MATE);
+  await invite.getByLabel('Role').selectOption({ label: 'Support desk' });
+  await invite.getByRole('button', { name: 'Send invite' }).click();
+  await expect(m.getByRole('row', { name: new RegExp(MATE) })).toContainText('Invited');
+
+  const mateCtx = await browser.newContext();
+  const mate = await mateCtx.newPage();
+  await mate.goto(`${MERCHANT}${setupPathOf(await waitForMail(MATE, 'member-invite'))}`);
+  await expect(mate.getByText('Support desk').first()).toBeVisible();
+  await mate.getByLabel('First Name *').fill('Ana');
+  await mate.getByLabel('Last Name *').fill('Cruz');
+  await mate.getByLabel('New Password *').fill('Ana-Teammate-2026!');
+  await mate.getByLabel('Confirm Password *').fill('Ana-Teammate-2026!');
+  const sent = await mailCount(MATE);
+  await mate.getByRole('button', { name: 'Continue →' }).click();
+  await typeOtp(mate, otpOf(await waitForMail(MATE, 'otp', sent)));
+  await mate.getByRole('link', { name: 'Open Dashboard →' }).click();
+  await expect(mate.locator('.sidebar-footer .user-rl')).toHaveText('Support desk');
+  const mateNav = mate.getByRole('complementary', { name: 'Main navigation' }).getByRole('navigation');
+  await expect(mateNav.getByRole('link')).toHaveText([/Dashboard$/, /Refunds$/]);
+  await mateCtx.close();
+  await m.reload();
+  await expect(m.getByRole('row', { name: new RegExp(MATE) })).toContainText('Active');
   await merchantCtx.close();
 });
 

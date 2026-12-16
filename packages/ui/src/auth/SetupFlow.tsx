@@ -94,6 +94,22 @@ const CTX: Record<
     sucBtn: 'Start Onboarding →',
     redirClass: 'rt-merchant',
   },
+  member: {
+    chip: 'Team invitation',
+    label: 'Join your\nteam on Payvo',
+    pwEye: 'Account Setup',
+    pwTitle: 'Create your password',
+    pwSub: 'Set a strong password for your Payvo merchant account.',
+    sucTitle: "You're in!",
+    sucSub: (i) => `You have joined ${i.merchant?.legalName ?? 'the team'} as ${i.role}.`,
+    checks: [
+      { i: '✓', c: 'var(--emerald)', t: () => 'Password encrypted and stored securely' },
+      { i: '✓', c: 'var(--emerald)', t: () => 'Email verification code required at every sign-in' },
+      { i: '✓', c: 'var(--emerald)', t: (i) => `Added to the team as ${i.role}` },
+    ],
+    sucBtn: 'Open Dashboard →',
+    redirClass: 'rt-merchant',
+  },
   reset: {
     chip: 'Password reset request',
     label: 'Reset your\npassword',

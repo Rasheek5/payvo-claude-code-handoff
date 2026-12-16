@@ -4,7 +4,7 @@ import { NoAccess } from '@/components/States';
 import { serverGet } from '@/lib/server-api';
 import { canEdit, canView, requireSession } from '@/lib/session';
 import { RolesMatrix } from './RolesMatrix';
-import { TeamView } from './TeamView';
+import { AdminTeamView } from './AdminTeamView';
 
 export const metadata: Metadata = { title: 'Team & Roles' };
 
@@ -15,7 +15,7 @@ export default async function TeamPage() {
 
   return (
     <>
-      <TeamView members={members} meId={me.user.id} editable={canEdit(me, 'team')} />
+      <AdminTeamView members={members} meId={me.user.id} editable={canEdit(me, 'team')} />
       <RolesMatrix />
     </>
   );

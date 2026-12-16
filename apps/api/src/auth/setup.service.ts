@@ -17,7 +17,8 @@ import { OtpService } from './otp.service.js';
 /**
  * Token-driven set-up page (payvo-setup.html):
  *   admin invite    pw -> 2fa -> ok
- *   merchant invite pw -> 2fa -> profile -> ok
+ *   merchant invite pw -> 2fa -> profile -> ok   (a new merchant's owner)
+ *   member invite   pw -> 2fa -> ok              (a teammate joining a merchant)
  *   password reset  pw -> ok
  */
 @Injectable()
@@ -61,8 +62,8 @@ export class SetupService {
       realm: token.realm,
       email: user.email,
       fullName: user.fullName,
-      /** Admin: role label. Merchant: their role on the account. */
-      role: user.role ? ADMIN_ROLE_LABELS[user.role] : 'Account Owner',
+      /** Admin: role label. Merchant owner or teammate: their role on the account. */
+      role: user.role ? ADMIN_ROLE_LABELS[user.role] : token.type === 'member' ? user.merchantRole!.name : 'Account Owner',
       invitedBy: await this.invitedBy(token),
       merchant,
       steps: SETUP_STEPS[token.type],
@@ -124,15 +125,24 @@ export class SetupService {
       return { next: 'profile' as const };
     }
 
+    // Admin and teammate invites end here: the account is ready.
+    const realm = token.realm;
     await this.prisma.$transaction(async (tx) => {
       await this.markUsed(token, tx, { emailVerifiedAt: now });
-      await this.users.update('admin', user.id, { emailVerifiedAt: now, status: 'ACTIVE', lastLoginAt: now }, tx);
+      await this.users.update(realm, user.id, { emailVerifiedAt: now, status: 'ACTIVE', lastLoginAt: now }, tx);
       await this.audit.record(
-        { actor: actorFor(user), action: 'admin.setup_completed', entityType: 'AdminUser', entityId: user.id, after: { status: 'ACTIVE' }, meta },
+        {
+          actor: actorFor(user),
+          action: realm === 'admin' ? 'admin.setup_completed' : 'merchant_user.setup_completed',
+          entityType: realm === 'admin' ? 'AdminUser' : 'MerchantUser',
+          entityId: user.id,
+          after: { status: 'ACTIVE' },
+          meta,
+        },
         tx,
       );
     });
-    await this.sessions.start(reply, 'admin', user.id, meta);
+    await this.sessions.start(reply, realm, user.id, meta);
     return { next: 'ok' as const, user: publicUser({ ...user, status: 'ACTIVE' }) };
   }
 
@@ -166,7 +176,9 @@ export class SetupService {
   private async invitedBy(t: SetupToken): Promise<string> {
     if (t.type === 'reset') return 'Self-service reset';
     if (!t.createdById) return 'Payvo';
-    const by = await this.prisma.adminUser.findUnique({ where: { id: t.createdById }, select: { fullName: true, email: true } });
+    // Teammates are invited by someone on the merchant's team; everyone else by Payvo staff.
+    const where = { where: { id: t.createdById }, select: { fullName: true, email: true } };
+    const by = t.type === 'member' ? await this.prisma.merchantUser.findUnique(where) : await this.prisma.adminUser.findUnique(where);
     return by?.fullName ?? by?.email ?? 'Payvo';
   }
 

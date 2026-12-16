@@ -48,7 +48,7 @@ export const NAV: NavGroup[] = [
     label: 'Business',
     items: [
       { module: 'profile', href: '/profile', icon: '◫', soon: true },
-      { module: 'team', href: '/team', icon: '◎', soon: true },
+      { module: 'team', href: '/team', icon: '◎' },
       { module: 'audit', href: '/audit-log', icon: '☰' },
       { module: 'settings', href: '/settings', icon: '⚙' },
     ],

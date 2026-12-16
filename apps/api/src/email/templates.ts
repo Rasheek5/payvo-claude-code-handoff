@@ -64,6 +64,17 @@ export function merchantInviteEmail(link: string, legalName: string, hours: numb
   };
 }
 
+export function memberInviteEmail(link: string, legalName: string, invitedBy: string, hours: number): Rendered {
+  return {
+    subject: `Join ${legalName} on Payvo`,
+    text: `${invitedBy} invited you to join ${legalName} on Payvo: ${link}\nThis link expires in ${hours} hours.`,
+    html: layout(
+      `Join ${esc(legalName)} on Payvo`,
+      `<p style="font-size:14px;color:#374151">${esc(invitedBy)} invited you to join <b>${esc(legalName)}</b> on Payvo. The link expires in ${hours} hours.</p>${button(link, 'Accept invite')}`,
+    ),
+  };
+}
+
 export function passwordResetEmail(link: string, minutes: number): Rendered {
   return {
     subject: 'Reset your Payvo password',

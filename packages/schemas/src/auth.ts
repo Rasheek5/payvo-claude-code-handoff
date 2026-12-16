@@ -11,13 +11,15 @@ export const OTP_MAX_SENDS = 5;
 export const SETUP_TOKEN_TTL_SECONDS = {
   admin: 48 * 60 * 60,
   merchant: 72 * 60 * 60,
+  member: 48 * 60 * 60,
   reset: 15 * 60,
 } as const;
 
 export const realmSchema = z.enum(['admin', 'merchant']);
 export type Realm = z.infer<typeof realmSchema>;
 
-export const setupTokenTypeSchema = z.enum(['admin', 'merchant', 'reset']);
+/** admin: staff invite. merchant: a new merchant's owner. member: a teammate joining a merchant. */
+export const setupTokenTypeSchema = z.enum(['admin', 'merchant', 'member', 'reset']);
 export type SetupTokenType = z.infer<typeof setupTokenTypeSchema>;
 
 /** Setup page steps per context (payvo-setup.html). */
@@ -25,6 +27,7 @@ export type SetupStep = 'pw' | '2fa' | 'profile' | 'ok';
 export const SETUP_STEPS: Record<SetupTokenType, readonly SetupStep[]> = {
   admin: ['pw', '2fa', 'ok'],
   merchant: ['pw', '2fa', 'profile', 'ok'],
+  member: ['pw', '2fa', 'ok'],
   reset: ['pw', 'ok'],
 };
 

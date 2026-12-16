@@ -43,6 +43,7 @@ enum MerchantStatus {
 enum SetupTokenType {
   admin
   merchant
+  member
   reset
 }
 
