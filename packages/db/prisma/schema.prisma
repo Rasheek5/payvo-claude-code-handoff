@@ -214,6 +214,9 @@ model AuditLog {
   action     String // e.g. "auth.login", "admin.invite"
   entityType String?
   entityId   String?
+  /// The merchant this entry concerns, when it concerns one: it then shows in that merchant's
+  /// Audit Log. Staff-only actions (viewing an application, reading bank details) leave it null.
+  merchantId String?
   before     Json?
   after      Json?
   ip         String?
@@ -223,6 +226,7 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([actorType, actorId])
   @@index([createdAt])
+  @@index([merchantId, id])
 }
 
 /// Payvo platform API key. Only a SHA-256 of the secret is stored; it is shown once at creation.

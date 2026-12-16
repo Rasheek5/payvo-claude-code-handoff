@@ -26,8 +26,8 @@ export interface MerchantCaller extends AccountScope {
 }
 
 /**
- * Merchant API keys. Admin-issued until merchants have a dashboard. Like platform keys, only the
- * SHA-256 of the 256-bit secret is stored and the plaintext is returned once.
+ * Merchant API keys, issued by Payvo staff or by the merchant's own team. Like platform keys, only
+ * the SHA-256 of the 256-bit secret is stored and the plaintext is returned once.
  */
 @Injectable()
 export class MerchantApiKeysService {
@@ -39,13 +39,20 @@ export class MerchantApiKeysService {
     private readonly clock: Clock,
   ) {}
 
-  async list(merchantId: string): Promise<MerchantApiKeyView[]> {
+  /** `staffNames: false` (the merchant's own view) shows keys issued by staff as "Payvo support". */
+  async list(merchantId: string, { staffNames = true }: { staffNames?: boolean } = {}): Promise<MerchantApiKeyView[]> {
     await this.merchantOrThrow(merchantId);
     const keys = await this.prisma.merchantApiKey.findMany({ where: { merchantId }, include: { account: true }, orderBy: { createdAt: 'desc' } });
     const ids = [...new Set(keys.map((k) => k.createdById))];
-    const admins = await this.prisma.adminUser.findMany({ where: { id: { in: ids } }, select: { id: true, email: true } });
-    const emails = new Map(admins.map((a) => [a.id, a.email]));
-    return keys.map((k) => toView(k, k.account, emails.get(k.createdById) ?? null));
+    const [admins, users] = await Promise.all([
+      this.prisma.adminUser.findMany({ where: { id: { in: ids } }, select: { id: true, email: true } }),
+      this.prisma.merchantUser.findMany({ where: { id: { in: ids }, merchantId }, select: { id: true, email: true } }),
+    ]);
+    const creators = new Map([
+      ...admins.map((a) => [a.id, staffNames ? a.email : 'Payvo support'] as const),
+      ...users.map((u) => [u.id, u.email] as const),
+    ]);
+    return keys.map((k) => toView(k, k.account, creators.get(k.createdById) ?? null));
   }
 
   /** Live keys only for approved merchants (CLAUDE.md: billing and live traffic start after approval). */
@@ -70,7 +77,7 @@ export class MerchantApiKeysService {
         },
       });
       await this.audit.record(
-        { actor, action: 'merchant.api_key_created', entityType: ENTITY, entityId: row.id, after: { merchantId, accountId: account.id, label: input.label, mode: input.mode }, meta },
+        { actor, merchantId, action: 'merchant.api_key_created', entityType: ENTITY, entityId: row.id, after: { merchantId, accountId: account.id, label: input.label, mode: input.mode }, meta },
         tx,
       );
       return { key: toView(row, account, null), secret };
@@ -83,7 +90,7 @@ export class MerchantApiKeysService {
       if (!key) throw notFound('API key');
       if (key.revokedAt) throw apiError(409, 'INVALID_STATE', 'This key is already revoked');
       const row = await tx.merchantApiKey.update({ where: { id }, data: { revokedAt: this.clock.now(), revokedById: actor.id }, include: { account: true } });
-      await this.audit.record({ actor, action: 'merchant.api_key_revoked', entityType: ENTITY, entityId: id, after: { merchantId, label: key.label }, meta }, tx);
+      await this.audit.record({ actor, merchantId, action: 'merchant.api_key_revoked', entityType: ENTITY, entityId: id, after: { merchantId, label: key.label }, meta }, tx);
       return toView(row, row.account, null);
     });
   }

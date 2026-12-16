@@ -6,11 +6,12 @@ import {
   PAYMENT_STATUSES,
   type AdminPaymentPage,
   type AdminPaymentView,
+  type MerchantAccountOption,
 } from '@payvo/schemas';
 import { Card, formatDateTime } from '@payvo/ui';
 import { SelectNav } from '@payvo/ui/views';
 import { PAYMENT_STATUS, formatMoney } from '@/lib/payments-format';
-import type { AccountOption, PaymentFilters } from '../MerchantDetailView';
+import type { PaymentFilters } from '../MerchantDetailView';
 import { PaymentModal, type RefundAccess } from '@/components/PaymentModal';
 
 const MODES = [
@@ -30,7 +31,7 @@ export function PaymentsTab({
   merchantId: string;
   page: AdminPaymentPage;
   filters: PaymentFilters;
-  accounts: AccountOption[];
+  accounts: MerchantAccountOption[];
   refunds: RefundAccess;
 }) {
   const [open, setOpen] = useState<AdminPaymentView | null>(null);

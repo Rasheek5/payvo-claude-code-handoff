@@ -5,10 +5,10 @@ import { WebhookDispatcher } from './webhook-dispatcher.js';
 import { WebhookEndpointsService } from './webhook-endpoints.service.js';
 import { FetchWebhookHttp, WebhookHttp } from './webhook-http.js';
 import { WebhookWorker } from './webhook-worker.js';
-import { WebhooksController } from './webhooks.controller.js';
+import { MerchantWebhooksController, WebhooksController } from './webhooks.controller.js';
 
 @Module({
-  controllers: [WebhooksController],
+  controllers: [WebhooksController, MerchantWebhooksController],
   providers: [
     OutboxService,
     WebhookEndpointsService,

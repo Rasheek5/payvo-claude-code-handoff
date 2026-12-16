@@ -71,7 +71,7 @@ export class RiskReviewsService {
         await this.transitions.apply(tx, p, 'failed', { failureCode: 'risk_declined', failureMessage: 'This payment was declined after review.' });
       }
       await this.audit.record(
-        { actor, action: `payment.review_${body.decision === 'approve' ? 'approved' : 'declined'}`, entityType: 'Payment', entityId: paymentId, after: { note: body.note ?? null, riskScore: p.riskScore }, meta },
+        { actor, merchantId: p.merchantId, action: `payment.review_${body.decision === 'approve' ? 'approved' : 'declined'}`, entityType: 'Payment', entityId: paymentId, after: { note: body.note ?? null, riskScore: p.riskScore }, meta },
         tx,
       );
       return p;

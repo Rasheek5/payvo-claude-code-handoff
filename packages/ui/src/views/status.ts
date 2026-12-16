@@ -1,4 +1,4 @@
-import type { MandateStatus, RefundStatus, SettlementStatus } from '@payvo/schemas';
+import type { DeliveryStatus, MandateStatus, RefundStatus, SettlementStatus } from '@payvo/schemas';
 
 /** Status pills for money operations, shared by the admin panel and the merchant app. */
 export interface BadgeStyle {
@@ -31,4 +31,11 @@ export const MANDATE_STATUS: Record<MandateStatus, BadgeStyle> = {
 export const MERCHANT_SETTLEMENT_STATUS: Record<SettlementStatus, BadgeStyle> = {
   ...SETTLEMENT_STATUS,
   pending: { label: 'Scheduled', badge: 'b-amber' },
+};
+
+/** Outbound webhook deliveries. A pending delivery that has been tried is being retried. */
+export const DELIVERY_STATUS: Record<DeliveryStatus, BadgeStyle> = {
+  pending: { label: 'Retrying', badge: 'b-amber' },
+  delivered: { label: 'Delivered', badge: 'b-green' },
+  failed: { label: 'Failed', badge: 'b-red' },
 };

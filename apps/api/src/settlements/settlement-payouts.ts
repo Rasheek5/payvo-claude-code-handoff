@@ -50,7 +50,7 @@ export class SettlementPayouts {
         data: { status: 'processing', payoutProviderId: providerId, payoutReference: null, sentAt, sentById: actor.id ?? null, payoutCheckedAt: sentAt, failedAt: null, failureReason: null },
       });
       if (count === 0) throw apiError(409, 'INVALID_STATE', 'This settlement changed meanwhile; reload and try again');
-      await this.audit.record({ actor, action: 'settlement.sent', entityType: 'Settlement', entityId: id, before: { status: s.status }, after: { provider: provider.row.name }, meta }, tx);
+      await this.audit.record({ actor, merchantId: s.merchantId, action: 'settlement.sent', entityType: 'Settlement', entityId: id, before: { status: s.status }, after: { provider: provider.row.name }, meta }, tx);
     });
 
     const result = await this.dispatch({ ...s, sentAt }, provider);

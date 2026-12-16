@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type {
   AdminPaymentPage,
   MerchantAccountList,
+  MerchantAccountOption,
   MerchantApiKeyView,
   MerchantDetail,
   PaymentMode,
@@ -10,13 +11,12 @@ import type {
   WebhookEndpointView,
 } from '@payvo/schemas';
 import { Toast, initials, useToast } from '@payvo/ui';
+import { MerchantKeysCard, WebhookEndpointsCard } from '@payvo/ui/views';
 import { MerchantStatusPill } from '@/components/MerchantStatusPill';
 import type { RefundAccess } from '@/components/PaymentModal';
 import { AccountsTab } from './tabs/AccountsTab';
-import { ApiKeysTab } from './tabs/ApiKeysTab';
 import { OverviewTab } from './tabs/OverviewTab';
 import { PaymentsTab } from './tabs/PaymentsTab';
-import { WebhooksTab } from './tabs/WebhooksTab';
 import { MERCHANT_TABS, type MerchantTab } from './tabs';
 
 export type PaymentFilters = {
@@ -25,7 +25,6 @@ export type PaymentFilters = {
   accountId?: string;
   cursor?: string;
 };
-export type AccountOption = { id: string; name: string };
 
 /** What the server page loaded for the active tab. */
 export type TabData =
@@ -34,11 +33,11 @@ export type TabData =
       tab: 'payments';
       filters: PaymentFilters;
       page: AdminPaymentPage;
-      accounts: AccountOption[];
+      accounts: MerchantAccountOption[];
       refunds: RefundAccess;
     }
   | { tab: 'accounts'; list: MerchantAccountList; editable: boolean }
-  | { tab: 'api-keys'; keys: MerchantApiKeyView[]; accounts: AccountOption[]; editable: boolean }
+  | { tab: 'api-keys'; keys: MerchantApiKeyView[]; accounts: MerchantAccountOption[]; editable: boolean }
   | { tab: 'webhooks'; endpoints: WebhookEndpointView[]; editable: boolean };
 
 export function MerchantDetailView({
@@ -101,17 +100,21 @@ export function MerchantDetailView({
         <AccountsTab merchant={m} list={data.list} editable={data.editable} notify={showToast} />
       )}
       {data.tab === 'api-keys' && (
-        <ApiKeysTab
-          merchant={m}
+        <MerchantKeysCard
+          audience="admin"
+          endpoint={`/admin/merchants/${m.id}/api-keys`}
+          owner={m.legalName}
           keys={data.keys}
           accounts={data.accounts}
+          liveAllowed={m.status === 'APPROVED'}
           editable={data.editable}
           notify={showToast}
         />
       )}
       {data.tab === 'webhooks' && (
-        <WebhooksTab
-          merchantId={m.id}
+        <WebhookEndpointsCard
+          endpoint={`/admin/merchants/${m.id}/webhook-endpoints`}
+          deliveriesHref={`/webhooks?merchantId=${m.id}`}
           endpoints={data.endpoints}
           editable={data.editable}
           notify={showToast}

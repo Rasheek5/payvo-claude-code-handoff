@@ -8,21 +8,20 @@ import {
   type WebhookEndpointView,
   type WebhookEventType,
 } from '@payvo/schemas';
-import {
-  Alert,
-  Button,
-  Card,
-  CheckboxGroup,
-  ConfirmDialog,
-  Modal,
-  ModalBody,
-  TextField,
-  Toggle,
-  formatDate,
-} from '@payvo/ui';
-import { fieldErrors } from '@payvo/ui/auth';
-import { useApiAction } from '@payvo/ui/views';
-import { SecretModal } from '@/components/SecretModal';
+import { fieldErrors } from '../auth/api';
+import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
+import { CheckboxGroup } from '../components/CheckboxGroup';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { TextField } from '../components/Field';
+import { formatDate } from '../components/format';
+import { useToast } from '../components/hooks';
+import { Modal, ModalBody } from '../components/Modal';
+import { Card } from '../components/Page';
+import { Toast } from '../components/Toast';
+import { Toggle } from '../components/Toggle';
+import { SecretModal } from './SecretModal';
+import { useApiAction } from './use-api-action';
 
 type Dialog =
   | { kind: 'create' }
@@ -30,28 +29,37 @@ type Dialog =
   | { kind: 'delete'; endpoint: WebhookEndpointView }
   | null;
 
-/** Where Payvo sends this merchant's signed payment events. */
-export function WebhooksTab({
-  merchantId,
+/**
+ * Where Payvo sends a merchant's signed payment events: on the merchant's page for staff, and on
+ * Webhooks for the merchant's team. `endpoint` is the endpoints collection, e.g.
+ * /merchant/webhooks/endpoints; `deliveriesHref` links to the delivery log when it's elsewhere.
+ */
+export function WebhookEndpointsCard({
+  endpoint,
+  deliveriesHref,
   endpoints,
   editable,
   notify,
 }: {
-  merchantId: string;
+  endpoint: string;
+  deliveriesHref?: string;
   endpoints: WebhookEndpointView[];
   editable: boolean;
-  notify: (msg: string) => void;
+  /** Where to show outcomes; without it the card shows its own toast. */
+  notify?: (msg: string) => void;
 }) {
+  const [toast, showToast] = useToast();
+  const say = notify ?? showToast;
   const [dialog, setDialog] = useState<Dialog>(null);
   const run = useApiAction();
   const close = (kind: NonNullable<Dialog>['kind']) => () =>
     setDialog((d) => (d?.kind === kind ? null : d));
 
   async function toggle(e: WebhookEndpointView) {
-    const res = await run('PATCH', `/admin/merchants/${merchantId}/webhook-endpoints/${e.id}`, {
+    const res = await run('PATCH', `${endpoint}/${e.id}`, {
       enabled: !e.enabled,
     });
-    notify(res.ok ? `Endpoint ${e.enabled ? 'disabled' : 'enabled'}` : res.error.message);
+    say(res.ok ? `Endpoint ${e.enabled ? 'disabled' : 'enabled'}` : res.error.message);
   }
 
   return (
@@ -60,8 +68,13 @@ export function WebhooksTab({
         title="Webhook endpoints"
         subtitle={
           <>
-            Signed with <code className="mono">Payvo-Signature</code>, retried for up to 2 days. See
-            every delivery in <Link href={`/webhooks?merchantId=${merchantId}`}>Webhooks</Link>.
+            Signed with <code className="mono">Payvo-Signature</code>, retried for up to 2 days.
+            {deliveriesHref && (
+              <>
+                {' '}
+                See every delivery in <Link href={deliveriesHref}>Webhooks</Link>.
+              </>
+            )}
           </>
         }
         actions={
@@ -133,7 +146,7 @@ export function WebhooksTab({
 
       {dialog?.kind === 'create' && (
         <AddEndpointModal
-          merchantId={merchantId}
+          endpoint={endpoint}
           onClose={close('create')}
           onCreated={(created) => setDialog({ kind: 'secret', created })}
         />
@@ -143,7 +156,7 @@ export function WebhooksTab({
           title="Endpoint added"
           subtitle={dialog.created.endpoint.url}
           secret={dialog.created.secret}
-          note="The merchant verifies each event with this signing secret."
+          note="Verify each event's Payvo-Signature header with this signing secret."
           onClose={close('secret')}
         />
       )}
@@ -153,28 +166,26 @@ export function WebhooksTab({
           confirmLabel="Delete endpoint"
           onClose={close('delete')}
           onConfirm={async () => {
-            const res = await run(
-              'DELETE',
-              `/admin/merchants/${merchantId}/webhook-endpoints/${dialog.endpoint.id}`,
-            );
+            const res = await run('DELETE', `${endpoint}/${dialog.endpoint.id}`);
             if (!res.ok) return res.error.message;
-            notify('Endpoint deleted');
+            say('Endpoint deleted');
           }}
         >
           <code className="mono">{dialog.endpoint.url}</code> stops receiving events, and its
           delivery history is removed. To pause it instead, switch it off.
         </ConfirmDialog>
       )}
+      {!notify && <Toast message={toast} />}
     </>
   );
 }
 
 function AddEndpointModal({
-  merchantId,
+  endpoint,
   onClose,
   onCreated,
 }: {
-  merchantId: string;
+  endpoint: string;
   onClose: () => void;
   onCreated: (c: WebhookEndpointCreated) => void;
 }) {
@@ -192,11 +203,7 @@ function AddEndpointModal({
     setBusy(true);
     setErrors({});
     setFormError(null);
-    const res = await run<WebhookEndpointCreated>(
-      'POST',
-      `/admin/merchants/${merchantId}/webhook-endpoints`,
-      { url, mode, events, description },
-    );
+    const res = await run<WebhookEndpointCreated>('POST', endpoint, { url, mode, events, description });
     setBusy(false);
     if (res.ok) return onCreated(res.data);
     if (res.error.code === 'VALIDATION_FAILED') setErrors(fieldErrors(res.error));

@@ -194,7 +194,7 @@ export class MandatesService {
   async cancelFromPanel(id: string, reason: string | undefined, actor: Actor, meta: RequestMeta, merchantId?: string) {
     const m = await this.find(id, merchantId);
     await this.cancel(m, reason || (merchantId ? 'Canceled by the merchant' : 'Canceled by Payvo'), async (tx) =>
-      this.audit.record({ actor, action: 'mandate.canceled', entityType: 'Mandate', entityId: id, before: { status: m.status }, after: { status: 'canceled', reason: reason ?? null }, meta }, tx),
+      this.audit.record({ actor, merchantId: m.merchantId, action: 'mandate.canceled', entityType: 'Mandate', entityId: id, before: { status: m.status }, after: { status: 'canceled', reason: reason ?? null }, meta }, tx),
     );
     const row = await this.find(id);
     return toAdminMandateView(row, this.env.CHECKOUT_APP_URL, (await this.charges([id])).get(id) ?? { count: 0, succeededAmount: 0, lastChargedAt: null });

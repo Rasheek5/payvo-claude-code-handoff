@@ -2,8 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { login, startApp, type TestApp } from './harness.js';
 
 /**
- * Merchant panel (Phase 9 slice 2): Dashboard, Live Activity, Analytics, Refunds, Settlements,
- * Mandates and Reports reuse the admin queries, pinned to the signed-in user's merchant.
+ * Merchant panel (Phase 9): Dashboard, Live Activity, Analytics, Refunds, Settlements, Mandates,
+ * Reports, API Keys, Webhooks and Audit Log reuse the admin queries, pinned to the signed-in
+ * user's merchant.
  */
 let t: TestApp;
 let root: string;
@@ -118,6 +119,77 @@ describe('merchant panel scope', () => {
     expect(res.raw.body).not.toContain('pay_other');
     const audit = await t.prisma.auditLog.findFirstOrThrow({ where: { action: 'report.exported' }, orderBy: { createdAt: 'desc' } });
     expect(audit.actorType).toBe('MERCHANT_USER');
+  });
+});
+
+describe('developer screens', () => {
+  it('the team issues and revokes its own API keys; staff show as Payvo support', async () => {
+    const staffKey = await t.req('POST', `/admin/merchants/${ids.lumen}/api-keys`, { label: 'From Payvo', mode: 'test' }, root);
+    expect(staffKey.status).toBe(201);
+
+    const accounts = (await t.req('GET', '/merchant/api-keys/accounts', undefined, owner)).body;
+    expect(accounts).toEqual([{ id: expect.any(String), name: expect.any(String) }]);
+    const created = await t.req('POST', '/merchant/api-keys', { label: 'Checkout server', mode: 'live', accountId: accounts[0].id }, owner);
+    expect(created.status).toBe(201);
+    expect(created.body.secret).toMatch(/^pvsk_live_/);
+
+    const keys = (await t.req('GET', '/merchant/api-keys', undefined, owner)).body;
+    expect(keys.map((k: { label: string; createdBy: string }) => [k.label, k.createdBy])).toEqual([
+      ['Checkout server', 'owner@lumen.sg'],
+      ['From Payvo', 'Payvo support'],
+    ]);
+    expect(JSON.stringify(keys)).not.toContain(created.body.secret);
+    // Staff still see who issued each key.
+    expect((await t.req('GET', `/admin/merchants/${ids.lumen}/api-keys`, undefined, root)).body.at(-1).createdBy).toBe('root@payvo.io');
+
+    expect((await t.req('DELETE', `/merchant/api-keys/${staffKey.body.key.id}`, undefined, owner)).body.status).toBe('revoked');
+    const otherKey = await t.req('POST', `/admin/merchants/${ids.other}/api-keys`, { label: 'Other', mode: 'test' }, root);
+    expect((await t.req('DELETE', `/merchant/api-keys/${otherKey.body.key.id}`, undefined, owner)).status).toBe(404);
+  });
+
+  it('a Viewer cannot see API keys at all', async () => {
+    const res = await t.req('GET', '/merchant/api-keys', undefined, viewer);
+    expect(res.status).toBe(403);
+  });
+
+  it('the team manages its webhook endpoints and retries only its own deliveries', async () => {
+    const created = await t.req('POST', '/merchant/webhooks/endpoints', { url: 'https://lumen.example/hooks', mode: 'test', events: ['payment.succeeded'] }, owner);
+    expect(created.status).toBe(201);
+    expect(created.body.secret).toMatch(/^whsec_/);
+    const id = created.body.endpoint.id as string;
+    expect((await t.req('PATCH', `/merchant/webhooks/endpoints/${id}`, { enabled: false }, owner)).body.enabled).toBe(false);
+    expect((await t.req('GET', '/merchant/webhooks/endpoints', undefined, owner)).body.map((e: { id: string }) => e.id)).toEqual([id]);
+    expect((await t.req('PATCH', `/merchant/webhooks/endpoints/${id}`, { enabled: true }, viewer)).status).toBe(403);
+
+    const other = await t.req('POST', `/admin/merchants/${ids.other}/webhook-endpoints`, { url: 'https://other.example/hooks', mode: 'test', events: ['payment.succeeded'] }, root);
+    expect((await t.req('DELETE', `/merchant/webhooks/endpoints/${other.body.endpoint.id}`, undefined, owner)).status).toBe(404);
+
+    for (const [merchantId, endpointId, tag] of [[ids.lumen, id, 'lumen'], [ids.other, other.body.endpoint.id, 'other']]) {
+      await t.prisma.outboxEvent.create({ data: { id: `evt_${tag}`, merchantId, mode: 'test', type: 'payment.succeeded', payload: {} } });
+      await t.prisma.webhookDelivery.create({ data: { id: `dlv_${tag}`, eventId: `evt_${tag}`, endpointId, merchantId, status: 'failed', attempts: 8 } });
+    }
+    const deliveries = (await t.req('GET', `/merchant/webhooks/deliveries?merchantId=${ids.other}`, undefined, owner)).body;
+    expect(deliveries.data.map((d: { id: string }) => d.id)).toEqual(['dlv_lumen']);
+    expect((await t.req('POST', '/merchant/webhooks/deliveries/dlv_other/retry', undefined, owner)).status).toBe(404);
+    expect((await t.req('POST', '/merchant/webhooks/deliveries/dlv_lumen/retry', undefined, owner)).body.status).toBe('pending');
+  });
+
+  it('the audit log shows the merchant’s own trail, with Payvo staff anonymised', async () => {
+    const all = async (session: string, path: string) => (await t.req('GET', path, undefined, session)).body.data as { action: string; actorType: string; actorEmail: string | null; ip: string | null; after: unknown }[];
+    const entries = await all(owner, `/merchant/audit-log?limit=200`);
+    const actions = entries.map((e) => e.action);
+    expect(actions).toEqual(expect.arrayContaining(['merchant.api_key_created', 'merchant.api_key_revoked', 'webhook_endpoint.created', 'webhook_delivery.retried', 'auth.login']));
+    // Nothing about the other merchant, and no staff-only reads.
+    expect(entries.every((e) => JSON.stringify(e).indexOf(ids.other) === -1)).toBe(true);
+
+    const staff = entries.find((e) => e.action === 'merchant.api_key_created' && e.actorType === 'ADMIN')!;
+    expect(staff).toMatchObject({ actorEmail: null, ip: null, after: null });
+    const own = entries.find((e) => e.action === 'merchant.api_key_created' && e.actorType === 'MERCHANT_USER')!;
+    expect(own.actorEmail).toBe('owner@lumen.sg');
+
+    expect((await t.req('GET', '/merchant/audit-log', undefined, viewer)).status).toBe(403);
+    // Staff still see everything.
+    expect((await all(root, '/admin/audit-log?limit=200')).some((e) => e.action === 'merchant.api_key_created' && e.actorEmail === 'root@payvo.io')).toBe(true);
   });
 });
 

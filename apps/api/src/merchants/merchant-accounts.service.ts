@@ -4,6 +4,7 @@ import type {
   BankAccount,
   Currency,
   MerchantAccountList,
+  MerchantAccountOption,
   MerchantAccountView,
   PayoutBankOption,
   VolumeLine,
@@ -52,6 +53,11 @@ export class MerchantAccountsService {
     private readonly clock: Clock,
   ) {}
 
+  /** Names only, default first: for the key form in the merchant panel. */
+  async options(merchantId: string): Promise<MerchantAccountOption[]> {
+    return this.prisma.merchantAccount.findMany({ where: { merchantId }, select: { id: true, name: true }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] });
+  }
+
   async list(merchantId: string): Promise<MerchantAccountList> {
     await this.merchantOrThrow(merchantId);
     const [accounts, banks, keys, counts, volume] = await Promise.all([
@@ -90,7 +96,7 @@ export class MerchantAccountsService {
           data: { id: publicId('acc'), merchantId, name: input.name, bankAccountId: input.bankAccountId, createdAt: this.clock.now() },
         }),
       );
-      await this.audit.record({ actor, action: 'merchant.account_created', entityType: ENTITY, entityId: created.id, after: { merchantId, ...input }, meta }, tx);
+      await this.audit.record({ actor, merchantId, action: 'merchant.account_created', entityType: ENTITY, entityId: created.id, after: { merchantId, ...input }, meta }, tx);
       return created;
     });
     return this.viewOf(row);
@@ -102,7 +108,7 @@ export class MerchantAccountsService {
     const row = await this.prisma.$transaction(async (tx) => {
       const updated = await this.uniqueName(() => tx.merchantAccount.update({ where: { id }, data: input }));
       await this.audit.record(
-        { actor, action: 'merchant.account_updated', entityType: ENTITY, entityId: id, before: { name: before.name, bankAccountId: before.bankAccountId }, after: input, meta },
+        { actor, merchantId, action: 'merchant.account_updated', entityType: ENTITY, entityId: id, before: { name: before.name, bankAccountId: before.bankAccountId }, after: input, meta },
         tx,
       );
       return updated;

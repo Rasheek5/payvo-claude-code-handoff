@@ -1,55 +1,49 @@
 'use client';
 import Link from 'next/link';
-import { useApiAction } from '@payvo/ui/views';
-import {
-  DELIVERY_STATUSES,
-  type DeliveryPage,
-  type DeliveryStatus,
-  type DeliveryView,
-} from '@payvo/schemas';
-import {
-  Button,
-  Card,
-  PageHeader,
-  Toast,
-  formatDateTime,
-  formatRelative,
-  useToast,
-} from '@payvo/ui';
-import { DELIVERY_STATUS } from '@/lib/payments-format';
+import { DELIVERY_STATUSES, type DeliveryPage, type DeliveryView } from '@payvo/schemas';
+import { Button } from '../components/Button';
+import { formatDateTime, formatRelative } from '../components/format';
+import { useToast } from '../components/hooks';
+import { Card } from '../components/Page';
+import { Toast } from '../components/Toast';
+import { apiPath, type Audience } from './audience';
+import { deliveryQuery, type DeliveryFilters } from './delivery-filters';
+import { DELIVERY_STATUS } from './status';
+import { useApiAction } from './use-api-action';
 
-export type DeliveryFilters = { status?: DeliveryStatus; merchantId?: string; cursor?: string };
+const href = (f: DeliveryFilters) => {
+  const qs = deliveryQuery(f);
+  return `/webhooks${qs.size ? `?${qs}` : ''}`;
+};
 
-/** Outbound merchant webhooks: every delivery, its retries, and manual retry of failed ones. */
-export function WebhooksView({
+/**
+ * Outbound webhook deliveries (/webhooks in both panels): every send, its retries, and a manual
+ * retry of failed ones. Staff see every merchant's; a merchant sees its own.
+ */
+export function WebhookDeliveriesView({
+  audience,
   page,
   filters,
   editable,
 }: {
+  audience: Audience;
   page: DeliveryPage;
   filters: DeliveryFilters;
   editable: boolean;
 }) {
+  const admin = audience === 'admin';
   const run = useApiAction();
   const [toast, showToast] = useToast();
-  const href = (f: DeliveryFilters) => {
-    const qs = new URLSearchParams();
-    for (const [k, v] of Object.entries(f)) if (v) qs.set(k, v);
-    return `/webhooks${qs.size ? `?${qs}` : ''}`;
-  };
   const merchantName = filters.merchantId ? page.data[0]?.merchant.legalName : undefined;
+  const columns = 6 + (admin ? 1 : 0) + (editable ? 1 : 0);
 
   async function retry(d: DeliveryView) {
-    const res = await run('POST', `/admin/webhooks/deliveries/${d.id}/retry`);
+    const res = await run('POST', apiPath(audience, `/webhooks/deliveries/${d.id}/retry`));
     showToast(res.ok ? 'Queued for delivery' : res.error.message);
   }
 
   return (
     <>
-      <PageHeader
-        title="Webhooks"
-        subtitle="Signed payment events sent to merchant endpoints. Failed sends are retried for up to 2 days."
-      />
       <div className="filters" role="group" aria-label="Filter deliveries">
         {[undefined, ...DELIVERY_STATUSES].map((s) => (
           <Link
@@ -63,7 +57,7 @@ export function WebhooksView({
             {s ? DELIVERY_STATUS[s].label : 'All'}
           </Link>
         ))}
-        {filters.merchantId && (
+        {admin && filters.merchantId && (
           <Link
             href={href({ ...filters, merchantId: undefined, cursor: undefined })}
             className="fbtn active"
@@ -80,7 +74,7 @@ export function WebhooksView({
             <thead>
               <tr>
                 <th>Event</th>
-                <th>Merchant</th>
+                {admin && <th>Merchant</th>}
                 <th>Endpoint</th>
                 <th>Status</th>
                 <th>Attempts</th>
@@ -99,11 +93,13 @@ export function WebhooksView({
                       {d.mode === 'test' && <span className="mpill mpill-gray">test</span>}
                     </div>
                   </td>
-                  <td>
-                    <Link href={`/merchants/${d.merchant.id}?tab=webhooks`}>
-                      {d.merchant.legalName}
-                    </Link>
-                  </td>
+                  {admin && (
+                    <td>
+                      <Link href={`/merchants/${d.merchant.id}?tab=webhooks`}>
+                        {d.merchant.legalName}
+                      </Link>
+                    </td>
+                  )}
                   <td className="td-sub mono">{d.endpointUrl}</td>
                   <td>
                     <span className={`badge ${DELIVERY_STATUS[d.status].badge}`}>
@@ -133,11 +129,13 @@ export function WebhooksView({
               ))}
               {page.data.length === 0 && (
                 <tr>
-                  <td colSpan={editable ? 8 : 7} className="tbl-empty">
+                  <td colSpan={columns} className="tbl-empty">
                     No deliveries
                     {filters.status || filters.merchantId
                       ? ' match these filters'
-                      : ' yet. Add an endpoint on a merchant to start sending events'}
+                      : admin
+                        ? ' yet. Add an endpoint on a merchant to start sending events'
+                        : ' yet. Add an endpoint to start receiving events'}
                     .
                   </td>
                 </tr>

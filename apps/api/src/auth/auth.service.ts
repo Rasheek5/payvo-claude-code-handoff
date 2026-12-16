@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import type { LoginBody, Realm } from '@payvo/schemas';
-import { AuditService } from '../audit/audit.service.js';
+import { AuditService, type Actor } from '../audit/audit.service.js';
 import { Clock } from '../common/clock.js';
 import { apiError } from '../common/errors.js';
 import type { RequestMeta } from '../common/request-meta.js';
@@ -19,8 +19,9 @@ export function merchantOf(user: Pick<AuthUser, 'merchantId'>): string {
   return user.merchantId;
 }
 
-export const actorFor = (u: Pick<AuthUser, 'realm' | 'id'>) =>
-  ({ type: u.realm === 'admin' ? 'ADMIN' : 'MERCHANT_USER', id: u.id }) as const;
+/** The audit actor for a signed-in user. A merchant user's entries go to their merchant's Audit Log. */
+export const actorFor = (u: Pick<AuthUser, 'realm' | 'id' | 'merchantId'>): Actor =>
+  u.realm === 'admin' ? { type: 'ADMIN', id: u.id } : { type: 'MERCHANT_USER', id: u.id, merchantId: u.merchantId };
 
 @Injectable()
 export class AuthService {

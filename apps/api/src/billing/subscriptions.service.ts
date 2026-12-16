@@ -95,6 +95,7 @@ export class SubscriptionsService {
         await this.audit.record(
           {
             actor,
+            merchantId: merchant.id,
             action: 'subscription.created',
             entityType: 'Subscription',
             entityId: created.id,
@@ -156,6 +157,7 @@ export class SubscriptionsService {
       await this.audit.record(
         {
           actor,
+          merchantId: before.merchantId,
           action: 'subscription.updated',
           entityType: 'Subscription',
           entityId: id,

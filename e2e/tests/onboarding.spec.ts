@@ -211,6 +211,35 @@ test('merchant onboarding -> review -> changes requested -> resubmit -> approved
   await m.getByRole('button', { name: 'Download Processing fees CSV' }).click();
   expect((await csv).suggestedFilename()).toMatch(/^payvo-vendor-costs-live-.*\.csv$/);
   await expect(m.getByText('Processing fees: 0 rows downloaded')).toBeVisible();
+
+  // Developer screens: the team issues its own live key (shown once) and adds an endpoint.
+  await nav.getByRole('link', { name: 'API Keys' }).click();
+  await m.getByRole('button', { name: '+ Generate Key' }).click();
+  const gen = m.getByRole('dialog', { name: 'Generate API key' });
+  await gen.getByLabel('Label').fill('Checkout server');
+  await gen.getByRole('radio', { name: 'Live' }).check();
+  await gen.getByRole('button', { name: 'Generate key' }).click();
+  const reveal = m.getByRole('dialog', { name: 'API key created' });
+  const liveKey = (await reveal.getByTestId('revealed-secret').textContent())!;
+  expect(liveKey).toMatch(/^pvsk_live_/);
+  await reveal.getByRole('button', { name: "I've saved the secret" }).click();
+  await expect(m.getByRole('row', { name: /Checkout server/ })).toContainText(OWNER);
+  await expect(m.getByText(liveKey)).toHaveCount(0);
+
+  await nav.getByRole('link', { name: 'Webhooks' }).click();
+  await m.getByRole('button', { name: '+ Add Endpoint' }).click();
+  const add = m.getByRole('dialog', { name: 'Add webhook endpoint' });
+  await add.getByLabel('Endpoint URL').fill('https://lumen.example/payvo');
+  await add.getByRole('button', { name: 'Add endpoint' }).click();
+  await m.getByRole('dialog', { name: 'Endpoint added' }).getByRole('button', { name: "I've saved the secret" }).click();
+  await expect(m.getByRole('row', { name: /lumen\.example/ })).toBeVisible();
+  await expect(m.getByRole('cell', { name: /No deliveries yet/ })).toBeVisible();
+
+  // The Audit Log shows the team's own changes and Payvo's decision, without staff names.
+  await nav.getByRole('link', { name: 'Audit Log' }).click();
+  await expect(m.getByRole('row', { name: /merchant\.api_key_created/ })).toContainText(OWNER);
+  await expect(m.getByRole('row', { name: /merchant\.application\.approved/ })).toContainText('Payvo support');
+  await expect(m.getByText('merchant.application.viewed')).toHaveCount(0);
   await merchantCtx.close();
 });
 

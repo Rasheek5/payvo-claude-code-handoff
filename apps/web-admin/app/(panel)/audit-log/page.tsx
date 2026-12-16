@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { AUDIT_PAGE_SIZE, type AuditPage } from '@payvo/schemas';
 import { PageHeader } from '@payvo/ui';
+import { AuditLogView } from '@payvo/ui/views';
 import { NoAccess } from '@/components/States';
 import { serverGet } from '@/lib/server-api';
 import { canView, requireSession } from '@/lib/session';
-import { AuditTable } from './AuditTable';
 
 export const metadata: Metadata = { title: 'Audit Log' };
 
@@ -19,7 +19,7 @@ export default async function AuditLogPage() {
         title="Audit Log"
         subtitle="Every sign-in and change made by staff, merchants and the system. Entries can't be edited or deleted."
       />
-      <AuditTable initial={first} />
+      <AuditLogView audience="admin" initial={first} />
     </>
   );
 }

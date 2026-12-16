@@ -39,8 +39,8 @@ export const NAV: NavGroup[] = [
   {
     label: 'Developers',
     items: [
-      { module: 'apiKeys', href: '/api-keys', icon: '⚿', soon: true },
-      { module: 'webhooks', href: '/webhooks', icon: '⚡', soon: true },
+      { module: 'apiKeys', href: '/api-keys', icon: '⚿' },
+      { module: 'webhooks', href: '/webhooks', icon: '⚡' },
       { module: 'sandbox', href: '/sandbox', icon: '⌘', soon: true },
     ],
   },
@@ -49,7 +49,7 @@ export const NAV: NavGroup[] = [
     items: [
       { module: 'profile', href: '/profile', icon: '◫', soon: true },
       { module: 'team', href: '/team', icon: '◎', soon: true },
-      { module: 'audit', href: '/audit-log', icon: '☰', soon: true },
+      { module: 'audit', href: '/audit-log', icon: '☰' },
       { module: 'settings', href: '/settings', icon: '⚙' },
     ],
   },

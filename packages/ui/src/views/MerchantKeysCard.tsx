@@ -1,27 +1,19 @@
 'use client';
 import { useState, type FormEvent } from 'react';
-import type {
-  MerchantApiKeyCreated,
-  MerchantApiKeyView,
-  MerchantDetail,
-  PaymentMode,
-} from '@payvo/schemas';
-import {
-  Alert,
-  Button,
-  Card,
-  ConfirmDialog,
-  Modal,
-  ModalBody,
-  SelectField,
-  TextField,
-  formatDate,
-  formatRelative,
-} from '@payvo/ui';
-import { fieldErrors } from '@payvo/ui/auth';
-import { useApiAction } from '@payvo/ui/views';
-import { SecretModal } from '@/components/SecretModal';
-import type { AccountOption } from '../MerchantDetailView';
+import type { MerchantAccountOption, MerchantApiKeyCreated, MerchantApiKeyView, PaymentMode } from '@payvo/schemas';
+import { fieldErrors } from '../auth/api';
+import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { SelectField, TextField } from '../components/Field';
+import { formatDate, formatRelative } from '../components/format';
+import { useToast } from '../components/hooks';
+import { Modal, ModalBody } from '../components/Modal';
+import { Card } from '../components/Page';
+import { Toast } from '../components/Toast';
+import type { Audience } from './audience';
+import { SecretModal } from './SecretModal';
+import { useApiAction } from './use-api-action';
 
 type Dialog =
   | { kind: 'create' }
@@ -29,20 +21,50 @@ type Dialog =
   | { kind: 'revoke'; key: MerchantApiKeyView }
   | null;
 
-/** Merchant secret keys for the /v1 API (prototype merchant detail → API Keys). Issued by staff until merchants self-serve. */
-export function ApiKeysTab({
-  merchant,
+/** Wording that differs between staff issuing keys for a merchant and the merchant's own team. */
+const COPY = {
+  admin: {
+    subtitle: "Secret keys for POST /v1/payments. Test keys route to vendors' test credentials; live keys need an approved merchant.",
+    secretNote: 'Send it to the merchant over a secure channel. It goes in the Authorization header: Bearer <key>.',
+    revoked: (owner: string) => `${owner}'s requests using`,
+    live: (owner: string) => `It can create real payments for ${owner}.`,
+  },
+  merchant: {
+    subtitle: 'Secret keys for the Payvo API. Test keys never move money; live keys take real payments.',
+    secretNote: 'Keep it on your server, never in a browser or app. It goes in the Authorization header: Bearer <key>.',
+    revoked: () => 'Requests using',
+    live: () => 'It can take real payments from your customers.',
+  },
+} as const;
+
+/**
+ * A merchant's secret keys for the /v1 API. Staff see it on the merchant's page; the merchant's
+ * team on API Keys. `endpoint` is the keys collection, e.g. /merchant/api-keys.
+ */
+export function MerchantKeysCard({
+  audience,
+  endpoint,
+  owner,
   keys,
   accounts,
+  liveAllowed,
   editable,
   notify,
 }: {
-  merchant: MerchantDetail;
+  audience: Audience;
+  endpoint: string;
+  /** The merchant's name, used in staff-facing wording. */
+  owner: string;
   keys: MerchantApiKeyView[];
-  accounts: AccountOption[];
+  accounts: MerchantAccountOption[];
+  liveAllowed: boolean;
   editable: boolean;
-  notify: (msg: string) => void;
+  /** Where to show outcomes; without it the card shows its own toast. */
+  notify?: (msg: string) => void;
 }) {
+  const [toast, showToast] = useToast();
+  const say = notify ?? showToast;
+  const copy = COPY[audience];
   const [dialog, setDialog] = useState<Dialog>(null);
   const run = useApiAction();
   const close = (kind: NonNullable<Dialog>['kind']) => () =>
@@ -52,7 +74,7 @@ export function ApiKeysTab({
     <>
       <Card
         title="API Keys"
-        subtitle="Secret keys for POST /v1/payments. Test keys route to vendors' test credentials; live keys need an approved merchant."
+        subtitle={copy.subtitle}
         actions={
           editable && (
             <Button size="sm" variant="default" onClick={() => setDialog({ kind: 'create' })}>
@@ -126,8 +148,11 @@ export function ApiKeysTab({
 
       {dialog?.kind === 'create' && (
         <GenerateKeyModal
-          merchant={merchant}
+          endpoint={endpoint}
+          owner={owner}
           accounts={accounts}
+          liveAllowed={liveAllowed}
+          liveNote={copy.live(owner)}
           onClose={close('create')}
           onCreated={(created) => setDialog({ kind: 'secret', created })}
         />
@@ -135,9 +160,9 @@ export function ApiKeysTab({
       {dialog?.kind === 'secret' && (
         <SecretModal
           title="API key created"
-          subtitle={`${merchant.legalName} · ${dialog.created.key.account.name} · ${dialog.created.key.label}`}
+          subtitle={`${owner} · ${dialog.created.key.account.name} · ${dialog.created.key.label}`}
           secret={dialog.created.secret}
-          note="Send it to the merchant over a secure channel. It goes in the Authorization header: Bearer <key>."
+          note={copy.secretNote}
           onClose={close('secret')}
         />
       )}
@@ -147,31 +172,35 @@ export function ApiKeysTab({
           confirmLabel="Revoke key"
           onClose={close('revoke')}
           onConfirm={async () => {
-            const res = await run(
-              'DELETE',
-              `/admin/merchants/${merchant.id}/api-keys/${dialog.key.id}`,
-            );
+            const res = await run('DELETE', `${endpoint}/${dialog.key.id}`);
             if (!res.ok) return res.error.message;
-            notify('Key revoked');
+            say('Key revoked');
           }}
         >
-          {merchant.legalName}&apos;s requests using <strong>{dialog.key.label}</strong> (
+          {copy.revoked(owner)} <strong>{dialog.key.label}</strong> (
           <code className="mono">{dialog.key.maskedKey}</code>) will be rejected immediately. This
           can&apos;t be undone.
         </ConfirmDialog>
       )}
+      {!notify && <Toast message={toast} />}
     </>
   );
 }
 
 function GenerateKeyModal({
-  merchant,
+  endpoint,
+  owner,
   accounts,
+  liveAllowed,
+  liveNote,
   onClose,
   onCreated,
 }: {
-  merchant: MerchantDetail;
-  accounts: AccountOption[];
+  endpoint: string;
+  owner: string;
+  accounts: MerchantAccountOption[];
+  liveAllowed: boolean;
+  liveNote: string;
   onClose: () => void;
   onCreated: (c: MerchantApiKeyCreated) => void;
 }) {
@@ -182,18 +211,13 @@ function GenerateKeyModal({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const liveAllowed = merchant.status === 'APPROVED';
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setErrors({});
     setFormError(null);
-    const res = await run<MerchantApiKeyCreated>(
-      'POST',
-      `/admin/merchants/${merchant.id}/api-keys`,
-      { label, mode, accountId },
-    );
+    const res = await run<MerchantApiKeyCreated>('POST', endpoint, { label, mode, accountId });
     setBusy(false);
     if (res.ok) return onCreated(res.data);
     if (res.error.code === 'VALIDATION_FAILED') setErrors(fieldErrors(res.error));
@@ -201,12 +225,7 @@ function GenerateKeyModal({
   }
 
   return (
-    <Modal
-      title="Generate API key"
-      subtitle={merchant.legalName}
-      onClose={onClose}
-      dismissible={!busy}
-    >
+    <Modal title="Generate API key" subtitle={owner} onClose={onClose} dismissible={!busy}>
       <form onSubmit={(e) => void submit(e)} noValidate>
         <ModalBody>
           <TextField
@@ -263,7 +282,7 @@ function GenerateKeyModal({
           )}
           {mode === 'live' && (
             <div className="modal-note">
-              <strong>Live key.</strong> It can create real payments for {merchant.legalName}.
+              <strong>Live key.</strong> {liveNote}
             </div>
           )}
           {formError && <Alert tone="err">{formError}</Alert>}

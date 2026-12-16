@@ -31,6 +31,7 @@ export class MerchantInvitesService {
       await this.audit.record(
         {
           actor,
+          merchantId: merchant.id,
           action: 'merchant.invite',
           entityType: 'Merchant',
           entityId: merchant.id,

@@ -1,15 +1,10 @@
 import {
   COUNTRY_FLAGS,
   type Country,
-  type DeliveryStatus,
   type MerchantStatus,
   type PaymentStatus,
 } from '@payvo/schemas';
-
-interface BadgeStyle {
-  label: string;
-  badge: string;
-}
+import type { BadgeStyle } from '@payvo/ui/views';
 
 /** Onboarding status pills as in payvo-admin-v3 (`icon` precedes the label in pills). */
 export const MERCHANT_STATUS: Record<MerchantStatus, BadgeStyle & { icon: string }> = {
@@ -29,12 +24,6 @@ export const PAYMENT_STATUS: Record<PaymentStatus, BadgeStyle> = {
   succeeded: { label: 'Succeeded', badge: 'b-green' },
   failed: { label: 'Failed', badge: 'b-red' },
   canceled: { label: 'Canceled', badge: 'b-gray' },
-};
-
-export const DELIVERY_STATUS: Record<DeliveryStatus, BadgeStyle> = {
-  pending: { label: 'Retrying', badge: 'b-amber' },
-  delivered: { label: 'Delivered', badge: 'b-green' },
-  failed: { label: 'Failed', badge: 'b-red' },
 };
 
 /** "SGD 1,299.00" from minor units (exact string math, no floats). Shared with checkout. */

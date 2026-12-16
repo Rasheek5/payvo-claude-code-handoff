@@ -1,6 +1,8 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { Alert, Button, Modal, ModalBody } from '@payvo/ui';
+import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
+import { Modal, ModalBody } from '../components/Modal';
 
 /**
  * Shows a new secret once. It lives only in this component's props: closing the dialog

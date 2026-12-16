@@ -13,7 +13,7 @@ const INCLUDE = {
 } as const;
 type Row = Prisma.WebhookDeliveryGetPayload<{ include: typeof INCLUDE }>;
 
-/** Admin Webhooks screen: delivery log and manual retry. */
+/** Webhooks screens (admin, and each merchant's own): delivery log and manual retry. */
 @Injectable()
 export class WebhookDeliveriesService {
   constructor(
@@ -34,10 +34,10 @@ export class WebhookDeliveriesService {
     return { data: page.map(toView), nextCursor: rows.length > q.limit ? page.at(-1)!.id : null };
   }
 
-  /** Puts a failed delivery back in the queue with a fresh retry schedule. */
-  async retry(actor: Actor, id: string, meta: RequestMeta): Promise<DeliveryView> {
+  /** Puts a failed delivery back in the queue with a fresh retry schedule. `merchantId` limits it to that merchant's. */
+  async retry(actor: Actor, id: string, meta: RequestMeta, merchantId?: string): Promise<DeliveryView> {
     return this.prisma.$transaction(async (tx) => {
-      const d = await tx.webhookDelivery.findUnique({ where: { id }, include: INCLUDE });
+      const d = await tx.webhookDelivery.findFirst({ where: { id, ...(merchantId ? { merchantId } : {}) }, include: INCLUDE });
       if (!d) throw notFound('Delivery');
       if (d.status !== 'failed') throw apiError(409, 'INVALID_STATE', 'Only failed deliveries can be retried');
       const row = await tx.webhookDelivery.update({
@@ -45,7 +45,7 @@ export class WebhookDeliveriesService {
         data: { status: 'pending', attempts: 0, nextAttemptAt: this.clock.now() },
         include: INCLUDE,
       });
-      await this.audit.record({ actor, action: 'webhook_delivery.retried', entityType: 'WebhookDelivery', entityId: id, after: { eventId: d.eventId }, meta }, tx);
+      await this.audit.record({ actor, merchantId: d.merchantId, action: 'webhook_delivery.retried', entityType: 'WebhookDelivery', entityId: id, after: { eventId: d.eventId }, meta }, tx);
       return toView(row);
     });
   }

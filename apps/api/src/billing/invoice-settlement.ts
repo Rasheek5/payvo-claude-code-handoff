@@ -33,9 +33,9 @@ export class InvoiceSettlement {
       data: { status: 'paid', paidAt: p.paidAt, paidVia: p.via, paymentId: p.paymentId ?? null, paidReference: p.reference ?? null },
     });
     if (count === 0) return false;
-    await this.closed(tx, invoiceId);
+    const merchantId = await this.closed(tx, invoiceId);
     await this.audit.record(
-      { actor, action: 'invoice.paid', entityType: 'Invoice', entityId: invoiceId, after: { via: p.via, paymentId: p.paymentId ?? null, reference: p.reference ?? null }, meta },
+      { actor, merchantId, action: 'invoice.paid', entityType: 'Invoice', entityId: invoiceId, after: { via: p.via, paymentId: p.paymentId ?? null, reference: p.reference ?? null }, meta },
       tx,
     );
     return true;
@@ -45,22 +45,26 @@ export class InvoiceSettlement {
   async void(tx: Db, invoiceId: string, reason: string, actor: Actor, meta?: RequestMeta): Promise<boolean> {
     const { count } = await tx.invoice.updateMany({ where: { id: invoiceId, status: 'open' }, data: { status: 'void', voidedAt: this.clock.now(), voidReason: reason } });
     if (count === 0) return false;
-    await this.closed(tx, invoiceId);
-    await this.audit.record({ actor, action: 'invoice.voided', entityType: 'Invoice', entityId: invoiceId, after: { reason }, meta }, tx);
+    const merchantId = await this.closed(tx, invoiceId);
+    await this.audit.record({ actor, merchantId, action: 'invoice.voided', entityType: 'Invoice', entityId: invoiceId, after: { reason }, meta }, tx);
     return true;
   }
 
-  /** An invoice left `open`: stop its other pay pages and lift Past Due if nothing else is that late. */
-  private async closed(tx: Db, invoiceId: string) {
+  /**
+   * An invoice left `open`: stop its other pay pages and lift Past Due if nothing else is that late.
+   * Returns the invoice's merchant.
+   */
+  private async closed(tx: Db, invoiceId: string): Promise<string> {
     await tx.checkoutSession.updateMany({ where: { invoiceId, status: 'open' }, data: { status: 'expired' } });
-    const { subscriptionId } = await tx.invoice.findUniqueOrThrow({ where: { id: invoiceId }, select: { subscriptionId: true } });
+    const { subscriptionId, merchantId } = await tx.invoice.findUniqueOrThrow({ where: { id: invoiceId }, select: { subscriptionId: true, merchantId: true } });
     const stillLate = await tx.invoice.count({
       where: { subscriptionId, status: 'open', dueAt: { lte: addDays(this.clock.now(), -PAST_DUE_AFTER_DAYS) } },
     });
-    if (stillLate) return;
+    if (stillLate) return merchantId;
     const { count } = await tx.subscription.updateMany({ where: { id: subscriptionId, status: 'past_due' }, data: { status: 'active', pastDueAt: null } });
     if (count) {
-      await this.audit.record({ actor: SYSTEM, action: 'subscription.reactivated', entityType: 'Subscription', entityId: subscriptionId, after: { status: 'active' } }, tx);
+      await this.audit.record({ actor: SYSTEM, merchantId, action: 'subscription.reactivated', entityType: 'Subscription', entityId: subscriptionId, after: { status: 'active' } }, tx);
     }
+    return merchantId;
   }
 }

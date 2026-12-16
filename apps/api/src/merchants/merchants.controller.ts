@@ -9,7 +9,7 @@ import {
 } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, PanelMerchant, RequireMerchantPermission, RequirePermission, type AuthContext } from '../auth/guards.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { MerchantAccountsService } from './merchant-accounts.service.js';
@@ -95,5 +95,43 @@ export class MerchantsController {
   @Delete(':id/api-keys/:keyId')
   revokeKey(@CurrentAuth() auth: AuthContext, @Param('id') id: string, @Param('keyId') keyId: string, @Meta() meta: RequestMeta) {
     return this.apiKeys.revoke(actorFor(auth.user), id, keyId, meta);
+  }
+}
+
+/** Merchant panel → API Keys: the signed-in merchant issues and revokes its own keys. */
+@Controller('merchant/api-keys')
+export class MerchantApiKeysController {
+  constructor(
+    private readonly apiKeys: MerchantApiKeysService,
+    private readonly accounts: MerchantAccountsService,
+  ) {}
+
+  @RequireMerchantPermission('apiKeys', 'view')
+  @Get()
+  list(@PanelMerchant() merchantId: string) {
+    return this.apiKeys.list(merchantId, { staffNames: false });
+  }
+
+  @RequireMerchantPermission('apiKeys', 'view')
+  @Get('accounts')
+  accountOptions(@PanelMerchant() merchantId: string) {
+    return this.accounts.options(merchantId);
+  }
+
+  @RequireMerchantPermission('apiKeys', 'edit')
+  @Post()
+  create(
+    @CurrentAuth() auth: AuthContext,
+    @PanelMerchant() merchantId: string,
+    @Body(new ZodPipe(merchantApiKeyCreateSchema)) body: z.output<typeof merchantApiKeyCreateSchema>,
+    @Meta() meta: RequestMeta,
+  ) {
+    return this.apiKeys.create(actorFor(auth.user), merchantId, body, meta);
+  }
+
+  @RequireMerchantPermission('apiKeys', 'edit')
+  @Delete(':keyId')
+  revoke(@CurrentAuth() auth: AuthContext, @PanelMerchant() merchantId: string, @Param('keyId') keyId: string, @Meta() meta: RequestMeta) {
+    return this.apiKeys.revoke(actorFor(auth.user), merchantId, keyId, meta);
   }
 }

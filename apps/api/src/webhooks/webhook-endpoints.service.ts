@@ -56,7 +56,7 @@ export class WebhookEndpointsService {
         },
       });
       await this.audit.record(
-        { actor, action: 'webhook_endpoint.created', entityType: ENTITY, entityId: id, after: { merchantId, url: input.url, mode: input.mode, events: input.events }, meta },
+        { actor, merchantId, action: 'webhook_endpoint.created', entityType: ENTITY, entityId: id, after: { merchantId, url: input.url, mode: input.mode, events: input.events }, meta },
         tx,
       );
       return { endpoint: toView(row), secret };
@@ -69,7 +69,7 @@ export class WebhookEndpointsService {
       if (!ep) throw notFound('Webhook endpoint');
       const row = await tx.webhookEndpoint.update({ where: { id }, data: { enabled } });
       await this.audit.record(
-        { actor, action: 'webhook_endpoint.updated', entityType: ENTITY, entityId: id, before: { enabled: ep.enabled }, after: { enabled }, meta },
+        { actor, merchantId, action: 'webhook_endpoint.updated', entityType: ENTITY, entityId: id, before: { enabled: ep.enabled }, after: { enabled }, meta },
         tx,
       );
       return toView(row);
@@ -82,7 +82,7 @@ export class WebhookEndpointsService {
       const ep = await tx.webhookEndpoint.findFirst({ where: { id, merchantId } });
       if (!ep) throw notFound('Webhook endpoint');
       await tx.webhookEndpoint.delete({ where: { id } });
-      await this.audit.record({ actor, action: 'webhook_endpoint.deleted', entityType: ENTITY, entityId: id, before: { merchantId, url: ep.url }, meta }, tx);
+      await this.audit.record({ actor, merchantId, action: 'webhook_endpoint.deleted', entityType: ENTITY, entityId: id, before: { merchantId, url: ep.url }, meta }, tx);
     });
   }
 

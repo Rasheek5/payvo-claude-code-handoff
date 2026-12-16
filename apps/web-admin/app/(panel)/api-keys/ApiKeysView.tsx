@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { useApiAction } from '@payvo/ui/views';
+import { SecretModal, useApiAction } from '@payvo/ui/views';
 import {
   API_KEY_SCOPE_LABELS,
   type ApiKeyCreated,
@@ -20,7 +20,6 @@ import {
   useToast,
 } from '@payvo/ui';
 import { CreateKeyModal } from './CreateKeyModal';
-import { SecretModal } from '@/components/SecretModal';
 
 type Dialog =
   | { kind: 'create' }

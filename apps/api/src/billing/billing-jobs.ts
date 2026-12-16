@@ -99,7 +99,7 @@ export class BillingJobs {
         },
       });
       await this.audit.record(
-        { actor: SYSTEM, action: 'invoice.issued', entityType: 'Invoice', entityId: invoice.id, after: { subscriptionId: s.id, amount: Number(s.amount), currency: s.currency, periodStart: start.toISOString() } },
+        { actor: SYSTEM, merchantId: s.merchantId, action: 'invoice.issued', entityType: 'Invoice', entityId: invoice.id, after: { subscriptionId: s.id, amount: Number(s.amount), currency: s.currency, periodStart: start.toISOString() } },
         tx,
       );
       return true;
@@ -133,15 +133,15 @@ export class BillingJobs {
     const now = this.clock.now();
     const late = await this.prisma.invoice.findMany({
       where: { status: 'open', dueAt: { lte: addDays(now, -PAST_DUE_AFTER_DAYS) }, subscription: { status: 'active' } },
-      select: { subscriptionId: true },
+      select: { subscriptionId: true, merchantId: true },
       distinct: ['subscriptionId'],
       take: BATCH,
     });
-    for (const { subscriptionId } of late) {
+    for (const { subscriptionId, merchantId } of late) {
       await this.prisma.$transaction(async (tx) => {
         const { count } = await tx.subscription.updateMany({ where: { id: subscriptionId, status: 'active' }, data: { status: 'past_due', pastDueAt: now } });
         if (count) {
-          await this.audit.record({ actor: SYSTEM, action: 'subscription.past_due', entityType: 'Subscription', entityId: subscriptionId, after: { status: 'past_due' } }, tx);
+          await this.audit.record({ actor: SYSTEM, merchantId, action: 'subscription.past_due', entityType: 'Subscription', entityId: subscriptionId, after: { status: 'past_due' } }, tx);
         }
       });
     }

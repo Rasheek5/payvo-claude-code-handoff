@@ -96,6 +96,9 @@ export const merchantApiKeyCreateSchema = z.object({
 });
 export type MerchantApiKeyCreate = z.input<typeof merchantApiKeyCreateSchema>;
 
+/** An account to pick when issuing a key. */
+export type MerchantAccountOption = Pick<MerchantAccountView, 'id' | 'name'>;
+
 export interface MerchantApiKeyView {
   id: string;
   label: string;

@@ -144,7 +144,7 @@ export class ApplicationsService {
       if (count === 0) return false;
       await tx.merchantReview.create({ data: { merchantId, decision: body.decision, reason, reviewerId: actor.id!, createdAt: this.clock.now() } });
       await this.audit.record(
-        { actor, action: `merchant.application.${body.decision === 'APPROVED' ? 'approved' : 'rejected'}`, entityType: 'Merchant', entityId: merchantId, before: { status: 'PENDING_REVIEW' }, after: { status, reason }, meta },
+        { actor, merchantId, action: `merchant.application.${body.decision === 'APPROVED' ? 'approved' : 'rejected'}`, entityType: 'Merchant', entityId: merchantId, before: { status: 'PENDING_REVIEW' }, after: { status, reason }, meta },
         tx,
       );
       return true;

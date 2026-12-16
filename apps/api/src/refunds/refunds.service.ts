@@ -119,7 +119,7 @@ export class RefundsService {
     if (!payment) throw notFound('Payment');
     const refund = await this.reserve(paymentId, input, { ...payment, adminId: actor.id ?? undefined }, {}, async (tx, r) =>
       this.audit.record(
-        { actor, action: 'refund.created', entityType: 'Refund', entityId: r.id, after: { paymentId, amount: Number(r.amount), currency: r.currency, reason: r.reason }, meta },
+        { actor, merchantId: payment.merchantId, action: 'refund.created', entityType: 'Refund', entityId: r.id, after: { paymentId, amount: Number(r.amount), currency: r.currency, reason: r.reason }, meta },
         tx,
       ),
     );
