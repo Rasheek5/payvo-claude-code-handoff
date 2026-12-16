@@ -7,13 +7,15 @@ import type { PaymentMode } from './payments.js';
  * accounts and Payvo pays each merchant's bank account daily, T+2, one settlement per
  * merchant, mode and currency. Net = payments − refunds − the vendor fee stored on each
  * payment (at cost, no markup). A day whose net is zero or negative is skipped and rolls into
- * the next. Finance pays the bank transfer and marks the settlement paid.
+ * the next. Finance either sends it through a payout provider (see payouts.ts) or transfers it
+ * outside Payvo and marks it paid.
  */
 
 /** A payment that succeeded on day D is paid out on day D + this (UTC days). */
 export const SETTLEMENT_DELAY_DAYS = 2;
 
-export const SETTLEMENT_STATUSES = ['pending', 'paid', 'failed'] as const;
+/** processing: sent through a payout provider, waiting for it to confirm. */
+export const SETTLEMENT_STATUSES = ['pending', 'processing', 'paid', 'failed'] as const;
 export type SettlementStatus = (typeof SETTLEMENT_STATUSES)[number];
 export const settlementStatusSchema = z.enum(SETTLEMENT_STATUSES);
 
@@ -40,6 +42,14 @@ export interface SettlementBankSummary {
   last4: string;
 }
 
+/** Set once Finance sends the settlement through a payout provider. */
+export interface SettlementPayout {
+  provider: { id: string; name: string };
+  /** The provider's payout id; null until it has accepted the transfer. */
+  reference: string | null;
+  sentAt: string;
+}
+
 export interface SettlementView {
   id: string;
   merchant: { id: string; legalName: string };
@@ -61,10 +71,11 @@ export interface SettlementView {
   paidAt: string | null;
   paidReference: string | null;
   failureReason: string | null;
+  payout: SettlementPayout | null;
 }
 
 export interface SettlementList {
-  stats: { pendingCount: number; pending: { currency: Currency; net: number }[]; paid30dCount: number; failedCount: number };
+  stats: { pendingCount: number; pending: { currency: Currency; net: number }[]; processingCount: number; paid30dCount: number; failedCount: number };
   data: SettlementView[];
 }
 

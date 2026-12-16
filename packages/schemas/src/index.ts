@@ -16,6 +16,7 @@ export * from './onboarding.js';
 export * from './billing.js';
 export * from './risk.js';
 export * from './refunds.js';
+export * from './payouts.js';
 export * from './settlements.js';
 export * from './mandates.js';
 export * from './insights.js';

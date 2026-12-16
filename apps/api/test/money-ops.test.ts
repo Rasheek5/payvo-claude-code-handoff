@@ -1,6 +1,9 @@
 import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OnboardingData } from '../src/onboarding/onboarding-data.js';
+import { SecretBox } from '../src/secrets/secret-box.service.js';
+import { SettlementPayouts } from '../src/settlements/settlement-payouts.js';
+import { bankContext } from '../src/settlements/settlement-views.js';
 import { login, startApp, type TestApp } from './harness.js';
 
 let t: TestApp;
@@ -343,6 +346,89 @@ describe('settlements', () => {
     expect(await t.settlements.createDue()).toBe(1);
     const latest = (await t.req('GET', '/admin/settlements?mode=test', undefined, finance)).body.data[0];
     expect(latest).toMatchObject({ paymentCount: 1, refundCount: 1, gross: 9_000, refunds: 1_000, fees: 90, net: 7_910 });
+  });
+});
+
+describe('payout providers', () => {
+  let sim: string;
+  let rzpx: string;
+  const RZPX_WEBHOOK_SECRET = 'rzpx_whsec_1';
+  const pendingSettlements = async () => (await t.req('GET', '/admin/settlements?mode=test&status=pending', undefined, finance)).body.data as { id: string; net: number }[];
+
+  it('Finance sets up providers: secrets never returned, test-only adapters refuse live', async () => {
+    expect((await t.req('POST', '/admin/payout-providers', { name: 'Sim live', adapter: 'simulator', mode: 'live', currencies: ['SGD'] }, finance)).status).toBe(400);
+    const noSecret = await t.req('POST', '/admin/payout-providers', { name: 'RazorpayX', adapter: 'razorpayx', mode: 'test', currencies: ['INR'], credentials: { keyId: 'rzp_test_x', accountNumber: '2323230000123456' } }, finance);
+    expect(noSecret.body.issues).toEqual([expect.objectContaining({ path: 'credentials.keySecret' })]);
+    const liveKey = { keyId: 'rzp_live_x', keySecret: 'rzpx-secret-9876', accountNumber: '2323230000123456' };
+    expect((await t.req('POST', '/admin/payout-providers', { name: 'RazorpayX', adapter: 'razorpayx', mode: 'test', currencies: ['INR'], credentials: liveKey }, finance)).status).toBe(422);
+    expect((await t.req('POST', '/admin/payout-providers', { name: 'RazorpayX', adapter: 'razorpayx', mode: 'test', currencies: ['SGD'], credentials: liveKey }, finance)).status).toBe(400);
+
+    const created = await t.req(
+      'POST',
+      '/admin/payout-providers',
+      { name: 'RazorpayX', adapter: 'razorpayx', mode: 'test', currencies: ['INR'], credentials: { ...liveKey, keyId: 'rzp_test_x' }, webhookSecret: RZPX_WEBHOOK_SECRET },
+      finance,
+    );
+    expect(created.status).toBe(201);
+    rzpx = created.body.id;
+    expect(created.body).toMatchObject({ id: expect.stringMatching(/^pop_/), credentialHint: 'rzp_test_x · 2323230000123456', hasWebhookSecret: true, webhookUrl: expect.stringMatching(new RegExp(`/webhooks/payouts/${rzpx}$`)) });
+    expect(JSON.stringify(created.body)).not.toContain('rzpx-secret');
+    expect((await t.prisma.payoutProvider.findUniqueOrThrow({ where: { id: rzpx } })).credentialsSealed).not.toContain('rzpx-secret');
+
+    sim = (await t.req('POST', '/admin/payout-providers', { name: 'Test payouts', adapter: 'simulator', mode: 'test', currencies: ['SGD'] }, finance)).body.id;
+    expect((await t.req('PUT', '/admin/payout-providers/defaults', { mode: 'test', currency: 'SGD', providerId: rzpx }, finance)).status).toBe(409);
+    const list = await t.req('PUT', '/admin/payout-providers/defaults', { mode: 'test', currency: 'SGD', providerId: sim }, finance);
+    expect(list.body.defaults).toEqual([{ mode: 'test', currency: 'SGD', provider: { id: sim, name: 'Test payouts' } }]);
+    expect((await t.req('GET', '/admin/payout-providers', undefined, support)).status).toBe(403);
+    expect(await t.prisma.auditLog.count({ where: { entityType: 'PayoutProvider' } })).toBe(3);
+  });
+
+  it('sends a settlement through a provider; the background check pays it and the merchant hears', async () => {
+    const [s] = await pendingSettlements();
+    const sent = await t.req('POST', `/admin/settlements/${s!.id}/send`, { providerId: sim }, finance);
+    expect(sent.body).toMatchObject({ status: 'processing', payout: { provider: { id: sim, name: 'Test payouts' }, reference: expect.stringMatching(/^simpo_ok_/) } });
+    expect((await t.req('POST', `/admin/settlements/${s!.id}/send`, { providerId: sim }, finance)).status).toBe(409);
+    expect((await t.req('POST', `/admin/settlements/${s!.id}/mark-paid`, { reference: 'by-hand', paidOn: t.clock.now().toISOString().slice(0, 10) }, finance)).status).toBe(409);
+    expect((await t.req('POST', `/admin/settlements/${s!.id}/send`, { providerId: sim }, support)).status).toBe(403);
+
+    // Checked again only after the interval.
+    await t.app.get(SettlementPayouts).checkProcessing();
+    expect((await t.req('GET', `/admin/settlements/${s!.id}`, undefined, finance)).body.status).toBe('processing');
+    t.clock.advance(6 * 60);
+    await t.app.get(SettlementPayouts).checkProcessing();
+    const paid = (await t.req('GET', `/admin/settlements/${s!.id}`, undefined, finance)).body;
+    expect(paid).toMatchObject({ status: 'paid', paidReference: expect.stringMatching(/^SIMPO_OK_/) });
+    expect((await events('settlement.paid')).some((e) => (e.payload as { data: { id: string } }).data.id === s!.id)).toBe(true);
+    await t.settlements.sendPaidEmails();
+    expect(t.email.sent.filter((m) => m.template === 'settlement-paid' && m.text.includes(paid.paidReference))).toHaveLength(1);
+  });
+
+  it('a bounced transfer fails the settlement; Finance can still pay it by hand', async () => {
+    const [s] = await pendingSettlements();
+    // This payout goes to an account the test provider bounces.
+    const bank = { id: 'acct_1', holderName: 'Lumen Goods Pte Ltd', bankName: 'DBS Bank', currency: 'SGD', accountNumber: '012-340000-0000', swift: 'DBSSSGSG', primary: true };
+    await t.prisma.settlement.update({ where: { id: s!.id }, data: { bankSealed: t.app.get(SecretBox).seal(JSON.stringify(bank), bankContext(s!.id)) } });
+
+    await t.req('POST', `/admin/settlements/${s!.id}/send`, { providerId: sim }, finance);
+    t.clock.advance(6 * 60);
+    await t.app.get(SettlementPayouts).checkProcessing();
+    const failed = (await t.req('GET', `/admin/settlements/${s!.id}`, undefined, finance)).body;
+    expect(failed).toMatchObject({ status: 'failed', failureReason: 'Test payouts: Account closed (test payout)' });
+    const paid = await t.req('POST', `/admin/settlements/${s!.id}/mark-paid`, { reference: 'DBS-RETRY-1', paidOn: t.clock.now().toISOString().slice(0, 10) }, finance);
+    expect(paid.body).toMatchObject({ status: 'paid', paidReference: 'DBS-RETRY-1' });
+  });
+
+  it('provider webhooks need a valid signature; deactivating a provider clears its defaults', async () => {
+    const body = JSON.stringify({ event: 'payout.processed', payload: { payout: { entity: { id: 'pout_unknown', status: 'processed', utr: 'UTR1' } } } });
+    const sign = (secret: string) => createHmac('sha256', secret).update(body).digest('hex');
+    expect((await t.req('POST', `/webhooks/payouts/${rzpx}`, JSON.parse(body), undefined, { 'x-razorpay-signature': sign('wrong') })).status).toBe(400);
+    expect((await t.req('POST', `/webhooks/payouts/${sim}`, JSON.parse(body), undefined, { 'x-razorpay-signature': sign(RZPX_WEBHOOK_SECRET) })).status).toBe(400);
+    const ok = await t.req('POST', `/webhooks/payouts/${rzpx}`, JSON.parse(body), undefined, { 'x-razorpay-signature': sign(RZPX_WEBHOOK_SECRET) });
+    expect(ok.body).toEqual({ received: true, result: 'unknown_payout' });
+
+    const off = await t.req('PATCH', `/admin/payout-providers/${sim}`, { active: false }, finance);
+    expect(off.body).toMatchObject({ active: false });
+    expect((await t.req('GET', '/admin/payout-providers', undefined, finance)).body.defaults).toEqual([]);
   });
 });
 

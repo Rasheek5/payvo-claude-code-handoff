@@ -16,23 +16,24 @@ import { apiError, notFound } from '../common/errors.js';
 import type { RequestMeta } from '../common/request-meta.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SecretBox } from '../secrets/secret-box.service.js';
-import { OutboxService } from '../webhooks/outbox.service.js';
 import { SettlementJobs } from './settlement-jobs.js';
+import { SettlementTransitions } from './settlement-transitions.js';
 import { SETTLEMENT_INCLUDE, bankContext, toSettlementView, type SettlementRow } from './settlement-views.js';
 
 const LIST_LIMIT = 200;
 const DETAIL_LINES = 500;
 
 /**
- * Admin → Settlements. Finance sends the bank transfer outside Payvo, then marks the settlement
- * paid (or failed, e.g. the bank returned it; a failed one can be marked paid after a retry).
+ * Admin → Settlements. Finance sends a settlement through a payout provider (SettlementPayouts),
+ * or transfers it outside Payvo and marks it paid (or failed, e.g. the bank returned it; a failed
+ * one can be sent or marked paid again).
  */
 @Injectable()
 export class SettlementsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jobs: SettlementJobs,
-    private readonly outbox: OutboxService,
+    private readonly transitions: SettlementTransitions,
     private readonly audit: AuditService,
     private readonly box: SecretBox,
     private readonly clock: Clock,
@@ -40,7 +41,7 @@ export class SettlementsService {
 
   async list(q: SettlementListQuery): Promise<SettlementList> {
     const where: Prisma.SettlementWhereInput = { mode: q.mode, ...(q.merchantId ? { merchantId: q.merchantId } : {}) };
-    const [rows, pending, paid30dCount, failedCount] = await Promise.all([
+    const [rows, pending, processingCount, paid30dCount, failedCount] = await Promise.all([
       this.prisma.settlement.findMany({
         where: { ...where, ...(q.status ? { status: q.status } : {}) },
         include: SETTLEMENT_INCLUDE,
@@ -48,6 +49,7 @@ export class SettlementsService {
         take: LIST_LIMIT,
       }),
       this.prisma.settlement.groupBy({ by: ['currency'], where: { ...where, status: 'pending' }, _sum: { net: true }, _count: { _all: true } }),
+      this.prisma.settlement.count({ where: { ...where, status: 'processing' } }),
       this.prisma.settlement.count({ where: { ...where, status: 'paid', paidAt: { gte: addDays(this.clock.now(), -30) } } }),
       this.prisma.settlement.count({ where: { ...where, status: 'failed' } }),
     ]);
@@ -55,6 +57,7 @@ export class SettlementsService {
       stats: {
         pendingCount: pending.reduce((n, g) => n + g._count._all, 0),
         pending: pending.map((g) => ({ currency: g.currency as SettlementView['currency'], net: Number(g._sum.net ?? 0n) })),
+        processingCount,
         paid30dCount,
         failedCount,
       },
@@ -93,27 +96,19 @@ export class SettlementsService {
       throw apiError(400, 'VALIDATION_FAILED', 'The transfer date must be between the settlement date and today', { issues: [{ path: 'paidOn', message: 'Between the settlement date and today' }] });
     }
     await this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.settlement.updateMany({
-        where: { id, status: { in: ['pending', 'failed'] } },
-        data: { status: 'paid', paidAt, paidReference: body.reference, paidById: actor.id ?? null },
-      });
-      if (count === 0) throw apiError(409, 'INVALID_STATE', 'This settlement is already paid');
-      const row = await tx.settlement.findUniqueOrThrow({ where: { id }, include: SETTLEMENT_INCLUDE });
-      await this.audit.record({ actor, action: 'settlement.paid', entityType: 'Settlement', entityId: id, before: { status: s.status }, after: { status: 'paid', reference: body.reference, paidOn: body.paidOn }, meta }, tx);
-      await this.outbox.emit(tx, { merchantId: row.merchantId, mode: row.mode, type: 'settlement.paid', data: merchantView(row) });
+      // A settlement sent through a provider is settled by the provider, not by hand.
+      const done = await this.transitions.paid(tx, id, ['pending', 'failed'], { paidAt, reference: body.reference, paidById: actor.id ?? null }, { actor, meta });
+      if (!done) throw apiError(409, 'INVALID_STATE', s.status === 'processing' ? 'This settlement was sent through a payout provider; wait for it to confirm' : 'This settlement is already paid');
     });
     await this.jobs.sendPaidEmails();
     return toSettlementView(await this.find(id));
   }
 
   async markFailed(id: string, reason: string, actor: Actor, meta: RequestMeta): Promise<SettlementView> {
+    await this.find(id);
     await this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.settlement.updateMany({ where: { id, status: 'pending' }, data: { status: 'failed', failedAt: this.clock.now(), failureReason: reason } });
-      if (count === 0) {
-        await this.find(id);
-        throw apiError(409, 'INVALID_STATE', 'Only pending settlements can be marked failed');
-      }
-      await this.audit.record({ actor, action: 'settlement.failed', entityType: 'Settlement', entityId: id, after: { reason }, meta }, tx);
+      const done = await this.transitions.failed(tx, id, ['pending'], { failedAt: this.clock.now(), reason }, { actor, meta });
+      if (!done) throw apiError(409, 'INVALID_STATE', 'Only pending settlements can be marked failed');
     });
     return toSettlementView(await this.find(id));
   }
@@ -123,25 +118,4 @@ export class SettlementsService {
     if (!s) throw notFound('Settlement');
     return s;
   }
-}
-
-/** The settlement.paid webhook payload: the merchant's own figures, no bank or staff details. */
-function merchantView(s: SettlementRow) {
-  const v = toSettlementView(s);
-  return {
-    id: v.id,
-    object: 'settlement',
-    mode: v.mode,
-    currency: v.currency,
-    status: v.status,
-    cutoffDate: v.cutoffDate,
-    gross: v.gross,
-    refunds: v.refunds,
-    fees: v.fees,
-    net: v.net,
-    paymentCount: v.paymentCount,
-    refundCount: v.refundCount,
-    paidAt: v.paidAt,
-    paidReference: v.paidReference,
-  };
 }

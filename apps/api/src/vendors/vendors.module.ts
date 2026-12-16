@@ -23,6 +23,6 @@ import { VendorsService } from './vendors.service.js';
     SimulatorAdapter,
     { provide: VendorHttp, useClass: FetchVendorHttp },
   ],
-  exports: [AdapterRegistry, VendorSecrets],
+  exports: [AdapterRegistry, VendorSecrets, VendorHttp],
 })
 export class VendorsModule {}

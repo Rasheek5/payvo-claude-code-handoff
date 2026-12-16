@@ -10,6 +10,7 @@ import { EmailService } from '../email/email.service.js';
 import { OnboardingData } from '../onboarding/onboarding-data.js';
 import { PrismaService, type Db } from '../prisma/prisma.service.js';
 import { SecretBox } from '../secrets/secret-box.service.js';
+import { SettlementPayouts } from './settlement-payouts.js';
 import { bankContext } from './settlement-views.js';
 
 /** One payout batch: a merchant sub-account, mode and currency. */
@@ -44,13 +45,6 @@ export class SettlementJobs {
     private readonly email: EmailService,
     private readonly clock: Clock,
   ) {}
-
-  /** Creates today's settlements (once per day and key) and sends payout emails. Never reports more work. */
-  async runOnce(): Promise<boolean> {
-    await this.createDue();
-    await this.sendPaidEmails();
-    return false;
-  }
 
   /** Payments that succeeded before this instant are due today. */
   cutoff(now = this.clock.now()): Date {
@@ -160,16 +154,23 @@ export class SettlementJobs {
   }
 }
 
-/** Runs SettlementJobs in the background (off with BACKGROUND_JOBS=false; tests call runOnce). */
+/** Runs SettlementJobs and payout checks in the background (off with BACKGROUND_JOBS=false; tests call them directly). */
 @Injectable()
 export class SettlementWorker implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly poller: Poller;
 
   constructor(
     jobs: SettlementJobs,
+    payouts: SettlementPayouts,
     @Inject(ENV) private readonly env: Env,
   ) {
-    this.poller = new Poller(SettlementWorker.name, env.MONEY_JOBS_POLL_MS, () => jobs.runOnce());
+    this.poller = new Poller(SettlementWorker.name, env.MONEY_JOBS_POLL_MS, async () => {
+      await jobs.createDue();
+      const more = await payouts.checkProcessing();
+      // After the checks, so payouts a provider just confirmed are emailed in the same run.
+      await jobs.sendPaidEmails();
+      return more;
+    });
   }
 
   onApplicationBootstrap() {

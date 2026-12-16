@@ -851,45 +851,89 @@ model Refund {
 
 enum SettlementStatus {
   pending
+  /// Sent through a payout provider; waiting for it to confirm.
+  processing
   paid
   failed
 }
 
+/// How Payvo sends settlements (owner decision 2026-12-13: Finance chooses). Credentials are
+/// encrypted at rest (SecretBox) and never returned.
+model PayoutProvider {
+  id                  String          @id
+  name                String
+  adapter             String
+  /// Pays settlements of this mode only (test = provider sandbox).
+  mode                PaymentMode
+  currencies          String[]
+  active              Boolean         @default(true)
+  credentialsSealed   String
+  /// Non-secret credential values shown to recognise the provider.
+  credentialHint      String?
+  webhookSecretSealed String?
+  createdById         String
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  defaults            PayoutDefault[]
+  settlements         Settlement[]
+
+  @@unique([name])
+}
+
+/// The default provider for one mode and currency. No row = manual bank transfer.
+model PayoutDefault {
+  mode       PaymentMode
+  currency   String         @db.Char(3)
+  providerId String
+  provider   PayoutProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@id([mode, currency])
+}
+
 /// One daily payout per merchant, mode and currency (T+2, net of refunds and vendor fees).
 model Settlement {
-  id            String           @id
-  merchantId    String
-  merchant      Merchant         @relation(fields: [merchantId], references: [id], onDelete: Restrict)
-  accountId     String
-  account       MerchantAccount  @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  mode          PaymentMode
-  currency      String           @db.Char(3)
-  status        SettlementStatus @default(pending)
+  id               String           @id
+  merchantId       String
+  merchant         Merchant         @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  accountId        String
+  account          MerchantAccount  @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  mode             PaymentMode
+  currency         String           @db.Char(3)
+  status           SettlementStatus @default(pending)
   /// Payments that succeeded before this UTC day are included.
-  cutoffDate    DateTime         @db.Date
-  gross         BigInt
-  refunds       BigInt
-  fees          BigInt
-  net           BigInt
-  paymentCount  Int
-  refundCount   Int
+  cutoffDate       DateTime         @db.Date
+  gross            BigInt
+  refunds          BigInt
+  fees             BigInt
+  net              BigInt
+  paymentCount     Int
+  refundCount      Int
   /// Encrypted (SecretBox) copy of the bank account paid, taken when the settlement was made.
-  bankSealed    String?
-  bankName      String?
-  bankHolder    String?
-  bankLast4     String?
-  paidAt        DateTime?
-  paidReference String?
-  paidById      String?
-  failedAt      DateTime?
-  failureReason String?
+  bankSealed       String?
+  bankName         String?
+  bankHolder       String?
+  bankLast4        String?
+  paidAt           DateTime?
+  paidReference    String?
+  paidById         String?
+  failedAt         DateTime?
+  failureReason    String?
   /// Claimed by the job that emails the merchant once paid.
-  paidEmailAt   DateTime?
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
-  payments      Payment[]
-  refundLines   Refund[]
+  /// Set when sent through a payout provider.
+  payoutProviderId String?
+  payoutProvider   PayoutProvider?  @relation(fields: [payoutProviderId], references: [id], onDelete: Restrict)
+  payoutReference  String?
+  sentAt           DateTime?
+  sentById         String?
+  /// Last status check at the provider while processing.
+  payoutCheckedAt  DateTime?
+  paidEmailAt      DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  payments         Payment[]
+  refundLines      Refund[]
 
+  @@unique([payoutProviderId, payoutReference])
   @@unique([accountId, mode, currency, cutoffDate])
   @@index([status, createdAt])
 }

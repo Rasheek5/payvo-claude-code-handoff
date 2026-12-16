@@ -5,6 +5,7 @@ import { isoDay } from '../common/dates.js';
 export const SETTLEMENT_INCLUDE = {
   merchant: { select: { id: true, legalName: true } },
   account: { select: { id: true, name: true } },
+  payoutProvider: { select: { id: true, name: true } },
 } as const;
 export type SettlementRow = Prisma.SettlementGetPayload<{ include: typeof SETTLEMENT_INCLUDE }>;
 
@@ -31,5 +32,27 @@ export function toSettlementView(s: SettlementRow): SettlementView {
     paidAt: s.paidAt?.toISOString() ?? null,
     paidReference: s.paidReference,
     failureReason: s.failureReason,
+    payout: s.payoutProvider && s.sentAt ? { provider: s.payoutProvider, reference: s.payoutReference, sentAt: s.sentAt.toISOString() } : null,
+  };
+}
+
+/** The settlement.paid webhook payload: the merchant's own figures, no bank, provider or staff details. */
+export function merchantSettlementView(s: SettlementRow) {
+  const v = toSettlementView(s);
+  return {
+    id: v.id,
+    object: 'settlement',
+    mode: v.mode,
+    currency: v.currency,
+    status: v.status,
+    cutoffDate: v.cutoffDate,
+    gross: v.gross,
+    refunds: v.refunds,
+    fees: v.fees,
+    net: v.net,
+    paymentCount: v.paymentCount,
+    refundCount: v.refundCount,
+    paidAt: v.paidAt,
+    paidReference: v.paidReference,
   };
 }

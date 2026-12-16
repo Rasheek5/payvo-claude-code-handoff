@@ -142,3 +142,30 @@ test('dashboard, live activity and reports', async ({ page }) => {
   expect((await download).suggestedFilename()).toMatch(/^payvo-refunds-test-\d{4}-\d{2}-01-to-\d{4}-\d{2}-\d{2}\.csv$/);
   await expect(page.getByText(/Refunds: \d+ rows? downloaded/)).toBeVisible();
 });
+
+test('Finance adds a payout provider and makes it the default for a currency', async ({ page }) => {
+  await adminSignIn(page);
+  await page.goto(`${ADMIN}/settlements?mode=test`);
+  await page.getByRole('link', { name: 'Payout providers' }).click();
+  await expect(page.getByText('No payout providers yet.')).toBeVisible();
+
+  await page.getByRole('button', { name: '+ Add provider' }).click();
+  const modal = page.getByRole('dialog');
+  await modal.getByLabel('Provider', { exact: true }).selectOption('simulator');
+  await expect(modal.getByRole('radio', { name: 'Live mode' })).toBeDisabled();
+  await modal.getByLabel('Name *').fill('Test payouts');
+  await modal.getByRole('button', { name: 'Add provider' }).click();
+  await expect(page.getByText('Test payouts added')).toBeVisible();
+
+  const row = page.getByRole('row', { name: /Test payouts/ });
+  await expect(row).toContainText('Payvo Test Payouts');
+  const sgd = page.getByLabel('Default payout provider for Test SGD');
+  await expect(sgd).toHaveValue('');
+  await sgd.selectOption({ label: 'Test payouts' });
+  await expect(page.getByText('Test SGD default saved')).toBeVisible();
+  await expect(sgd).toHaveValue(/^pop_/);
+
+  await row.getByRole('switch', { name: 'Test payouts active' }).click();
+  await expect(page.getByText('Test payouts deactivated')).toBeVisible();
+  await expect(page.getByText('Every currency is paid by manual bank transfer.')).toBeVisible();
+});

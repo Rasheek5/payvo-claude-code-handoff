@@ -1,21 +1,28 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, type RawBodyRequest } from '@nestjs/common';
+import type { FastifyRequest } from 'fastify';
 import {
   markSettlementFailedSchema,
   markSettlementPaidSchema,
+  sendSettlementSchema,
   settlementListQuerySchema,
   type MarkSettlementPaid,
   type SettlementListQuery,
 } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, Public, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { apiError } from '../common/errors.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
+import { SettlementPayouts } from './settlement-payouts.js';
 import { SettlementsService } from './settlements.service.js';
 
 @Controller('admin/settlements')
 export class SettlementsController {
-  constructor(private readonly settlements: SettlementsService) {}
+  constructor(
+    private readonly settlements: SettlementsService,
+    private readonly payouts: SettlementPayouts,
+  ) {}
 
   @RequirePermission('settlements', 'view')
   @Get()
@@ -36,6 +43,14 @@ export class SettlementsController {
     return this.settlements.bankDetails(id, actorFor(auth.user), meta);
   }
 
+  /** Sends the payout through a payout provider (Finance's choice; the currency default is only preselected). */
+  @RequirePermission('settlements', 'edit')
+  @Post(':id/send')
+  @HttpCode(200)
+  send(@CurrentAuth() auth: AuthContext, @Param('id') id: string, @Body(new ZodPipe(sendSettlementSchema)) body: { providerId: string }, @Meta() meta: RequestMeta) {
+    return this.payouts.send(id, body.providerId, actorFor(auth.user), meta);
+  }
+
   @RequirePermission('settlements', 'edit')
   @Post(':id/mark-paid')
   @HttpCode(200)
@@ -53,5 +68,20 @@ export class SettlementsController {
     @Meta() meta: RequestMeta,
   ) {
     return this.settlements.markFailed(id, body.reason, actorFor(auth.user), meta);
+  }
+}
+
+/** Inbound payout provider events. Authenticated by the provider's signature over the raw body. */
+@Controller('webhooks/payouts')
+export class PayoutWebhooksController {
+  constructor(private readonly payouts: SettlementPayouts) {}
+
+  @Public()
+  @Post(':providerId')
+  @HttpCode(200)
+  async receive(@Param('providerId') providerId: string, @Req() req: RawBodyRequest<FastifyRequest>) {
+    if (!req.rawBody) throw apiError(400, 'VALIDATION_FAILED', 'Empty body');
+    const headers = Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
+    return { received: true, result: await this.payouts.webhook(providerId, req.rawBody.toString('utf8'), headers) };
   }
 }
