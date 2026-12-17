@@ -74,6 +74,12 @@ export interface SettlementView {
   payout: SettlementPayout | null;
 }
 
+/** `data` of the settlement.paid webhook: the payout as the merchant sees it (amounts in minor units). */
+export type SettlementEventData = { object: 'settlement' } & Pick<
+  SettlementView,
+  'id' | 'mode' | 'currency' | 'status' | 'cutoffDate' | 'gross' | 'refunds' | 'fees' | 'net' | 'paymentCount' | 'refundCount' | 'paidAt' | 'paidReference'
+>;
+
 export interface SettlementList {
   stats: { pendingCount: number; pending: { currency: Currency; net: number }[]; processingCount: number; paid30dCount: number; failedCount: number };
   data: SettlementView[];

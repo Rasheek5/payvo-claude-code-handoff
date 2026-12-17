@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { emailSchema } from './auth.js';
-import type { Country } from './common.js';
+import { type Country, metadataSchema } from './common.js';
 import { currencySchema, type Currency } from './money.js';
 import { MANDATE_METHODS, type MandateMethod, type PaymentMode } from './payments.js';
 
@@ -57,32 +57,26 @@ const isoDate = z.iso.date('Use a date (YYYY-MM-DD)');
 /** POST /v1/mandates (header `Idempotency-Key` required). */
 export const createMandateSchema = z
   .object({
-    method: z.enum(MANDATE_METHODS),
-    currency: currencySchema,
-    /** Largest single charge, minor units. */
-    maxAmount: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    frequency: z.enum(MANDATE_FREQUENCIES).default('as_presented'),
-    reference: z.string().trim().min(1).max(100),
-    description: z.string().trim().max(500).optional(),
-    customerEmail: emailSchema,
-    customerName: z.string().trim().min(1).max(200).optional(),
-    /** Last day charges are allowed (UTC). Default: no end (up to the scheme maximum). */
-    validUntil: isoDate.optional(),
-    /** Where the hosted page sends the customer when they're done. */
-    returnUrl: z.url({ protocol: /^https?$/ }).max(2000).optional(),
-    metadata: z
-      .record(z.string().min(1).max(40), z.string().max(500))
-      .refine((m) => Object.keys(m).length <= 20, 'At most 20 keys')
-      .optional(),
+    method: z.enum(MANDATE_METHODS).describe('`egiro` (Singapore, SGD) or `nach` (India, INR).'),
+    currency: currencySchema.describe('SGD for eGIRO, INR for NACH.'),
+    maxAmount: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).describe('The largest single charge, in minor units.'),
+    frequency: z.enum(MANDATE_FREQUENCIES).default('as_presented').describe('How often you will charge, as shown to the customer and their bank.'),
+    reference: z.string().trim().min(1).max(100).describe('Your reference, e.g. a subscription id.'),
+    description: z.string().trim().max(500).optional().describe('Shown to the customer when they authorise.'),
+    customerEmail: emailSchema.describe("The customer's email. Stored encrypted."),
+    customerName: z.string().trim().min(1).max(200).optional().describe("The account holder's name. Stored encrypted."),
+    validUntil: isoDate.optional().describe(`Last day charges are allowed (YYYY-MM-DD, UTC). Default: up to ${MANDATE_MAX_YEARS} years.`),
+    returnUrl: z.url({ protocol: /^https?$/ }).max(2000).optional().describe('Where the authorisation page sends the customer when they are done.'),
+    metadata: metadataSchema.optional(),
   })
   .strict()
   .refine((m) => MANDATE_CURRENCY[m.method] === m.currency, { message: 'eGIRO mandates are in SGD and NACH mandates in INR', path: ['currency'] });
 export type CreateMandate = z.input<typeof createMandateSchema>;
 
 export const mandateListQuerySchema = z.object({
-  status: mandateStatusSchema.optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
-  startingAfter: z.string().max(64).optional(),
+  status: mandateStatusSchema.optional().describe('Only mandates with this status.'),
+  limit: z.coerce.number().int().min(1).max(100).default(25).describe('How many to return (1 to 100).'),
+  startingAfter: z.string().max(64).optional().describe('A mandate id: return the mandates created before it (pagination).'),
 });
 export type MandateListQuery = z.infer<typeof mandateListQuerySchema>;
 
@@ -143,7 +137,7 @@ export interface AdminMandateList {
   data: AdminMandateView[];
 }
 
-export const cancelMandateSchema = z.object({ reason: z.string().trim().max(500).optional() }).strict();
+export const cancelMandateSchema = z.object({ reason: z.string().trim().max(500).optional().describe('Why it was cancelled, for your records.') }).strict();
 
 // ── hosted authorisation page ──
 

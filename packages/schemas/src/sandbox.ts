@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { emailSchema } from './auth.js';
-import type { CheckoutSessionView, CreateCheckoutSession } from './checkout.js';
+import type { CheckoutSessionView, CreateCheckoutSession, SimulateOutcome } from './checkout.js';
 import { currencySchema } from './money.js';
 import { WEBHOOK_EVENT_TYPES, type WebhookEventType } from './webhooks.js';
 
@@ -47,3 +47,35 @@ export const SANDBOX_TIPS = [
   'Webhooks go only to endpoints in the same mode: add a test-mode endpoint to receive test events.',
   'Test payouts to a bank account number ending in 0000 bounce, so you can see a failed payout.',
 ] as const;
+
+/**
+ * Payvo test processor cards. Only these numbers are accepted, so a real card number typed by
+ * mistake is refused in the browser; card numbers are never sent anywhere, only the outcome.
+ */
+export const TEST_CARDS: Record<
+  string,
+  { label: string; threeDS: boolean; outcome: SimulateOutcome }
+> = {
+  '4242424242424242': { label: 'Succeeds', threeDS: false, outcome: { outcome: 'succeed' } },
+  '4000002760003184': {
+    label: 'Asks for 3-D Secure, then succeeds',
+    threeDS: true,
+    outcome: { outcome: 'succeed' },
+  },
+  '4000000000000002': {
+    label: 'Declined',
+    threeDS: false,
+    outcome: { outcome: 'fail', failureCode: 'card_declined' },
+  },
+  '4000000000009995': {
+    label: 'Insufficient funds',
+    threeDS: false,
+    outcome: { outcome: 'fail', failureCode: 'insufficient_funds' },
+  },
+};
+
+/** UPI ids starting with "fail" are declined by the test processor. */
+export const upiOutcome = (vpa: string): SimulateOutcome =>
+  vpa.toLowerCase().startsWith('fail')
+    ? { outcome: 'fail', failureCode: 'upi_declined' }
+    : { outcome: 'succeed' };

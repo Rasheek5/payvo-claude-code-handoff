@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { metadataSchema } from './common.js';
 import type { Currency } from './money.js';
 import type { PaymentMode } from './payments.js';
 
@@ -23,20 +24,17 @@ export const REFUND_REASON_LABELS: Record<RefundReason, string> = {
 
 const refundFields = {
   /** Minor units; omit for the whole remaining amount. */
-  amount: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
-  reason: z.enum(REFUND_REASONS).default('requested_by_customer'),
-  note: z.string().trim().max(500).optional(),
+  amount: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional().describe('Minor units. Omit to refund everything not yet refunded.'),
+  reason: z.enum(REFUND_REASONS).default('requested_by_customer').describe('Why the payment is refunded.'),
+  note: z.string().trim().max(500).optional().describe('An internal note, never shown to the customer.'),
 };
 
 /** POST /v1/refunds (header `Idempotency-Key` required). */
 export const createRefundSchema = z
   .object({
-    paymentId: z.string().min(1).max(64),
+    paymentId: z.string().min(1).max(64).describe('The succeeded payment to refund.'),
     ...refundFields,
-    metadata: z
-      .record(z.string().min(1).max(40), z.string().max(500))
-      .refine((m) => Object.keys(m).length <= 20, 'At most 20 keys')
-      .optional(),
+    metadata: metadataSchema.optional(),
   })
   .strict();
 export type CreateRefund = z.input<typeof createRefundSchema>;
@@ -46,9 +44,9 @@ export const adminRefundSchema = z.object(refundFields).strict();
 export type AdminRefundInput = z.input<typeof adminRefundSchema>;
 
 export const refundListQuerySchema = z.object({
-  paymentId: z.string().max(64).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
-  startingAfter: z.string().max(64).optional(),
+  paymentId: z.string().max(64).optional().describe("Only this payment's refunds."),
+  limit: z.coerce.number().int().min(1).max(100).default(25).describe('How many to return (1 to 100).'),
+  startingAfter: z.string().max(64).optional().describe('A refund id: return the refunds created before it (pagination).'),
 });
 export type RefundListQuery = z.infer<typeof refundListQuerySchema>;
 

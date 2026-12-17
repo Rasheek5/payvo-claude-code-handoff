@@ -60,6 +60,7 @@ jobs:
           - { name: web-admin, target: web, app: web-admin }
           - { name: web-merchant, target: web, app: web-merchant }
           - { name: web-checkout, target: web, app: web-checkout }
+          - { name: web-docs, target: web, app: web-docs }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { emailSchema } from './auth.js';
-import { countrySchema, type Country } from './common.js';
+import { countrySchema, type Country, metadataSchema } from './common.js';
 import { currencySchema, type Currency } from './money.js';
 import { COUNTRY_METHODS, paymentMethodSchema, type PaymentMethod } from './payment-methods.js';
 import type { PaymentMode, PaymentStatus } from './payments.js';
@@ -17,20 +17,23 @@ const httpUrl = z.url({ protocol: /^https?$/ }).max(2000);
 /** POST /v1/checkout/sessions. `amount` in minor units. `methods` limits what the customer sees. */
 export const createCheckoutSessionSchema = z
   .object({
-    amount: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    currency: currencySchema,
-    country: countrySchema,
-    reference: z.string().trim().min(1).max(100),
-    description: z.string().trim().max(500).optional(),
-    customerEmail: emailSchema.optional(),
-    successUrl: httpUrl,
-    cancelUrl: httpUrl,
-    methods: z.array(checkoutMethodSchema).min(1).optional(),
-    expiresInMinutes: z.number().int().min(CHECKOUT_TTL_MINUTES.min).max(CHECKOUT_TTL_MINUTES.max).default(CHECKOUT_TTL_MINUTES.default),
-    metadata: z
-      .record(z.string().min(1).max(40), z.string().max(500))
-      .refine((m) => Object.keys(m).length <= 20, 'At most 20 keys')
-      .optional(),
+    amount: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).describe('Amount in minor units, e.g. 4590 for SGD 45.90.'),
+    currency: currencySchema.describe('Three-letter currency code.'),
+    country: countrySchema.describe("The customer's country: decides which methods the page offers."),
+    reference: z.string().trim().min(1).max(100).describe('Your reference, e.g. an order number.'),
+    description: z.string().trim().max(500).optional().describe('Shown to the customer on the checkout page.'),
+    customerEmail: emailSchema.optional().describe("The customer's email, if you know it. Stored encrypted."),
+    successUrl: httpUrl.describe('Where the customer goes after paying.'),
+    cancelUrl: httpUrl.describe('Where the customer goes if they cancel.'),
+    methods: z.array(checkoutMethodSchema).min(1).optional().describe('Limit the methods shown. Default: every method available in the country.'),
+    expiresInMinutes: z
+      .number()
+      .int()
+      .min(CHECKOUT_TTL_MINUTES.min)
+      .max(CHECKOUT_TTL_MINUTES.max)
+      .default(CHECKOUT_TTL_MINUTES.default)
+      .describe(`How long the page can be used, in minutes (${CHECKOUT_TTL_MINUTES.min} to ${CHECKOUT_TTL_MINUTES.max}).`),
+    metadata: metadataSchema.optional(),
   })
   .strict()
   .refine((s) => !s.methods || s.methods.every((m) => COUNTRY_METHODS[s.country].includes(m)), {

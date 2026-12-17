@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1.7
 #
-# Payvo images (docs/SECURITY.md, infrastructure). One build, four services:
+# Payvo images (docs/SECURITY.md, infrastructure). One build, five services:
 #   docker build --target api .                                  -> NestJS API (:4000)
 #   docker build --target web --build-arg APP=web-admin .        -> admin.payvo.io (:3001)
 #   docker build --target web --build-arg APP=web-merchant .     -> merchant.payvo.io (:3002)
 #   docker build --target web --build-arg APP=web-checkout .     -> pay.payvo.io (:3003)
+#   docker build --target web --build-arg APP=web-docs .         -> docs.payvo.io (:3004)
 #   docker build --target migrate .                              -> one-off: prisma migrate deploy
 #
 # Hardening: base pinned by digest (Dependabot bumps it); production dependencies only; npm,

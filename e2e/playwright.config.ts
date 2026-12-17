@@ -31,5 +31,10 @@ export default defineConfig({
       env: { API_URL: API },
       reuseExistingServer: false,
     },
+    {
+      command: 'pnpm --filter @payvo/web-docs exec next start -p 3104',
+      url: 'http://localhost:3104/healthz',
+      reuseExistingServer: false,
+    },
   ],
 });

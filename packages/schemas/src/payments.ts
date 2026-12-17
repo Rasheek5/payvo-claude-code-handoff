@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { emailSchema } from './auth.js';
-import { countrySchema, type Country } from './common.js';
+import { countrySchema, type Country, metadataSchema } from './common.js';
 import { currencySchema, type Currency } from './money.js';
 import { isMethodInCountry, paymentMethodSchema, type PaymentMethod } from './payment-methods.js';
 import type { CredentialType } from './vendors.js';
@@ -38,8 +38,6 @@ export const PAYMENT_TRANSITIONS: Record<PaymentStatus, readonly PaymentStatus[]
 };
 export const canTransition = (from: PaymentStatus, to: PaymentStatus) => PAYMENT_TRANSITIONS[from].includes(to);
 
-const MAX_METADATA_KEYS = 20;
-
 /** Recurring methods are charged against an active mandate (`mandateId`); other methods never take one. */
 export const MANDATE_METHODS = ['egiro', 'nach'] as const satisfies readonly PaymentMethod[];
 export type MandateMethod = (typeof MANDATE_METHODS)[number];
@@ -48,20 +46,17 @@ export const isMandateMethod = (m: PaymentMethod): m is MandateMethod => (MANDAT
 /** POST /v1/payments. `amount` is in minor units (e.g. 1050 = SGD 10.50). */
 export const createPaymentSchema = z
   .object({
-    amount: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
-    currency: currencySchema,
-    country: countrySchema,
-    method: paymentMethodSchema,
-    reference: z.string().trim().min(1).max(100),
-    description: z.string().trim().max(500).optional(),
-    customerEmail: emailSchema.optional(),
-    returnUrl: z.url({ protocol: /^https?$/ }).max(2000).optional(),
-    metadata: z
-      .record(z.string().min(1).max(40), z.string().max(500))
-      .refine((m) => Object.keys(m).length <= MAX_METADATA_KEYS, `At most ${MAX_METADATA_KEYS} keys`)
-      .optional(),
+    amount: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).describe('Amount in minor units, e.g. 1050 for SGD 10.50 (VND has no minor unit).'),
+    currency: currencySchema.describe('Three-letter currency code.'),
+    country: countrySchema.describe("The customer's country: decides which methods and vendors can be used."),
+    method: paymentMethodSchema.describe('Payment method; it must be offered in `country`.'),
+    reference: z.string().trim().min(1).max(100).describe('Your reference, e.g. an order number. Shown to staff and in reports.'),
+    description: z.string().trim().max(500).optional().describe('What the customer is paying for.'),
+    customerEmail: emailSchema.optional().describe("The customer's email. Stored encrypted."),
+    returnUrl: z.url({ protocol: /^https?$/ }).max(2000).optional().describe('Where to send the customer after a redirect method (e.g. a bank page).'),
+    metadata: metadataSchema.optional(),
     /** Charge an active eGIRO / NACH mandate (method must be the mandate's). */
-    mandateId: z.string().max(64).optional(),
+    mandateId: z.string().max(64).optional().describe('Charge an active eGIRO or NACH mandate. Required for those methods, not allowed for others.'),
   })
   .strict()
   .refine((p) => isMethodInCountry(p.country, p.method), { message: 'Method is not available in this country', path: ['method'] })
@@ -75,10 +70,10 @@ export type CreatePayment = z.input<typeof createPaymentSchema>;
 export const idempotencyKeySchema = z.string().trim().min(1).max(255);
 
 export const paymentListQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).default(25),
+  limit: z.coerce.number().int().min(1).max(100).default(25).describe('How many to return (1 to 100).'),
   /** Return payments created before this payment id (newest first). */
-  startingAfter: z.string().max(64).optional(),
-  status: paymentStatusSchema.optional(),
+  startingAfter: z.string().max(64).optional().describe('A payment id: return the payments created before it (pagination).'),
+  status: paymentStatusSchema.optional().describe('Only payments with this status.'),
 });
 export type PaymentListQuery = z.infer<typeof paymentListQuerySchema>;
 

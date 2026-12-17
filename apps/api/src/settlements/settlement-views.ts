@@ -1,5 +1,5 @@
 import type { Prisma } from '@payvo/db';
-import type { Currency, SettlementView } from '@payvo/schemas';
+import type { Currency, SettlementEventData, SettlementView } from '@payvo/schemas';
 import { isoDay } from '../common/dates.js';
 
 export const SETTLEMENT_INCLUDE = {
@@ -40,11 +40,11 @@ export function toSettlementView(s: SettlementRow): SettlementView {
 export const withoutProvider = <T extends SettlementView>(v: T): T => ({ ...v, payout: null });
 
 /** The settlement.paid webhook payload: the merchant's own figures, no bank, provider or staff details. */
-export function merchantSettlementView(s: SettlementRow) {
+export function merchantSettlementView(s: SettlementRow): SettlementEventData {
   const v = toSettlementView(s);
   return {
     id: v.id,
-    object: 'settlement',
+    object: 'settlement' as const,
     mode: v.mode,
     currency: v.currency,
     status: v.status,

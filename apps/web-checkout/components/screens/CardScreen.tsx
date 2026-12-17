@@ -3,7 +3,8 @@ import type { CheckoutAction } from '@payvo/schemas';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { PAY_FORM } from '../PayFooter';
 import { BackButton, ScreenLoading, TestHint } from './common';
-import { TEST_CARDS, formatCardNumber, formatExpiry } from '@/lib/test-cards';
+import { TEST_CARDS } from '@payvo/schemas';
+import { formatCardNumber, formatExpiry } from '@/lib/test-cards';
 import { loadStripe, type StripeCardElement, type StripeJs } from '@/lib/vendor-sdk';
 
 type ConfirmResult = { error?: { message?: string } };

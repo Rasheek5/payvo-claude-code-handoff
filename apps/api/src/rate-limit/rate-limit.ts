@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, Inject, Injectable, SetMetadata } from '
 import { Reflector } from '@nestjs/core';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { createHash } from 'node:crypto';
+import { MERCHANT_KEY_RATE_LIMIT_PER_MINUTE } from '@payvo/schemas';
 import { apiError } from '../common/errors.js';
 import { ENV, type Env } from '../config/env.js';
 import { RateLimiter } from './rate-limiter.js';
@@ -60,7 +61,7 @@ export const LIMITS = {
 } satisfies Record<string, LimitRule[]>;
 
 /** Merchant API, per secret key: ~20 requests a second sustained. */
-export const API_KEY_LIMIT = { name: 'apikey', limit: 1200, windowSec: MINUTE };
+export const API_KEY_LIMIT = { name: 'apikey', limit: MERCHANT_KEY_RATE_LIMIT_PER_MINUTE, windowSec: MINUTE };
 
 /** The counter key for one rule and subject. Hashed: Redis never holds emails, tokens or key ids. */
 export const bucketKey = (rule: Pick<LimitRule, 'name'>, subject: string) =>

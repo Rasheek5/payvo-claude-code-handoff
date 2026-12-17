@@ -101,6 +101,8 @@ export const MERCHANT_KEY_RESOURCE_LABELS: Record<MerchantKeyResource, string> =
 };
 /** Most addresses a key can be locked to. */
 export const MERCHANT_KEY_MAX_IPS = 20;
+/** Requests one secret key may make per minute on /v1; more get 429 RATE_LIMITED. */
+export const MERCHANT_KEY_RATE_LIMIT_PER_MINUTE = 1200;
 
 const ipOrRange = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()], { error: 'Enter an IP address or range, e.g. 203.0.113.7 or 203.0.113.0/24' });
 

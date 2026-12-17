@@ -28,7 +28,7 @@ import {
 import { ThreeDSScreen } from './screens/ThreeDSScreen';
 import { UpiScreen } from './screens/UpiScreen';
 import { checkoutApi, newAttemptKey } from '@/lib/checkout-api';
-import { upiOutcome, type TEST_CARDS } from '@/lib/test-cards';
+import { upiOutcome, type TEST_CARDS } from '@payvo/schemas';
 import { openRazorpay } from '@/lib/vendor-sdk';
 
 type TestCard = (typeof TEST_CARDS)[string];
