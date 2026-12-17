@@ -45,3 +45,15 @@ test('your sessions: sign out another browser', async ({ page, browser }) => {
   await expect(other).toHaveURL(`${ADMIN}/login`);
   await other.close();
 });
+
+test('settings: look up a customer’s data by email', async ({ page }) => {
+  await adminSignIn(page);
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  const card = page.locator('.card', { hasText: 'Customer data' });
+  await expect(card).toContainText('removed automatically after 7 years');
+  await card.getByLabel('Customer email').fill('nobody@example.com');
+  await card.getByRole('button', { name: 'Find data' }).click();
+  await expect(card).toContainText('No data found for nobody@example.com at every merchant.');
+  await expect(card.getByRole('button', { name: 'Erase customer data' })).toHaveCount(0);
+});
+

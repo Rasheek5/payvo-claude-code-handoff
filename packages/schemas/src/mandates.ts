@@ -100,7 +100,8 @@ export interface MandateView {
   frequency: MandateFrequency;
   reference: string;
   description: string | null;
-  customerEmail: string;
+  /** Null once the customer's data was erased (ended mandates only). */
+  customerEmail: string | null;
   customerName: string | null;
   validUntil: string | null;
   /** Send the customer here to authorise the mandate. */

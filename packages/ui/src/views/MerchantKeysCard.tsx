@@ -1,11 +1,20 @@
 'use client';
 import { useState, type FormEvent } from 'react';
-import type { MerchantAccountOption, MerchantApiKeyCreated, MerchantApiKeyView, PaymentMode } from '@payvo/schemas';
+import {
+  MERCHANT_KEY_RESOURCE_LABELS,
+  MERCHANT_KEY_RESOURCES,
+  MERCHANT_KEY_SCOPES,
+  type MerchantAccountOption,
+  type MerchantApiKeyCreated,
+  type MerchantApiKeyView,
+  type MerchantKeyScope,
+  type PaymentMode,
+} from '@payvo/schemas';
 import { fieldErrors } from '../auth/api';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { SelectField, TextField } from '../components/Field';
+import { SelectField, TextAreaField, TextField } from '../components/Field';
 import { formatDate, formatRelative } from '../components/format';
 import { useToast } from '../components/hooks';
 import { Modal, ModalBody } from '../components/Modal';
@@ -90,6 +99,7 @@ export function MerchantKeysCard({
                 <th>Key</th>
                 <th>Environment</th>
                 <th>Account</th>
+                <th>Access</th>
                 <th>Status</th>
                 <th>Created</th>
                 <th>Last Used</th>
@@ -107,6 +117,13 @@ export function MerchantKeysCard({
                   </td>
                   <td>{k.mode === 'live' ? 'Live' : 'Test'}</td>
                   <td>{k.account.name}</td>
+                  <td>
+                    {k.scopes.length === MERCHANT_KEY_SCOPES.length ? 'Full access' : 'Restricted'}
+                    <div className="td-sub" title={k.scopes.join(', ')}>
+                      {k.scopes.length === MERCHANT_KEY_SCOPES.length ? 'All resources' : scopeSummary(k.scopes)}
+                      {k.allowedIps.length > 0 && ` · ${k.allowedIps.length === 1 ? k.allowedIps[0] : `${k.allowedIps.length} IP ranges`}`}
+                    </div>
+                  </td>
                   <td>
                     <span className={`badge ${k.status === 'active' ? 'b-green' : 'b-red'}`}>
                       {k.status === 'active' ? 'Active' : 'Revoked'}
@@ -136,7 +153,7 @@ export function MerchantKeysCard({
               ))}
               {keys.length === 0 && (
                 <tr>
-                  <td colSpan={editable ? 7 : 6} className="tbl-empty">
+                  <td colSpan={editable ? 8 : 7} className="tbl-empty">
                     No keys yet.
                   </td>
                 </tr>
@@ -208,6 +225,9 @@ function GenerateKeyModal({
   const [label, setLabel] = useState('');
   const [mode, setMode] = useState<PaymentMode>('test');
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? '');
+  const [restricted, setRestricted] = useState(false);
+  const [scopes, setScopes] = useState<MerchantKeyScope[]>([]);
+  const [ips, setIps] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -217,10 +237,22 @@ function GenerateKeyModal({
     setBusy(true);
     setErrors({});
     setFormError(null);
-    const res = await run<MerchantApiKeyCreated>('POST', endpoint, { label, mode, accountId });
+    const allowedIps = ips.split(/[\s,]+/).filter(Boolean);
+    const res = await run<MerchantApiKeyCreated>('POST', endpoint, {
+      label,
+      mode,
+      accountId,
+      ...(restricted ? { scopes } : {}),
+      allowedIps,
+    });
     setBusy(false);
     if (res.ok) return onCreated(res.data);
-    if (res.error.code === 'VALIDATION_FAILED') setErrors(fieldErrors(res.error));
+    if (res.error.code === 'VALIDATION_FAILED') {
+      const errs = fieldErrors(res.error);
+      // One message for the list, whichever entry was wrong.
+      const ipError = Object.entries(errs).find(([k]) => k.startsWith('allowedIps'))?.[1];
+      setErrors({ ...errs, ...(ipError ? { allowedIps: ipError } : {}) });
+    }
     else setFormError(res.error.message);
   }
 
@@ -275,6 +307,31 @@ function GenerateKeyModal({
               </label>
             </div>
           </fieldset>
+          <fieldset className="field fieldset">
+            <legend className="legend">Permissions</legend>
+            <div className="choice-row">
+              <label className="choice">
+                <input type="radio" name="access" checked={!restricted} onChange={() => setRestricted(false)} />
+                Full access
+              </label>
+              <label className="choice">
+                <input type="radio" name="access" checked={restricted} onChange={() => setRestricted(true)} />
+                Restricted
+              </label>
+            </div>
+            {restricted && (
+              <ScopePicker value={scopes} onChange={setScopes} error={errors.scopes} />
+            )}
+          </fieldset>
+          <TextAreaField
+            label="Allowed IP addresses (optional)"
+            hint="Your servers' addresses or ranges, one per line, e.g. 203.0.113.7 or 203.0.113.0/24. Leave empty to allow any."
+            rows={2}
+            className="mono"
+            value={ips}
+            onChange={(e) => setIps(e.target.value)}
+            error={errors.allowedIps}
+          />
           {!liveAllowed && (
             <div className="modal-note">
               Live keys become available once the merchant is approved.
@@ -297,5 +354,58 @@ function GenerateKeyModal({
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** "Payments (read, write) · Refunds (read)": a restricted key's scopes, for the table. */
+function scopeSummary(scopes: MerchantKeyScope[]): string {
+  return MERCHANT_KEY_RESOURCES.flatMap((r) => {
+    const access = (['read', 'write'] as const).filter((a) => scopes.includes(`${r}:${a}`));
+    return access.length ? [`${MERCHANT_KEY_RESOURCE_LABELS[r]} (${access.join(', ')})`] : [];
+  }).join(' · ');
+}
+
+/** Read and write per resource. Write includes nothing else: grant read too if the key needs it. */
+function ScopePicker({
+  value,
+  onChange,
+  error,
+}: {
+  value: MerchantKeyScope[];
+  onChange: (scopes: MerchantKeyScope[]) => void;
+  error?: string;
+}) {
+  const toggle = (scope: MerchantKeyScope) =>
+    onChange(value.includes(scope) ? value.filter((s) => s !== scope) : [...value, scope]);
+  return (
+    <>
+      <table className="tbl scope-tbl">
+        <thead>
+          <tr>
+            <th>Resource</th>
+            <th className="perm-cell">Read</th>
+            <th className="perm-cell">Write</th>
+          </tr>
+        </thead>
+        <tbody>
+          {MERCHANT_KEY_RESOURCES.map((r) => (
+            <tr key={r}>
+              <td>{MERCHANT_KEY_RESOURCE_LABELS[r]}</td>
+              {(['read', 'write'] as const).map((a) => (
+                <td key={a} className="perm-cell">
+                  <input
+                    type="checkbox"
+                    aria-label={`${MERCHANT_KEY_RESOURCE_LABELS[r]}: ${a}`}
+                    checked={value.includes(`${r}:${a}`)}
+                    onChange={() => toggle(`${r}:${a}`)}
+                  />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {error && <div className="field-err">{error}</div>}
+    </>
   );
 }

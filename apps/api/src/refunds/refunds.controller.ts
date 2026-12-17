@@ -21,7 +21,7 @@ import { RefundsService } from './refunds.service.js';
 
 /** Public merchant API: POST /v1/refunds (no approval step; owner decision 2026-12-13). */
 @Controller('v1/refunds')
-@MerchantApi()
+@MerchantApi('refunds')
 export class PublicRefundsController {
   constructor(private readonly refunds: RefundsService) {}
 

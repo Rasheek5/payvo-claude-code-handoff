@@ -413,6 +413,10 @@ model MerchantApiKey {
   mode        PaymentMode
   secretHash  String          @unique
   last4       String          @db.Char(4)
+  /// "<resource>:read|write" (API_KEY_SCOPES in @payvo/schemas). Fixed for the key's life.
+  scopes      String[]
+  /// IP addresses or CIDR ranges requests must come from; empty = any.
+  allowedIps  String[]
   lastUsedAt  DateTime?
   revokedAt   DateTime?
   revokedById String?
@@ -609,6 +613,8 @@ model CheckoutSession {
   description    String?
   /// Encrypted by the API (see Payment.customerEmail).
   customerEmail  String?
+  /// Blind index of customerEmail (see Payment.customerEmailHash).
+  customerEmailHash String?
   /// Allowed methods; empty = every method available in the country.
   methods        String[]
   successUrl     String
@@ -630,6 +636,7 @@ model CheckoutSession {
   @@unique([accountId, mode, idempotencyKey])
   @@index([status, expiresAt])
   @@index([invoiceId])
+  @@index([customerEmailHash])
 }
 
 // ─── Phase 6: merchant onboarding + KYC ───
@@ -1000,8 +1007,10 @@ model Mandate {
   frequency          String
   reference          String
   description        String?
-  /// Encrypted by the API (see Payment.customerEmail).
-  customerEmail      String
+  /// Encrypted by the API (see Payment.customerEmail). Null once erased (ended mandates only).
+  customerEmail      String?
+  /// Blind index of customerEmail (see Payment.customerEmailHash).
+  customerEmailHash  String?
   customerName       String?
   validUntil         DateTime?       @db.Date
   returnUrl          String?
@@ -1030,6 +1039,7 @@ model Mandate {
   @@unique([vendorId, vendorReference])
   @@index([status, authoriseBy])
   @@index([createdAt])
+  @@index([customerEmailHash])
 }
 
 enum ProfileChangeStatus {

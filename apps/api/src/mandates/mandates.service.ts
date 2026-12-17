@@ -298,6 +298,9 @@ export class MandatesService {
   /** Registers the mandate with the first processor (routing order) that accepts it, or fails it. */
   private async register(id: string, candidates: { vendorId: string }[]) {
     const m = await this.find(id);
+    // Erasure skips pending and active mandates, so a mandate being set up still has its customer.
+    if (!m.customerEmail) throw new Error(`Mandate ${id} has no customer email`);
+    const customerEmail = m.customerEmail;
     for (const { vendorId } of candidates) {
       const [vendor, cred] = await Promise.all([
         this.prisma.vendor.findUniqueOrThrow({ where: { id: vendorId }, select: { adapter: true } }),
@@ -311,7 +314,7 @@ export class MandatesService {
         maxAmount: Number(m.maxAmount),
         frequency: m.frequency,
         reference: m.reference,
-        customerEmail: m.customerEmail,
+        customerEmail,
         customerName: m.customerName,
         validUntil: m.validUntil ? isoDay(m.validUntil) : null,
       });

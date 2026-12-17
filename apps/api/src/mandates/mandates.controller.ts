@@ -24,7 +24,7 @@ import { LIMITS, RateLimit } from '../rate-limit/rate-limit.js';
 
 /** Public merchant API: POST /v1/mandates, then charge with POST /v1/payments {method, mandateId}. */
 @Controller('v1/mandates')
-@MerchantApi()
+@MerchantApi('mandates')
 export class PublicMandatesController {
   constructor(private readonly mandates: MandatesService) {}
 

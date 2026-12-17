@@ -66,6 +66,7 @@ test('merchant integration: invite, issue a key, add a webhook endpoint', async 
   expect(merchantKey).toMatch(/^pvsk_test_/);
   await reveal.getByRole('button', { name: "I've saved the secret" }).click();
   await expect(page.getByRole('row', { name: /Backend/ })).toContainText(`pvsk_test_…${merchantKey.slice(-4)}`);
+  await expect(page.getByRole('row', { name: /Backend/ })).toContainText('Full access');
   await expect(page.getByText(merchantKey)).toHaveCount(0);
 
   // Webhook endpoint pointing at the E2E receiver.

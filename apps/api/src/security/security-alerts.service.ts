@@ -19,7 +19,8 @@ export type SecurityAlertKind =
   | 'access_denied'
   | 'live_key_issued'
   | 'bank_account_changed'
-  | 'super_admin_granted';
+  | 'super_admin_granted'
+  | 'api_key_ip_blocked';
 
 const TITLES: Record<SecurityAlertKind, string> = {
   login_failures: 'Repeated failed sign-ins on one account',
@@ -29,6 +30,7 @@ const TITLES: Record<SecurityAlertKind, string> = {
   live_key_issued: 'A live API key was issued',
   bank_account_changed: 'A payout bank account was changed',
   super_admin_granted: 'Super Admin access was granted',
+  api_key_ip_blocked: 'An API key was used from an address it is not allowed from',
 };
 
 /** Thresholds for alerts raised on a count, not on one event. */

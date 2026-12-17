@@ -52,7 +52,7 @@ export const NAV: NavGroup[] = [
       { module: 'apiKeys', href: '/api-keys', icon: '⚿' },
       { module: 'team', href: '/team', icon: '◎' },
       { module: 'audit', href: '/audit-log', icon: '☰' },
-      { module: 'settings', href: '/settings', icon: '⚙', comingInPhase: 'later' },
+      { module: 'settings', href: '/settings', icon: '⚙' },
     ],
   },
 ];

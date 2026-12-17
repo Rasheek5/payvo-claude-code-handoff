@@ -54,7 +54,7 @@ first-party and host-only per app.
 | Idle timeout (admin 30 min, merchant 2 h; automatic polling doesn't count) on top of the 12 h absolute lifetime; production refuses longer. "Your sessions" in the account menu: device, IP, last active; sign out one or all others (audited) | ✅ |
 | Security alerts: 5 failed sign-ins on an account or 20 from an IP in 15 min, an email code locked, 10 role refusals in 10 min, a live API key issued, a payout bank account changed, Super Admin granted. Each is a `security.*` Audit Log entry ("Security alerts" filter; a merchant's own show in its log), a log line and an email to `SECURITY_ALERT_EMAILS`; at most once an hour per subject | ✅ |
 | Logs scrubbed at the logger (`RedactingLogger`): API keys, vendor secrets, bearer tokens, session cookies, passwords and codes, ciphertext, email local parts, and long digit runs (card, bank, ID numbers, last 4 kept). Stack traces too | ✅ |
-| Merchant API key scopes and optional IP allowlist | 🔨 S5 |
+| Merchant API keys: least-privilege scopes (read or write per resource: payments, refunds, checkout, mandates; full access by default) and an optional IP/CIDR allowlist, both fixed for the key's life. Wrong scope → 403 `API_KEY_SCOPE`; wrong address → 403 `IP_NOT_ALLOWED` and a security alert | ✅ |
 
 ## 3. Data
 
@@ -63,10 +63,10 @@ first-party and host-only per app.
 | Vendor and payout-provider secrets: AES-256-GCM (SecretBox), row-bound context, shown once | ✅ |
 | Directors, bank accounts, settlement payout account, profile change proposals: sealed | ✅ |
 | KYC files encrypted by Payvo before upload; short-lived admin links | ✅ |
-| Customer email (payments, checkout sessions, mandates), customer name and audit-log IPs encrypted (AES-256-GCM) by the Prisma client on write and opened on read, nested includes too; `Payment.customerEmailHash` blind index (HMAC, key derived by HKDF) for risk rules; filtering on an encrypted field throws. Older rows readable; `pnpm --filter @payvo/api pii:encrypt` seals them (audit rows are immutable, so pre-S3 IPs stay) | ✅ |
+| Customer email (payments, checkout sessions, mandates), customer name and audit-log IPs encrypted (AES-256-GCM) by the Prisma client on write and opened on read, nested includes too; `customerEmailHash` blind indexes (HMAC, key derived by HKDF) on payments, checkout sessions and mandates; customer fields inside stored webhook event payloads sealed too; filtering on an encrypted field throws. Older rows readable; `keys:rotate` seals them (audit rows are immutable, so pre-S3 IPs stay) | ✅ |
 | Masking by role (ID and account numbers masked for view-only members) | ✅ |
-| Key management: KMS envelope encryption, versioned keys, rotation tooling | 🔨 S5 (key version prefix ✅) |
-| Retention: anonymise customer PII after the legal period; erasure requests (Singapore PDPA, India DPDP) | 🔨 S5 |
+| Key management: versioned keys (`SECRETS_ENCRYPTION_KEYS=k2:…,k1:…`, first seals, all open); optional KMS envelope encryption (`SECRETS_KMS_KEY_ID`: the env holds only wrapped keys, unwrapped in memory at startup); `keys:new` makes a key, `keys:rotate` re-encrypts every secret, KYC file and PII field (resumable). Blind-index key independent of rotation | ✅ |
+| Retention: customer email and name removed after `CUSTOMER_DATA_RETENTION_DAYS` (default 7 years, to confirm with counsel), webhook events after `WEBHOOK_EVENT_RETENTION_DAYS` (90); a background job every 6 h. Data requests (Singapore PDPA, India DPDP): Settings → Customer data finds and erases a customer by email (staff: all merchants; merchants: their own); payments stay as financial records; refused while a mandate is open; audited with a pseudonymous reference | ✅ |
 | Encrypted backups, point-in-time recovery, restore drills | ⏳ |
 
 ## 4. Architecture
@@ -116,8 +116,8 @@ first-party and host-only per app.
 |---|---|
 | PCI DSS SAQ-A (hosted card fields), quarterly external scans | ⏳ |
 | Independent penetration test before go-live and yearly | ⏳ |
-| Incident response runbook: key rotation, session revocation, merchant notification | 🔨 S5 |
-| Quarterly access reviews of staff roles; offboarding revokes sessions | 🔨 S5 (suspend revokes ✅) |
+| Incident response runbook (docs/INCIDENT-RUNBOOK.md): compromised accounts, leaked keys and secrets, key rotation, signing everyone out, breach notification deadlines (PDPC, DPDP Board, CERT-In) | ✅ |
+| Quarterly access reviews of staff roles, keys and credentials (runbook procedure); offboarding: suspend revokes sessions | ✅ (owner to run each quarter) |
 | PR template with a security checklist (access, step-up, PII, secrets, inputs, CSP, dependencies); second reviewer for auth, money or personal data | ✅ (branch protection: owner to enable) |
 
 ## Phases
@@ -126,5 +126,5 @@ first-party and host-only per app.
 - **S2 ✅:** step-up codes for sensitive actions; idle timeouts; "Your sessions".
 - **S3 ✅:** customer PII encrypted with a blind index; log scrubbing; security alerts.
 - **S4 ✅:** CI and security pipelines; hardened images; dependency updates; PR checklist.
-- **S5:** KMS envelope keys and rotation; API key scopes and IP allowlist; retention and erasure; runbooks.
+- **S5 ✅:** versioned keys with KMS envelope option and rotation; API key scopes and IP allowlist; retention and customer data requests; incident runbook.
 - **Go-live:** infrastructure controls, PCI SAQ-A, penetration test.

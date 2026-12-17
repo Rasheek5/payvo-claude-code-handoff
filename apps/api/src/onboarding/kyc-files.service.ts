@@ -16,7 +16,7 @@ const MAGIC: Record<KycContentType, number[]> = {
   'image/png': [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
 };
 
-const fileContext = (id: string) => `KycFile:${id}`;
+export const kycFileContext = (id: string) => `KycFile:${id}`;
 
 export const isKycContentType = (t: string): t is KycContentType => (KYC_CONTENT_TYPES as readonly string[]).includes(t);
 
@@ -50,7 +50,7 @@ export class KycFilesService {
 
     const id = `kyc_${randomBytes(15).toString('base64url')}`;
     const storageKey = `kyc/${merchantId}/${id}`;
-    await this.storage.put(storageKey, this.box.sealBytes(bytes, fileContext(id)));
+    await this.storage.put(storageKey, this.box.sealBytes(bytes, kycFileContext(id)));
     try {
       return await this.prisma.kycFile.create({
         data: {
@@ -86,6 +86,6 @@ export class KycFilesService {
     if (!file) throw notFound('File');
     const sealed = await this.storage.get(file.storageKey);
     if (!sealed) throw notFound('File');
-    return { file, bytes: this.box.openBytes(sealed, fileContext(id)) };
+    return { file, bytes: this.box.openBytes(sealed, kycFileContext(id)) };
   }
 }

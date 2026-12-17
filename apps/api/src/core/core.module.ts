@@ -8,7 +8,8 @@ import { EmailService } from '../email/email.service.js';
 import { EmailTransport, SmtpEmailTransport } from '../email/email.transport.js';
 import { RateLimiter, RedisRateLimiter } from '../rate-limit/rate-limiter.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { SecretBox } from '../secrets/secret-box.service.js';
+import { loadKeyring } from '../secrets/keyring.js';
+import { KEYRING, SecretBox } from '../secrets/secret-box.service.js';
 import { SessionService } from '../session/session.service.js';
 import { RedisSessionStore, SessionStore } from '../session/session.store.js';
 import { UsersService } from '../users/users.service.js';
@@ -20,6 +21,8 @@ import { UsersService } from '../users/users.service.js';
 const providers = [
   { provide: ENV, useFactory: () => loadEnv() },
   { provide: Clock, useClass: SystemClock },
+  // Data-encryption keys, unwrapped through KMS at startup when configured.
+  { provide: KEYRING, inject: [ENV], useFactory: (env: Env) => loadKeyring(env) },
   {
     provide: EmailTransport,
     inject: [ENV],

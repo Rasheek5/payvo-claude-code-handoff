@@ -72,12 +72,26 @@ export const envSchema = z
     /** Refund retries, mandate expiry and daily settlements run on this interval. */
     MONEY_JOBS_POLL_MS: z.coerce.number().int().min(1000).default(60_000),
     /**
-     * 32-byte key (base64) for encrypting secrets and KYC data at rest (AES-256-GCM). Keep it in a
-     * secrets manager, separate from the database. Generate: `openssl rand -base64 32`.
+     * Data-encryption keys for secrets, KYC data and customer PII (AES-256-GCM). See
+     * secrets/keyring.ts. Either one key (read as k1), or a versioned list "k2:<key>,k1:<key>"
+     * whose first entry seals new data. Each key: 32 bytes, base64 (`openssl rand -base64 32`),
+     * or its KMS ciphertext when SECRETS_KMS_KEY_ID is set (`pnpm --filter @payvo/api keys:new`).
+     * Keep them in a secrets manager, separate from the database.
      */
-    SECRETS_ENCRYPTION_KEY: z
-      .string()
-      .refine((v) => Buffer.from(v, 'base64').length === 32, 'SECRETS_ENCRYPTION_KEY must be 32 bytes, base64-encoded'),
+    SECRETS_ENCRYPTION_KEY: z.string().min(1).optional(),
+    SECRETS_ENCRYPTION_KEYS: z.string().min(1).optional(),
+    /** KMS key (id or ARN) that wraps the keys above: envelope encryption. */
+    SECRETS_KMS_KEY_ID: z.string().min(1).optional(),
+    /**
+     * Retention (docs/SECURITY.md, S5). After this many days customers' emails and names are
+     * removed from payments, checkout sessions and ended mandates; the financial records stay.
+     * Default 7 years: confirm against Singapore and India record-keeping rules before go-live.
+     */
+    CUSTOMER_DATA_RETENTION_DAYS: z.coerce.number().int().min(30).default(2555),
+    /** Webhook events and delivery logs (which embed customer details) are deleted after this. */
+    WEBHOOK_EVENT_RETENTION_DAYS: z.coerce.number().int().min(7).default(90),
+    /** Which key the customer-email blind index is derived from. Keep it in the ring. */
+    SECRETS_INDEX_KEY_VERSION: z.string().regex(/^k[1-9]$/).default('k1'),
   })
   .refine((e) => e.NODE_ENV !== 'production' || e.COOKIE_SECURE, {
     message: 'COOKIE_SECURE must be true in production',
@@ -87,6 +101,12 @@ export const envSchema = z
   })
   .refine((e) => e.NODE_ENV !== 'production' || e.STEP_UP_WINDOW_SECONDS <= 900, {
     message: 'STEP_UP_WINDOW_SECONDS must be at most 900 in production',
+  })
+  .refine((e) => e.WEBHOOK_EVENT_RETENTION_DAYS <= e.CUSTOMER_DATA_RETENTION_DAYS, {
+    message: 'WEBHOOK_EVENT_RETENTION_DAYS must not exceed CUSTOMER_DATA_RETENTION_DAYS (events embed customer data)',
+  })
+  .refine((e) => e.SECRETS_ENCRYPTION_KEYS || e.SECRETS_ENCRYPTION_KEY, {
+    message: 'Set SECRETS_ENCRYPTION_KEYS (or SECRETS_ENCRYPTION_KEY)',
   })
   .refine((e) => e.NODE_ENV !== 'production' || e.RATE_LIMIT_ENABLED, {
     message: 'RATE_LIMIT_ENABLED must be true in production',

@@ -1,7 +1,8 @@
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient, PrismaPg, type Prisma } from '@payvo/db';
 import { ENV, type Env } from '../config/env.js';
-import { SecretBox } from '../secrets/secret-box.service.js';
+import type { Keyring } from '../secrets/keyring.js';
+import { KEYRING, SecretBox } from '../secrets/secret-box.service.js';
 import { Pii, piiExtension } from './pii.js';
 
 /**
@@ -13,9 +14,9 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
   /** Blind indexes for lookups on encrypted fields (Payment.customerEmailHash). */
   readonly pii: Pii;
 
-  constructor(@Inject(ENV) env: Env) {
+  constructor(@Inject(ENV) env: Env, @Inject(KEYRING) keyring: Keyring) {
     super({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL, max: env.DATABASE_POOL_MAX }) });
-    this.pii = new Pii(new SecretBox(env), env.SECRETS_ENCRYPTION_KEY);
+    this.pii = new Pii(new SecretBox(keyring), keyring.indexKey());
     // The extended client stands in for this one everywhere it is injected, transactions included.
     return this.$extends(piiExtension(this.pii)) as unknown as this;
   }

@@ -12,7 +12,7 @@ import { LIMITS, RateLimit } from '../rate-limit/rate-limit.js';
 
 /** Merchant API: create and read hosted checkout sessions. */
 @Controller('v1/checkout/sessions')
-@MerchantApi()
+@MerchantApi('checkout')
 export class MerchantCheckoutController {
   constructor(private readonly checkout: CheckoutService) {}
 

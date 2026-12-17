@@ -21,7 +21,7 @@ import { SkipRateLimit } from '../rate-limit/rate-limit.js';
 
 /** Public merchant API (docs/04). Authenticated with `Authorization: Bearer pvsk_…`. */
 @Controller('v1/payments')
-@MerchantApi()
+@MerchantApi('payments')
 export class PublicPaymentsController {
   constructor(private readonly payments: PaymentsService) {}
 

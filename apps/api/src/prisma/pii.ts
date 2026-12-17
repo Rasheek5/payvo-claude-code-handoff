@@ -1,4 +1,4 @@
-import { createHmac, hkdfSync } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { Prisma } from '@payvo/db';
 import type { SecretBox } from '../secrets/secret-box.service.js';
 
@@ -7,8 +7,11 @@ import type { SecretBox } from '../secrets/secret-box.service.js';
  * these fields on every write and opens them on every read, nested includes too, so services
  * work with plaintext and nothing reaches Postgres (or a backup, or a replica) in the clear.
  *
- * Lookups use a blind index: Payment.customerEmailHash, a keyed HMAC of the normalised email.
+ * Lookups use a blind index: customerEmailHash, a keyed HMAC of the normalised email.
  * Filtering on an encrypted field can never match, so it throws instead of returning nothing.
+ *
+ * JSON columns that carry these fields (webhook event payloads embed the payment or mandate) are
+ * sealed field by field at any depth, and opened the same way on read.
  */
 const ENCRYPTED: Record<string, readonly string[]> = {
   Payment: ['customerEmail'],
@@ -17,11 +20,19 @@ const ENCRYPTED: Record<string, readonly string[]> = {
   AuditLog: ['ip'],
 };
 /** Field -> its blind-index column, kept in step on every write. */
-const BLIND_INDEX: Record<string, Record<string, string>> = { Payment: { customerEmail: 'customerEmailHash' } };
+const BLIND_INDEX: Record<string, Record<string, string>> = {
+  Payment: { customerEmail: 'customerEmailHash' },
+  CheckoutSession: { customerEmail: 'customerEmailHash' },
+  Mandate: { customerEmail: 'customerEmailHash' },
+};
+/** JSON columns in which any of the encrypted field names is sealed wherever it appears. */
+const ENCRYPTED_JSON: Record<string, readonly string[]> = { OutboxEvent: ['payload'] };
+/** Customer fields found inside JSON (not AuditLog.ip: "ip" in a payload is not ours to seal). */
+const JSON_PII_KEYS = new Set(['customerEmail', 'customerName']);
 
 const PII_KEYS = new Set(Object.values(ENCRYPTED).flat());
 /** SecretBox format: k<version>.<iv>.<tag>.<ciphertext>, base64url parts. Plaintext never matches. */
-const SEALED = /^k\d+\.[\w-]+\.[\w-]+\.[\w-]*$/;
+const SEALED = /^k[1-9]\.[\w-]+\.[\w-]+\.[\w-]*$/;
 const context = (field: string) => `pii:${field}`;
 
 export const normaliseEmail = (email: string) => email.trim().toLowerCase();
@@ -29,12 +40,12 @@ export const normaliseEmail = (email: string) => email.trim().toLowerCase();
 export class Pii {
   private readonly indexKey: Buffer;
 
+  /** indexKey: the keyring's blind-index key (derived, independent of key rotation). */
   constructor(
     private readonly box: SecretBox,
-    encryptionKey: string,
+    indexKey: Buffer,
   ) {
-    // A key of its own for hashing, derived from the encryption key: one secret to keep.
-    this.indexKey = Buffer.from(hkdfSync('sha256', Buffer.from(encryptionKey, 'base64'), Buffer.alloc(0), 'payvo:blind-index:v1', 32));
+    this.indexKey = indexKey;
   }
 
   /** The blind index of an email: equal for the same address however it was typed. */
@@ -61,6 +72,18 @@ export class Pii {
       if (index) data[index] = value === null ? null : this.emailHash(value);
       data[field] = value === null ? null : this.seal(field, value);
     }
+    for (const field of ENCRYPTED_JSON[model] ?? []) {
+      if (data[field] !== undefined) data[field] = this.sealJson(data[field]);
+    }
+  }
+
+  /** A copy of a JSON value with every customer field sealed, at any depth. */
+  sealJson(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map((v) => this.sealJson(v));
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [k, JSON_PII_KEYS.has(k) && typeof v === 'string' ? this.seal(k, v) : this.sealJson(v)]),
+    );
   }
 
   /** Opens every encrypted field in a result, however deeply it was included. */
@@ -103,7 +126,7 @@ export function piiExtension(pii: Pii) {
       $allModels: {
         async $allOperations({ model, operation, args, query }) {
           const a = args as { data?: unknown; create?: unknown; update?: unknown; where?: unknown };
-          if (ENCRYPTED[model]) {
+          if (ENCRYPTED[model] || ENCRYPTED_JSON[model]) {
             assertNoEncryptedFilter(model, a.where);
             if (WRITES.has(operation)) {
               for (const data of [a.data, a.create, a.update].flatMap((d) => (Array.isArray(d) ? d : d ? [d] : []))) {

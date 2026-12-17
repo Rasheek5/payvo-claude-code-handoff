@@ -9,9 +9,11 @@
     "start": "node --enable-source-maps dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "pii:encrypt": "node --enable-source-maps dist/scripts/encrypt-pii.js"
+    "keys:new": "node dist/scripts/new-key.js",
+    "keys:rotate": "node --enable-source-maps dist/scripts/rotate-keys.js"
   },
   "dependencies": {
+    "@aws-sdk/client-kms": "catalog:",
     "@aws-sdk/client-s3": "catalog:",
     "@fastify/cookie": "catalog:",
     "@nestjs/common": "catalog:",

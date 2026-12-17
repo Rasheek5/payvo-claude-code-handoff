@@ -1,6 +1,7 @@
+import { BlockList, isIPv6 } from 'node:net';
 import { Injectable } from '@nestjs/common';
 import type { MerchantAccount, MerchantApiKey } from '@payvo/db';
-import type { MerchantApiKeyCreated, MerchantApiKeyView, PaymentMode, merchantApiKeyCreateSchema } from '@payvo/schemas';
+import type { MerchantApiKeyCreated, MerchantApiKeyView, MerchantKeyScope, PaymentMode, merchantApiKeyCreateSchema } from '@payvo/schemas';
 import type { z } from 'zod';
 import { AuditService, type Actor } from '../audit/audit.service.js';
 import type { AccountScope } from '../common/account-scope.js';
@@ -24,6 +25,29 @@ const KEY_PATTERN = /^pvsk_(test|live)_[A-Za-z0-9_-]{43}$/;
 /** A /v1 request: the key's account and mode, plus the key itself. */
 export interface MerchantCaller extends AccountScope {
   keyId: string;
+  scopes: MerchantKeyScope[];
+  /** Null: any address. */
+  allowedIps: BlockList | null;
+}
+
+/** The addresses a key accepts, or null for any. Entries were validated on the way in. */
+export function ipAllowList(entries: string[]): BlockList | null {
+  if (!entries.length) return null;
+  const list = new BlockList();
+  for (const entry of entries) {
+    const [address, prefix] = entry.split('/');
+    const type = isIPv6(address!) ? 'ipv6' : 'ipv4';
+    if (prefix) list.addSubnet(address!, Number(prefix), type);
+    else list.addAddress(address!, type);
+  }
+  return list;
+}
+
+/** Whether a request's address is on the list; IPv4-mapped IPv6 (::ffff:a.b.c.d) counts as IPv4. */
+export function ipAllowed(list: BlockList | null, ip: string): boolean {
+  if (!list) return true;
+  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)?.[1];
+  return v4 ? list.check(v4, 'ipv4') : list.check(ip, isIPv6(ip) ? 'ipv6' : 'ipv4');
 }
 
 /**
@@ -74,12 +98,14 @@ export class MerchantApiKeysService {
           mode: input.mode,
           secretHash: this.crypto.sha256(secret),
           last4: secret.slice(-4),
+          scopes: input.scopes,
+          allowedIps: input.allowedIps,
           createdById: actor.id!,
           createdAt: this.clock.now(),
         },
       });
       await this.audit.record(
-        { actor, merchantId, action: 'merchant.api_key_created', entityType: ENTITY, entityId: row.id, after: { merchantId, accountId: account.id, label: input.label, mode: input.mode }, meta },
+        { actor, merchantId, action: 'merchant.api_key_created', entityType: ENTITY, entityId: row.id, after: { merchantId, accountId: account.id, label: input.label, mode: input.mode, scopes: input.scopes, allowedIps: input.allowedIps }, meta },
         tx,
       );
       return { key: toView(row, account, null), secret };
@@ -123,7 +149,14 @@ export class MerchantApiKeysService {
     if (!key.lastUsedAt || now.getTime() - key.lastUsedAt.getTime() > LAST_USED_RESOLUTION_MS) {
       await this.prisma.merchantApiKey.update({ where: { id: key.id }, data: { lastUsedAt: now } });
     }
-    return { merchantId: key.merchantId, accountId: key.accountId, mode: key.mode, keyId: key.id };
+    return {
+      merchantId: key.merchantId,
+      accountId: key.accountId,
+      mode: key.mode,
+      keyId: key.id,
+      scopes: key.scopes as MerchantKeyScope[],
+      allowedIps: ipAllowList(key.allowedIps),
+    };
   }
 
   private async merchantOrThrow(id: string) {
@@ -140,6 +173,8 @@ function toView(k: MerchantApiKey, account: Pick<MerchantAccount, 'id' | 'name'>
     mode: k.mode,
     maskedKey: `${prefixOf(k.mode)}…${k.last4}`,
     account: { id: account.id, name: account.name },
+    scopes: k.scopes as MerchantKeyScope[],
+    allowedIps: k.allowedIps,
     status: k.revokedAt ? 'revoked' : 'active',
     createdAt: k.createdAt.toISOString(),
     createdBy,

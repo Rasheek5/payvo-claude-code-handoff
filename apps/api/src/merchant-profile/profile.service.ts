@@ -34,7 +34,7 @@ import { SecretBox } from '../secrets/secret-box.service.js';
 import { SecurityAlerts } from '../security/security-alerts.service.js';
 
 const PAYVO = 'Payvo support';
-const sealContext = (id: string) => `ProfileChange:${id}`;
+export const profileChangeContext = (id: string) => `ProfileChange:${id}`;
 const pick = <T extends object>(o: T, keys: readonly string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => keys.includes(k)));
 const mask = (v: string | undefined) => (v ? `•••• ${v.slice(-4)}` : v);
 const pendingTaken = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
@@ -126,7 +126,7 @@ export class ProfileService {
     try {
       const change = await this.prisma.$transaction(async (tx) => {
         const created = await tx.profileChange.create({
-          data: { id, merchantId, section: input.section, dataSealed: this.box.seal(JSON.stringify(input.data), sealContext(id)), submittedById: actor.id! },
+          data: { id, merchantId, section: input.section, dataSealed: this.box.seal(JSON.stringify(input.data), profileChangeContext(id)), submittedById: actor.id! },
         });
         await this.audit.record({ actor, merchantId, action: 'merchant.profile_change.requested', entityType: 'ProfileChange', entityId: id, after: { section: input.section }, meta }, tx);
         return created;
@@ -217,7 +217,7 @@ export class ProfileService {
   }
 
   private proposed(c: ProfileChange): ProfileChangeData {
-    return { section: c.section as ProfileSection, data: JSON.parse(this.box.open(c.dataSealed, sealContext(c.id))) } as ProfileChangeData;
+    return { section: c.section as ProfileSection, data: JSON.parse(this.box.open(c.dataSealed, profileChangeContext(c.id))) } as ProfileChangeData;
   }
 
   /** Submitters' names; with `staff`, reviewers' too (admin view only). */

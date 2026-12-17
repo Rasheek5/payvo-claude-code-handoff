@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OnboardingData } from '../src/onboarding/onboarding-data.js';
+import { PrivacyService } from '../src/privacy/privacy.service.js';
 import { SecretBox } from '../src/secrets/secret-box.service.js';
 import { SettlementPayouts } from '../src/settlements/settlement-payouts.js';
 import { bankContext } from '../src/settlements/settlement-views.js';
@@ -547,5 +548,87 @@ describe('dashboard, live activity, analytics, reports', () => {
     expect(csv).toContain(`"'=HYPERLINK(""http://evil"")"`);
     expect(await t.prisma.auditLog.count({ where: { action: 'report.exported' } })).toBe(1);
     expect((await t.req('GET', '/admin/reports/payments?from=2026-12-31&to=2026-12-01', undefined, support)).status).toBe(400);
+  });
+});
+
+describe('customer data rights and retention (docs/SECURITY.md, S5)', () => {
+  const ERIN = 'Erin@Example.com';
+  let owner: string;
+  let otherKey: string;
+  let paymentId: string;
+  let mandateId: string;
+
+  beforeAll(async () => {
+    owner = await login(t, 'merchant', 'owner@lumen.sg');
+    const other = await t.createActiveMerchant('owner@other.sg', 'Other Shop Pte Ltd');
+    await t.prisma.merchant.update({ where: { id: other.id }, data: { status: 'APPROVED' } });
+    otherKey = (await t.req('POST', `/admin/merchants/${other.id}/api-keys`, { label: 'Server', mode: 'test' }, root)).body.secret;
+    paymentId = await paidPayment(4200, { customerEmail: ERIN });
+    mandateId = (await api('POST', '/v1/mandates', { method: 'egiro', currency: 'SGD', maxAmount: 9_000, frequency: 'monthly', reference: 'erin-sub', customerEmail: 'erin@example.com', customerName: 'Erin Tan' }, 'mandate-erin')).body.id;
+    // The same customer at another merchant.
+    const s = await t.req('POST', '/v1/checkout/sessions', { amount: 100, currency: 'SGD', country: 'SG', reference: 'o-1', successUrl: 'https://o.example/ok', cancelUrl: 'https://o.example/no', customerEmail: 'erin@example.com' }, undefined, { authorization: `Bearer ${otherKey}`, 'idempotency-key': 'other-1' });
+    expect(s.status).toBe(201);
+  });
+
+  const lookup = (who: string, realm: 'admin' | 'merchant') => t.req('POST', `/${realm}/privacy/customers/lookup`, { email: 'erin@EXAMPLE.com ' }, who);
+  const erase = (who: string, realm: 'admin' | 'merchant') => t.req('POST', `/${realm}/privacy/customers/erase`, { email: 'erin@example.com' }, who);
+
+  it('finds a customer across merchants for staff, and only its own customers for a merchant', async () => {
+    const staff = await lookup(root, 'admin');
+    expect(staff.status).toBe(200);
+    expect(staff.body).toMatchObject({ email: 'erin@example.com', payments: 1, checkoutSessions: 2, mandates: 1, openMandates: 1 });
+    expect(staff.body.recentPayments).toEqual([expect.objectContaining({ id: paymentId, merchant: 'Lumen Goods Pte Ltd', amount: 4200, currency: 'SGD' })]);
+
+    const own = await lookup(owner, 'merchant');
+    expect(own.body).toMatchObject({ payments: 1, checkoutSessions: 1, mandates: 1 });
+    expect(own.body.recentPayments[0].merchant).toBeNull();
+
+    expect((await lookup(support, 'admin')).status).toBe(403);
+    const audit = await t.prisma.auditLog.findFirst({ where: { action: 'privacy.customer_lookup' } });
+    expect(audit?.entityId).toMatch(/^cust_[0-9a-f]{16}$/);
+    expect(JSON.stringify([audit?.entityId, audit?.before, audit?.after])).not.toMatch(/erin/i);
+  });
+
+  it('refuses to erase while a mandate is open, then removes the email and name everywhere', async () => {
+    expect((await erase(owner, 'merchant')).body.code).toBe('OPEN_MANDATES');
+    await api('POST', `/v1/mandates/${mandateId}/cancel`, {}, 'cancel-erin');
+
+    const res = await erase(owner, 'merchant');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ payments: 1, checkoutSessions: 1, mandates: 1, webhookEvents: expect.any(Number) });
+    expect(res.body.webhookEvents).toBeGreaterThan(0);
+
+    // The records stay, without the customer.
+    expect(await payment(paymentId)).toMatchObject({ id: paymentId, amount: 4200, customerEmail: null });
+    const m = await t.prisma.mandate.findUniqueOrThrow({ where: { id: mandateId } });
+    expect(m).toMatchObject({ customerEmail: null, customerName: null, customerEmailHash: null });
+    const [{ n }] = await t.prisma.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM "OutboxEvent" WHERE "payload"->'data'->>'id' IN (${paymentId}, ${mandateId}) AND ("payload"->'data'->>'customerEmail' IS NOT NULL OR "payload"->'data'->>'customerName' IS NOT NULL)`;
+    expect(Number(n)).toBe(0);
+
+    // Gone for this merchant; the other merchant's own record is theirs to erase.
+    expect((await lookup(owner, 'merchant')).body).toMatchObject({ payments: 0, checkoutSessions: 0, mandates: 0 });
+    expect((await lookup(root, 'admin')).body).toMatchObject({ payments: 0, checkoutSessions: 1 });
+    const audit = await t.prisma.auditLog.findFirst({ where: { action: 'privacy.customer_erased' } });
+    expect(audit).toMatchObject({ merchantId, after: res.body });
+  });
+
+  it('applies the retention periods: old customer details removed, old webhook events deleted', async () => {
+    const privacy = t.app.get(PrivacyService);
+    expect((await t.req('GET', '/admin/privacy/retention', undefined, root)).body).toEqual({ customerDataDays: 2555, webhookEventDays: 90 });
+    expect(await privacy.applyRetention()).toEqual({ payments: 0, checkoutSessions: 0, mandates: 0, webhookEvents: 0 });
+
+    const withEmail = () => t.prisma.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM "Payment" WHERE "customerEmail" IS NOT NULL`.then((r) => Number(r[0]!.n));
+    expect(await withEmail()).toBeGreaterThan(0);
+    t.clock.advance(91 * DAY);
+    const events = await privacy.applyRetention();
+    expect(events.webhookEvents).toBeGreaterThan(0);
+    expect(events.payments).toBe(0);
+    expect(await t.prisma.outboxEvent.count()).toBe(0);
+
+    t.clock.advance(2555 * DAY);
+    const old = await privacy.applyRetention();
+    expect(old.payments).toBeGreaterThan(0);
+    expect(await withEmail()).toBe(0);
+    expect(await privacy.applyRetention()).toEqual({ payments: 0, checkoutSessions: 0, mandates: 0, webhookEvents: 0 });
   });
 });

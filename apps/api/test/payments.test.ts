@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { VendorHttpRequest } from '../src/vendors/adapters/vendor-http.js';
 import { login, startApp, type TestApp } from './harness.js';
 import { defaultAccountData } from '../src/merchants/merchant-accounts.service.js';
-import { encryptLegacyPii } from '../src/prisma/pii-backfill.js';
+import { KeyRotation } from '../src/secrets/key-rotation.service.js';
 
 let t: TestApp;
 let root: string;
@@ -96,6 +96,48 @@ describe('merchant API keys (admin-issued)', () => {
     expect((await t.req('GET', '/v1/payments', undefined, undefined, { authorization: `Bearer ${extra.secret}` })).status).toBe(200);
     await t.req('DELETE', `/admin/merchants/${merchantId}/api-keys/${extra.key.id}`, undefined, root);
     expect((await t.req('GET', '/v1/payments', undefined, undefined, { authorization: `Bearer ${extra.secret}` })).status).toBe(401);
+  });
+});
+
+describe('merchant API key scopes and IP allowlist (docs/SECURITY.md, S5)', () => {
+  const issue = async (body: object) => (await t.req('POST', `/admin/merchants/${merchantId}/api-keys`, { label: 'Scoped', mode: 'test', ...body }, root)).body;
+  const call = (method: 'GET' | 'POST', url: string, secret: string, ip = '127.0.0.1') =>
+    t.app.inject({ method, url, payload: method === 'POST' ? {} : undefined, headers: { authorization: `Bearer ${secret}` }, remoteAddress: ip });
+
+  it('gives keys full access by default, and lists what each key may do', async () => {
+    const full = await issue({});
+    expect(full.key.scopes).toHaveLength(8);
+    expect(full.key.allowedIps).toEqual([]);
+  });
+
+  it('lets a read-only key read but not write, naming the missing scope', async () => {
+    const readOnly = await issue({ scopes: ['payments:read', 'refunds:read'] });
+    expect(readOnly.key.scopes).toEqual(['payments:read', 'refunds:read']);
+    expect((await call('GET', '/v1/payments', readOnly.secret)).statusCode).toBe(200);
+    const write = await call('POST', '/v1/payments', readOnly.secret);
+    expect(write.statusCode).toBe(403);
+    expect(write.json()).toMatchObject({ code: 'API_KEY_SCOPE', message: expect.stringContaining('payments:write') });
+    expect((await call('GET', '/v1/mandates', readOnly.secret)).json().code).toBe('API_KEY_SCOPE');
+    expect((await call('POST', '/v1/checkout/sessions', readOnly.secret)).json().code).toBe('API_KEY_SCOPE');
+  });
+
+  it('accepts requests only from allowed addresses and ranges, and raises an alert otherwise', async () => {
+    const locked = await issue({ allowedIps: ['203.0.113.0/24', '2001:db8::1'] });
+    expect((await call('GET', '/v1/payments', locked.secret, '203.0.113.77')).statusCode).toBe(200);
+    expect((await call('GET', '/v1/payments', locked.secret, '::ffff:203.0.113.8')).statusCode).toBe(200);
+    expect((await call('GET', '/v1/payments', locked.secret, '2001:db8::1')).statusCode).toBe(200);
+    const blocked = await call('GET', '/v1/payments', locked.secret, '198.51.100.4');
+    expect(blocked.statusCode).toBe(403);
+    expect(blocked.json()).toMatchObject({ code: 'IP_NOT_ALLOWED', message: expect.stringContaining('198.51.100.4') });
+    const alert = await t.prisma.auditLog.findFirst({ where: { action: 'security.api_key_ip_blocked', entityId: locked.key.id } });
+    expect(alert).toMatchObject({ merchantId });
+  });
+
+  it('rejects bad scopes and addresses', async () => {
+    const r = await t.req('POST', `/admin/merchants/${merchantId}/api-keys`, { label: 'Bad', mode: 'test', scopes: [], allowedIps: ['10.0.0.300'] }, root);
+    expect(r).toMatchObject({ status: 400, body: { code: 'VALIDATION_FAILED' } });
+    expect(JSON.stringify(r.body)).toMatch(/at least one permission/);
+    expect(JSON.stringify(r.body)).toMatch(/IP address or range/);
   });
 });
 
@@ -364,14 +406,25 @@ describe('customer PII at rest (docs/SECURITY.md, S3)', () => {
     expect(log.data.find((e: { ip: string | null }) => e.ip)?.ip).toBe('127.0.0.1');
   });
 
+  it('encrypts customer fields inside webhook event payloads, and reads them back', async () => {
+    const data = { object: 'mandate', id: 'mdt_1', customerEmail: 'ada@example.com', customerName: 'Ada L', nested: [{ customerEmail: 'b@example.com' }] };
+    await t.prisma.outboxEvent.create({ data: { id: 'evt_pii', merchantId, mode: 'test', type: 'mandate.active', payload: { id: 'evt_pii', data } } });
+    const [raw] = await t.prisma.$queryRaw<{ payload: string }[]>`SELECT "payload"::text AS payload FROM "OutboxEvent" WHERE "id" = 'evt_pii'`;
+    expect(raw!.payload).not.toMatch(/example\.com|Ada L/);
+    expect(raw!.payload).toContain('"customerEmail": "k1.');
+    expect((await t.prisma.outboxEvent.findUniqueOrThrow({ where: { id: 'evt_pii' } })).payload).toEqual({ id: 'evt_pii', data });
+    await t.prisma.outboxEvent.delete({ where: { id: 'evt_pii' } });
+  });
+
   it('still reads rows written before encryption', async () => {
     const r = await pay({ ...sgCards, customerEmail: 'legacy@example.com' });
     await t.prisma.$executeRaw`UPDATE "Payment" SET "customerEmail" = 'legacy@example.com', "customerEmailHash" = NULL WHERE "id" = ${r.body.id}`;
     expect((await t.req('GET', `/admin/payments/${r.body.id}`, undefined, root)).body.customerEmail).toBe('legacy@example.com');
 
-    // The one-off backfill seals it and sets the blind index; running it again does nothing.
-    expect(await encryptLegacyPii(t.prisma)).toBe(1);
-    expect(await encryptLegacyPii(t.prisma)).toBe(0);
+    // keys:rotate seals it and sets the blind index; running it again does nothing.
+    const rotate = () => t.app.get(KeyRotation).run();
+    expect((await rotate()).resealed).toEqual({ 'Payment.customerEmail': 1 });
+    expect((await rotate()).resealed).toEqual({});
     const [row] = await t.prisma.$queryRaw<{ customerEmail: string; customerEmailHash: string }[]>`
       SELECT "customerEmail", "customerEmailHash" FROM "Payment" WHERE "id" = ${r.body.id}`;
     expect(row!.customerEmail).toMatch(/^k1\./);

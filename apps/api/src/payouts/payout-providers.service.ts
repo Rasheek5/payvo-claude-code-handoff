@@ -26,8 +26,8 @@ type UpdateInput = z.output<typeof payoutProviderUpdateSchema>;
 
 const ENTITY = 'PayoutProvider';
 /** SecretBox contexts bind each ciphertext to its provider and field. */
-const credentialsContext = (id: string) => `PayoutProvider:${id}:credentials`;
-const webhookContext = (id: string) => `PayoutProvider:${id}:webhookSecret`;
+export const credentialsContext = (id: string) => `PayoutProvider:${id}:credentials`;
+export const webhookContext = (id: string) => `PayoutProvider:${id}:webhookSecret`;
 
 /** A provider ready to call: decrypted credentials stay in memory for the call only. */
 export interface OpenProvider {

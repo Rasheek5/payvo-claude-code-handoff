@@ -88,11 +88,39 @@ export interface MerchantAccountList {
 }
 
 /** Merchant API keys (`pvsk_test_…` / `pvsk_live_…`): issued by admins until merchants get a dashboard. */
+/** What a /v1 key can reach: each resource, read (GET) or write (everything else). */
+export const MERCHANT_KEY_RESOURCES = ['payments', 'refunds', 'checkout', 'mandates'] as const;
+export type MerchantKeyResource = (typeof MERCHANT_KEY_RESOURCES)[number];
+export const MERCHANT_KEY_SCOPES = MERCHANT_KEY_RESOURCES.flatMap((r) => [`${r}:read`, `${r}:write`] as const);
+export type MerchantKeyScope = `${MerchantKeyResource}:${'read' | 'write'}`;
+export const MERCHANT_KEY_RESOURCE_LABELS: Record<MerchantKeyResource, string> = {
+  payments: 'Payments',
+  refunds: 'Refunds',
+  checkout: 'Checkout sessions',
+  mandates: 'Mandates',
+};
+/** Most addresses a key can be locked to. */
+export const MERCHANT_KEY_MAX_IPS = 20;
+
+const ipOrRange = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()], { error: 'Enter an IP address or range, e.g. 203.0.113.7 or 203.0.113.0/24' });
+
 export const merchantApiKeyCreateSchema = z.object({
   label: z.string().trim().min(1, 'Required').max(80),
   mode: paymentModeSchema,
   /** The sub-account the key acts for; defaults to the merchant's default account. */
   accountId: z.string().regex(ACCOUNT_ID_PATTERN, 'Choose an account').optional(),
+  /** Least privilege: what the key may do. Defaults to everything. Fixed for the key's life. */
+  scopes: z
+    .array(z.enum(MERCHANT_KEY_SCOPES as [MerchantKeyScope, ...MerchantKeyScope[]]))
+    .min(1, 'Choose at least one permission')
+    .default([...MERCHANT_KEY_SCOPES])
+    .transform((s) => MERCHANT_KEY_SCOPES.filter((x) => s.includes(x))),
+  /** Requests only from these addresses or ranges; empty = any. Fixed for the key's life. */
+  allowedIps: z
+    .array(z.string().trim().pipe(ipOrRange))
+    .max(MERCHANT_KEY_MAX_IPS, `At most ${MERCHANT_KEY_MAX_IPS} addresses`)
+    .default([])
+    .transform((ips) => [...new Set(ips)]),
 });
 export type MerchantApiKeyCreate = z.input<typeof merchantApiKeyCreateSchema>;
 
@@ -105,6 +133,9 @@ export interface MerchantApiKeyView {
   mode: PaymentMode;
   maskedKey: string;
   account: { id: string; name: string };
+  scopes: MerchantKeyScope[];
+  /** Empty: any address. */
+  allowedIps: string[];
   status: 'active' | 'revoked';
   createdAt: string;
   createdBy: string | null;

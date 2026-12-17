@@ -8,6 +8,7 @@ import { CoreModule } from './core/core.module.js';
 import { SecurityModule } from './security/security.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { HealthController } from './health.controller.js';
+import { PrivacyModule } from './privacy/privacy.module.js';
 import { InsightsModule } from './insights/insights.module.js';
 import { MandatesModule } from './mandates/mandates.module.js';
 import { MerchantTeamModule } from './merchant-team/merchant-team.module.js';
@@ -52,6 +53,7 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
     MandatesModule,
     SettlementsModule,
     InsightsModule,
+    PrivacyModule,
   ],
   controllers: [HealthController],
 })

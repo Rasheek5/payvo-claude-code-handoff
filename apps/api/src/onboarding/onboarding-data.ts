@@ -16,7 +16,7 @@ import { SecretBox } from '../secrets/secret-box.service.js';
 
 /** The two step drafts that hold ID and account numbers are stored encrypted. */
 const SEALED_FIELDS = { directors: 'directorsSealed', bank: 'bankSealed' } as const;
-const sealContext = (merchantId: string, field: string) => `MerchantOnboarding:${merchantId}:${field}`;
+export const onboardingContext = (merchantId: string, field: string) => `MerchantOnboarding:${merchantId}:${field}`;
 
 export type Drafts = Partial<Record<SavedStep, Record<string, unknown>>>;
 
@@ -32,7 +32,7 @@ export class OnboardingData {
     if (!row) return {};
     const open = (field: keyof typeof SEALED_FIELDS) => {
       const sealed = row[SEALED_FIELDS[field]];
-      return sealed ? (JSON.parse(this.box.open(sealed, sealContext(row.merchantId, field))) as Record<string, unknown>) : undefined;
+      return sealed ? (JSON.parse(this.box.open(sealed, onboardingContext(row.merchantId, field))) as Record<string, unknown>) : undefined;
     };
     // Steps never saved hold the column default {}: leave them out.
     const json = (v: unknown) => (v && typeof v === 'object' && Object.keys(v).length ? (v as Record<string, unknown>) : undefined);
@@ -45,7 +45,7 @@ export class OnboardingData {
     switch (step) {
       case 'directors':
       case 'bank':
-        return { [SEALED_FIELDS[step]]: this.box.seal(JSON.stringify(draft), sealContext(merchantId, step)) };
+        return { [SEALED_FIELDS[step]]: this.box.seal(JSON.stringify(draft), onboardingContext(merchantId, step)) };
       case 'payments':
         return { paymentConfig: draft as object };
       default:

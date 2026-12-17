@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { request } from '@payvo/ui/http';
 import { clientIpHeader } from '@payvo/ui/proxy';
-import { canMerchant, type MerchantBilling, type MerchantContext, type MerchantModule, type MerchantPermissions, type OnboardingView } from '@payvo/schemas';
+import { canMerchant, type MerchantBilling, type MerchantContext, type MerchantModule, type MerchantPermissions, type OnboardingView, type RetentionPolicy } from '@payvo/schemas';
 
 const API_URL = process.env.API_URL ?? 'http://localhost:4000';
 export const HOST = process.env.APP_HOST ?? 'merchant.payvo.io';
@@ -56,3 +56,4 @@ export const getOnboarding = () => apiGet<OnboardingView>('/merchant/onboarding'
 
 /** The signed-in merchant's plan and invoices (after approval). */
 export const getBilling = () => apiGet<MerchantBilling>('/merchant/billing');
+export const getRetention = () => apiGet<RetentionPolicy>('/merchant/privacy/retention');
