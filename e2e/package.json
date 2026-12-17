@@ -8,12 +8,12 @@
     "api": "node api-server.mjs"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.3",
-    "@electric-sql/pglite-socket": "^0.3.3",
-    "@nestjs/testing": "^12.6.3",
+    "@electric-sql/pglite": "catalog:",
+    "@electric-sql/pglite-socket": "catalog:",
+    "@nestjs/testing": "catalog:",
     "@payvo/api": "workspace:*",
-    "@playwright/test": "^1.66.0",
-    "reflect-metadata": "^0.2.2",
+    "@playwright/test": "catalog:",
+    "reflect-metadata": "catalog:",
     "@payvo/web-admin": "workspace:*",
     "@payvo/web-checkout": "workspace:*",
     "@payvo/web-merchant": "workspace:*"

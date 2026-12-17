@@ -13,16 +13,16 @@
     "@payvo/schemas": "workspace:*",
     "@payvo/tokens": "workspace:*",
     "@payvo/ui": "workspace:*",
-    "next": "^16.5.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "server-only": "^0.0.1"
+    "next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "server-only": "catalog:"
   },
   "devDependencies": {
     "@payvo/config": "workspace:*",
-    "@types/node": "^22.20.8",
-    "@types/react": "^19.2.0",
-    "@types/react-dom": "^19.2.0",
-    "typescript": "^5.9.3"
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "typescript": "catalog:"
   }
 }

@@ -8,3 +8,46 @@ allowBuilds:
   argon2: true
   '@swc/core': true
   '@nestjs/core': false
+
+# One version per external package for the whole monorepo. package.json files use "catalog:";
+# to upgrade a package, change its line here only (scripts/check-deps.mjs enforces this).
+catalogMode: strict
+catalog:
+  '@aws-sdk/client-s3': '^3.1189.0'
+  '@electric-sql/pglite': '^0.6.3'
+  '@electric-sql/pglite-socket': '^0.3.3'
+  '@fastify/cookie': '^11.1.5'
+  '@nestjs/common': '^12.6.3'
+  '@nestjs/core': '^12.6.3'
+  '@nestjs/platform-fastify': '^12.6.3'
+  '@nestjs/testing': '^12.6.3'
+  '@playwright/test': '^1.66.0'
+  '@prisma/adapter-pg': '7.10.1'
+  '@prisma/client': '7.10.1'
+  '@swc/core': '^1.16.30'
+  '@tanstack/react-query': '^5.108.7'
+  '@tanstack/react-query-devtools': '^5.108.7'
+  '@types/node': '^22.20.8'
+  '@types/nodemailer': '^8.0.2'
+  '@types/pg': '^8.15.5'
+  '@types/react': '^19.2.0'
+  '@types/react-dom': '^19.2.0'
+  argon2: '^0.45.2'
+  fastify: '5.12.8'
+  ioredis: '^6.1.1'
+  next: '^16.5.1'
+  nodemailer: '^10.6.6'
+  pg: '^8.16.3'
+  prettier: '^3.6.2'
+  prisma: '7.10.1'
+  react: '^19.3.1'
+  react-dom: '^19.3.1'
+  reflect-metadata: '^0.2.2'
+  rxjs: '^7.8.2'
+  server-only: '^0.0.1'
+  turbo: '^2.11.14'
+  typescript: '^5.9.3'
+  undici: '^8.14.1'
+  unplugin-swc: '^2.0.0'
+  vitest: '^4.1.12'
+  zod: '^4.6.7'

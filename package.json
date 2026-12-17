@@ -8,18 +8,19 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "test": "turbo run test",
+    "test": "node scripts/check-deps.mjs && turbo run test",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
     "db:generate": "pnpm --filter @payvo/db generate",
     "db:migrate": "pnpm --filter @payvo/db migrate:dev",
     "db:seed": "pnpm --filter @payvo/db seed",
     "e2e": "pnpm --filter @payvo/e2e e2e",
-    "e2e:visual": "pnpm --filter @payvo/e2e e2e --grep @visual"
+    "e2e:visual": "pnpm --filter @payvo/e2e e2e --grep @visual",
+    "check:deps": "node scripts/check-deps.mjs"
   },
   "devDependencies": {
-    "turbo": "^2.11.14",
-    "typescript": "^5.9.3",
-    "prettier": "^3.6.2"
+    "turbo": "catalog:",
+    "typescript": "catalog:",
+    "prettier": "catalog:"
   }
 }
