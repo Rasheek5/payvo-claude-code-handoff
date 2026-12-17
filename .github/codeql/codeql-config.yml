@@ -1,0 +1,10 @@
+name: Payvo CodeQL
+queries:
+  - uses: security-extended
+paths-ignore:
+  # Static prototypes with fake demo data (docs/design): the source of truth for looks, not code we run.
+  - docs/design
+  - '**/node_modules'
+  - '**/dist'
+  - '**/.next'
+  - packages/db/src/generated

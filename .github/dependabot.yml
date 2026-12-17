@@ -1,0 +1,27 @@
+# Dependency updates (docs/SECURITY.md, S4). Security fixes open at once; routine updates weekly,
+# grouped so they arrive as a few reviewable PRs. npm versions live in the pnpm catalog
+# (pnpm-workspace.yaml); Dependabot updates them there.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday

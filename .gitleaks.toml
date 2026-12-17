@@ -1,0 +1,16 @@
+# Secret scanning (docs/SECURITY.md, S4): gitleaks' default rules, minus fixtures that hold
+# made-up credentials on purpose (tests, e2e, the static prototypes, .env.example).
+title = "Payvo"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test fixtures and examples with fake credentials"
+paths = [
+  '''(^|/)test/''',
+  '''\.test\.ts$''',
+  '''^e2e/''',
+  '''^docs/design/''',
+  '''^\.env\.example$''',
+]

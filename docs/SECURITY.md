@@ -86,8 +86,8 @@ first-party and host-only per app.
 
 | Control | Status |
 |---|---|
-| Hardened container images: multi-stage, non-root, minimal base, read-only filesystem | 🔨 S4 |
-| CI: dependency audit, CodeQL, secret scanning (gitleaks), Renovate updates, tests on every PR | 🔨 S4 |
+| Container images (`Dockerfile`): multi-stage; base pinned by digest; production dependencies only; npm, npx, yarn and corepack removed; app files root-owned and read-only to the app; non-root `node` user; health checks (`/health`, `/healthz`); built and scanned (Trivy, fixable high/critical fail) in CI | ✅ |
+| CI (`.github/workflows`): typecheck, dependency rule, build, unit, API and browser tests; CodeQL security-extended; `pnpm audit`; dependency review with licence policy on PRs; gitleaks over full history; Trivy on Dockerfiles and images; weekly re-scan. Actions pinned to commit SHAs, read-only token. Dependabot for npm (catalog), actions and the base image | ✅ |
 | Private network: DB, Redis and storage in private subnets; only the load balancer is public; the API is reachable only from the web apps and the LB | ⏳ |
 | Load balancer appends the client IP to X-Forwarded-For (web apps take the last hop; API `TRUST_PROXY=1`) | ⏳ |
 | TLS 1.2+ everywhere, including to Postgres and Redis | ⏳ |
@@ -97,6 +97,19 @@ first-party and host-only per app.
 | Central logs and metrics with alerting; audit trail of infrastructure changes (IaC) | ⏳ |
 | Region and data residency (India RBI rules) | ⏳ owner to decide |
 
+### Running the images
+
+- Run each container with a read-only root filesystem, no added capabilities and no privilege
+  escalation (Kubernetes: `readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`,
+  `capabilities: { drop: [ALL] }`, `runAsNonRoot: true`). Web apps need a small writable `tmpfs`
+  at `/app/apps/<app>/.next/cache`; the API needs none.
+- Secrets (`APP_SECRET`, `SECRETS_ENCRYPTION_KEY`, `DATABASE_URL`, vendor keys) come from the
+  secrets manager as environment variables at runtime, never at build time: the build context
+  excludes `.env*` (`.dockerignore`).
+- Run the `migrate` target as a one-off job before each release.
+- Production env: `TRUST_PROXY=1` (the web apps are the one hop in front of the API), and the
+  load balancer appends the client IP to `X-Forwarded-For`.
+
 ## 6. Process and compliance
 
 | Control | Status |
@@ -105,13 +118,13 @@ first-party and host-only per app.
 | Independent penetration test before go-live and yearly | ⏳ |
 | Incident response runbook: key rotation, session revocation, merchant notification | 🔨 S5 |
 | Quarterly access reviews of staff roles; offboarding revokes sessions | 🔨 S5 (suspend revokes ✅) |
-| Security review in every PR that touches auth, money or PII | 🔨 S4 |
+| PR template with a security checklist (access, step-up, PII, secrets, inputs, CSP, dependencies); second reviewer for auth, money or personal data | ✅ (branch protection: owner to enable) |
 
 ## Phases
 
 - **S1 ✅:** frontend security headers with nonce CSP; API security headers; rate limiting; unspoofable client IP.
 - **S2 ✅:** step-up codes for sensitive actions; idle timeouts; "Your sessions".
 - **S3 ✅:** customer PII encrypted with a blind index; log scrubbing; security alerts.
-- **S4:** CI security pipeline and PR; hardened Dockerfiles.
+- **S4 ✅:** CI and security pipelines; hardened images; dependency updates; PR checklist.
 - **S5:** KMS envelope keys and rotation; API key scopes and IP allowlist; retention and erasure; runbooks.
 - **Go-live:** infrastructure controls, PCI SAQ-A, penetration test.
