@@ -227,6 +227,7 @@ model AuditLog {
   merchantId String?
   before     Json?
   after      Json?
+  /// Encrypted by the API from 2026-12 (personal data); older rows are plaintext.
   ip         String?
   userAgent  String?
   createdAt  DateTime  @default(now())
@@ -437,7 +438,10 @@ model Payment {
   status                 PaymentStatus     @default(created)
   reference              String
   description            String?
+  /// Encrypted (AES-256-GCM) by the API; read it through PrismaService, which opens it.
   customerEmail          String?
+  /// Keyed HMAC of the normalised email (blind index): match customers without the plaintext.
+  customerEmailHash      String?
   returnUrl              String?
   metadata               Json              @default("{}")
   idempotencyKey         String
@@ -493,7 +497,7 @@ model Payment {
   @@index([accountId, mode, createdAt])
   @@index([checkoutSessionId])
   @@index([mode, createdAt])
-  @@index([customerEmail, createdAt])
+  @@index([customerEmailHash, createdAt])
   @@index([reviewStatus])
   @@index([merchantId, mode, currency, status, succeededAt])
   @@index([mandateId])
@@ -603,6 +607,7 @@ model CheckoutSession {
   country        String                @db.Char(2)
   reference      String
   description    String?
+  /// Encrypted by the API (see Payment.customerEmail).
   customerEmail  String?
   /// Allowed methods; empty = every method available in the country.
   methods        String[]
@@ -995,6 +1000,7 @@ model Mandate {
   frequency          String
   reference          String
   description        String?
+  /// Encrypted by the API (see Payment.customerEmail).
   customerEmail      String
   customerName       String?
   validUntil         DateTime?       @db.Date

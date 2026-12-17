@@ -25,6 +25,11 @@ export const envSchema = z
     TRUST_PROXY: z
       .union([z.literal('false').transform(() => 0), z.coerce.number().int().min(0).max(5)])
       .default(0),
+    /** Who gets security alert emails (comma-separated). Alerts are always in the audit log too. */
+    SECURITY_ALERT_EMAILS: z
+      .string()
+      .default('')
+      .transform((v) => v.split(',').map((e) => e.trim()).filter(Boolean)),
     /** Per-IP, per-account and per-key request limits (docs/SECURITY.md). Always on in production. */
     RATE_LIMIT_ENABLED: bool.default(true),
     /** Server secret used to HMAC OTP codes. At least 32 chars; rotate = invalidates live OTPs only. */

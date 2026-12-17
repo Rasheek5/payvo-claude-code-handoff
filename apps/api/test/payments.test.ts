@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { VendorHttpRequest } from '../src/vendors/adapters/vendor-http.js';
 import { login, startApp, type TestApp } from './harness.js';
 import { defaultAccountData } from '../src/merchants/merchant-accounts.service.js';
+import { encryptLegacyPii } from '../src/prisma/pii-backfill.js';
 
 let t: TestApp;
 let root: string;
@@ -331,5 +332,50 @@ describe('admin merchant + payment views', () => {
 
     const vendor = (await t.req('GET', `/admin/vendors/${stripeA}`, undefined, support)).body;
     expect(vendor.merchants).toEqual([expect.objectContaining({ id: merchantId, legalName: 'Acme SG Pte Ltd', payments: expect.any(Number) })]);
+  });
+});
+
+describe('customer PII at rest (docs/SECURITY.md, S3)', () => {
+  it('stores the customer email encrypted, with a blind index; the API and vendor see plaintext', async () => {
+    const r = await pay({ ...sgCards, customerEmail: 'Ada@Example.com' });
+    expect(r.body.customerEmail).toBe('ada@example.com'); // normalised on input
+
+    const [row] = await t.prisma.$queryRaw<{ customerEmail: string; customerEmailHash: string }[]>`
+      SELECT "customerEmail", "customerEmailHash" FROM "Payment" WHERE "id" = ${r.body.id}`;
+    expect(row!.customerEmail).toMatch(/^k1\./);
+    expect(row!.customerEmail).not.toMatch(/ada|example/i);
+    // Same hash however the address is typed, so risk rules match the customer.
+    expect(row!.customerEmailHash).toBe(t.prisma.pii.emailHash(' ada@EXAMPLE.com'));
+    expect(row!.customerEmailHash).toMatch(/^[0-9a-f]{64}$/);
+
+    expect((await t.req('GET', `/admin/payments/${r.body.id}`, undefined, root)).body.customerEmail).toBe('ada@example.com');
+    expect(t.vendorHttp.requests.at(-1)!.body).toContain('receipt_email=ada%40example.com');
+  });
+
+  it('refuses to filter on an encrypted field (it could never match)', async () => {
+    await expect(t.prisma.payment.findFirst({ where: { customerEmail: 'ada@example.com' } })).rejects.toThrow(/use customerEmailHash/);
+    await expect(t.prisma.mandate.count({ where: { OR: [{ customerName: 'Ada' }] } })).rejects.toThrow(/encrypted/);
+  });
+
+  it('encrypts IP addresses in new audit entries and shows them to staff', async () => {
+    const [row] = await t.prisma.$queryRaw<{ ip: string }[]>`SELECT "ip" FROM "AuditLog" WHERE "ip" IS NOT NULL ORDER BY "createdAt" DESC LIMIT 1`;
+    expect(row!.ip).toMatch(/^k1\./);
+    const log = (await t.req('GET', '/admin/audit-log', undefined, root)).body;
+    expect(log.data.find((e: { ip: string | null }) => e.ip)?.ip).toBe('127.0.0.1');
+  });
+
+  it('still reads rows written before encryption', async () => {
+    const r = await pay({ ...sgCards, customerEmail: 'legacy@example.com' });
+    await t.prisma.$executeRaw`UPDATE "Payment" SET "customerEmail" = 'legacy@example.com', "customerEmailHash" = NULL WHERE "id" = ${r.body.id}`;
+    expect((await t.req('GET', `/admin/payments/${r.body.id}`, undefined, root)).body.customerEmail).toBe('legacy@example.com');
+
+    // The one-off backfill seals it and sets the blind index; running it again does nothing.
+    expect(await encryptLegacyPii(t.prisma)).toBe(1);
+    expect(await encryptLegacyPii(t.prisma)).toBe(0);
+    const [row] = await t.prisma.$queryRaw<{ customerEmail: string; customerEmailHash: string }[]>`
+      SELECT "customerEmail", "customerEmailHash" FROM "Payment" WHERE "id" = ${r.body.id}`;
+    expect(row!.customerEmail).toMatch(/^k1\./);
+    expect(row!.customerEmailHash).toBe(t.prisma.pii.emailHash('legacy@example.com'));
+    expect((await t.req('GET', `/admin/payments/${r.body.id}`, undefined, root)).body.customerEmail).toBe('legacy@example.com');
   });
 });

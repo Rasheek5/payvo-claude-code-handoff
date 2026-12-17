@@ -14,6 +14,7 @@ const CATEGORIES: Record<Audience, { value: string | null; label: string }[]> = 
   admin: [
     { value: null, label: 'All' },
     { value: 'auth.', label: 'Sign-in & setup' },
+    { value: 'security.', label: 'Security alerts' },
     { value: 'admin.', label: 'Team' },
     { value: 'merchant.', label: 'Merchants' },
     { value: 'api_key.', label: 'API keys' },
@@ -21,6 +22,7 @@ const CATEGORIES: Record<Audience, { value: string | null; label: string }[]> = 
   merchant: [
     { value: null, label: 'All' },
     { value: 'auth.', label: 'Sign-in' },
+    { value: 'security.', label: 'Security alerts' },
     { value: 'merchant.api_key_', label: 'API keys' },
     { value: 'merchant.profile', label: 'Business profile' },
     { value: 'webhook_', label: 'Webhooks' },

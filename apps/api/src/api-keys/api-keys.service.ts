@@ -9,6 +9,7 @@ import { apiError, notFound } from '../common/errors.js';
 import type { RequestMeta } from '../common/request-meta.js';
 import { CryptoService } from '../crypto/crypto.service.js';
 import { PrismaService, type Db } from '../prisma/prisma.service.js';
+import { SecurityAlerts } from '../security/security-alerts.service.js';
 
 type CreateInput = z.output<typeof apiKeyCreateSchema>;
 const ENTITY = 'ApiKey';
@@ -28,6 +29,7 @@ export class ApiKeysService {
     private readonly crypto: CryptoService,
     private readonly audit: AuditService,
     private readonly clock: Clock,
+    private readonly alerts: SecurityAlerts,
   ) {}
 
   async list(type?: ApiKeyType): Promise<ApiKeySummary[]> {
@@ -38,7 +40,7 @@ export class ApiKeysService {
 
   async create(actor: Actor, input: CreateInput, meta: RequestMeta): Promise<ApiKeyCreated> {
     const expiresAt = input.expiresInDays ? new Date(this.clock.now().getTime() + input.expiresInDays * DAY_MS) : null;
-    return this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       const created = await this.insert(tx, actor, { label: input.label, type: input.type, scopes: input.scopes, expiresAt });
       await this.audit.record(
         {
@@ -53,6 +55,10 @@ export class ApiKeysService {
       );
       return created;
     });
+    if (input.type === 'live') {
+      await this.alerts.raise('live_key_issued', { subject: created.key.id, entityType: ENTITY, entityId: created.key.id, facts: { key: 'Platform API key', label: input.label, issuedBy: actor.id ?? null } });
+    }
+    return created;
   }
 
   async revoke(actor: Actor, id: string, meta: RequestMeta): Promise<ApiKeySummary> {

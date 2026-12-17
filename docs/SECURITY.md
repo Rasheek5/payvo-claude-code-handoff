@@ -52,8 +52,8 @@ first-party and host-only per app.
 | API security headers on every response: nosniff, X-Frame-Options, `default-src 'none'` CSP, `no-store` unless a route sets caching, HSTS over HTTPS | ✅ |
 | Step-up: a fresh email code (valid 10 min; signing in counts) before 25 sensitive actions — revealing settlement bank details, sending or marking payouts paid, refunds by staff, creating or rotating API keys, vendor and payout-provider credentials, approving profile changes, merchant bank/director change requests, team invites and role changes, merchant roles, webhook endpoints, auto-approve limits. The panels prompt for the code and retry the action; `@RequireStepUp()` on the route | ✅ |
 | Idle timeout (admin 30 min, merchant 2 h; automatic polling doesn't count) on top of the 12 h absolute lifetime; production refuses longer. "Your sessions" in the account menu: device, IP, last active; sign out one or all others (audited) | ✅ |
-| Security event alerts: failed-login bursts, permission-denied bursts, new live keys, payout account changes | 🔨 S3 |
-| Logs never contain PII, tokens, keys or bank numbers (redaction at the logger) | 🔨 S3 |
+| Security alerts: 5 failed sign-ins on an account or 20 from an IP in 15 min, an email code locked, 10 role refusals in 10 min, a live API key issued, a payout bank account changed, Super Admin granted. Each is a `security.*` Audit Log entry ("Security alerts" filter; a merchant's own show in its log), a log line and an email to `SECURITY_ALERT_EMAILS`; at most once an hour per subject | ✅ |
+| Logs scrubbed at the logger (`RedactingLogger`): API keys, vendor secrets, bearer tokens, session cookies, passwords and codes, ciphertext, email local parts, and long digit runs (card, bank, ID numbers, last 4 kept). Stack traces too | ✅ |
 | Merchant API key scopes and optional IP allowlist | 🔨 S5 |
 
 ## 3. Data
@@ -63,7 +63,7 @@ first-party and host-only per app.
 | Vendor and payout-provider secrets: AES-256-GCM (SecretBox), row-bound context, shown once | ✅ |
 | Directors, bank accounts, settlement payout account, profile change proposals: sealed | ✅ |
 | KYC files encrypted by Payvo before upload; short-lived admin links | ✅ |
-| Customer email, customer name and IP addresses encrypted in the DB, with a keyed blind index (HMAC) for lookups and risk velocity | 🔨 S3 |
+| Customer email (payments, checkout sessions, mandates), customer name and audit-log IPs encrypted (AES-256-GCM) by the Prisma client on write and opened on read, nested includes too; `Payment.customerEmailHash` blind index (HMAC, key derived by HKDF) for risk rules; filtering on an encrypted field throws. Older rows readable; `pnpm --filter @payvo/api pii:encrypt` seals them (audit rows are immutable, so pre-S3 IPs stay) | ✅ |
 | Masking by role (ID and account numbers masked for view-only members) | ✅ |
 | Key management: KMS envelope encryption, versioned keys, rotation tooling | 🔨 S5 (key version prefix ✅) |
 | Retention: anonymise customer PII after the legal period; erasure requests (Singapore PDPA, India DPDP) | 🔨 S5 |
@@ -111,7 +111,7 @@ first-party and host-only per app.
 
 - **S1 ✅:** frontend security headers with nonce CSP; API security headers; rate limiting; unspoofable client IP.
 - **S2 ✅:** step-up codes for sensitive actions; idle timeouts; "Your sessions".
-- **S3:** encrypt customer PII with blind indexes; log redaction; security event alerts.
+- **S3 ✅:** customer PII encrypted with a blind index; log scrubbing; security alerts.
 - **S4:** CI security pipeline and PR; hardened Dockerfiles.
 - **S5:** KMS envelope keys and rotation; API key scopes and IP allowlist; retention and erasure; runbooks.
 - **Go-live:** infrastructure controls, PCI SAQ-A, penetration test.

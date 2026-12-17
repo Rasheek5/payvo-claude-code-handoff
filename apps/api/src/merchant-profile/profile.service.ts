@@ -31,6 +31,7 @@ import { OnboardingData, type Drafts } from '../onboarding/onboarding-data.js';
 import type { Db } from '../prisma/prisma.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SecretBox } from '../secrets/secret-box.service.js';
+import { SecurityAlerts } from '../security/security-alerts.service.js';
 
 const PAYVO = 'Payvo support';
 const sealContext = (id: string) => `ProfileChange:${id}`;
@@ -55,6 +56,7 @@ export class ProfileService {
     private readonly box: SecretBox,
     private readonly audit: AuditService,
     private readonly clock: Clock,
+    private readonly alerts: SecurityAlerts,
   ) {}
 
   async get(merchantId: string, { masked }: { masked: boolean }): Promise<MerchantProfile> {
@@ -186,6 +188,9 @@ export class ProfileService {
       );
       return change;
     });
+    if (body.decision === 'approve' && change.section === 'bank') {
+      await this.alerts.raise('bank_account_changed', { subject: id, merchantId: change.merchantId, entityType: 'ProfileChange', entityId: id, facts: { approvedBy: actor.id ?? null } });
+    }
     await this.notify(change, body).catch((e: unknown) => this.log.warn(`Profile change ${id}: decision email failed: ${String(e)}`));
   }
 

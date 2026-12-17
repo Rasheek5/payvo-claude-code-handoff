@@ -96,7 +96,7 @@ export class FakeWebsiteFetcher extends WebsiteFetcher {
  * Suites sign in once and jump the clock by days, so rate limits, idle timeouts and the step-up
  * window are relaxed by default. `realLimits` runs the production values (security tests).
  */
-export async function startApp(opts: { realLimits?: boolean } = {}) {
+export async function startApp(opts: { realLimits?: boolean; env?: Record<string, string> } = {}) {
   const pg = await PGlite.create();
   for (const dir of readdirSync(MIGRATIONS).filter((d) => /^\d+_/.test(d)).sort()) {
     await pg.exec(readFileSync(join(MIGRATIONS, dir, 'migration.sql'), 'utf8'));
@@ -116,6 +116,7 @@ export async function startApp(opts: { realLimits?: boolean } = {}) {
     ...(opts.realLimits
       ? {}
       : { RATE_LIMIT_ENABLED: 'false', SESSION_IDLE_MINUTES_ADMIN: '5256000', SESSION_IDLE_MINUTES_MERCHANT: '5256000', STEP_UP_WINDOW_SECONDS: '315360000' }),
+    ...opts.env,
   });
   const email = new MemoryEmailTransport();
   const clock = new FakeClock();

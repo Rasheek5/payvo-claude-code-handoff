@@ -28,6 +28,10 @@ export class EmailService {
     return this.deliver(to, 'otp', t.otpEmail(code, OTP_TTL_SECONDS / 60));
   }
 
+  sendSecurityAlert(to: string, title: string, lines: string[], auditLink: string) {
+    return this.deliver(to, 'security-alert', t.securityAlertEmail(title, lines, auditLink));
+  }
+
   sendStepUpCode(to: string, code: string) {
     return this.deliver(to, 'step-up', t.stepUpEmail(code, OTP_TTL_SECONDS / 60));
   }

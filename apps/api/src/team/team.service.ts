@@ -8,6 +8,7 @@ import { EmailService } from '../email/email.service.js';
 import { PrismaService, type Db } from '../prisma/prisma.service.js';
 import { SessionService } from '../session/session.service.js';
 import { SetupTokenService } from '../auth/setup-token.service.js';
+import { SecurityAlerts } from '../security/security-alerts.service.js';
 
 const ENTITY = 'AdminUser';
 
@@ -20,6 +21,7 @@ export class TeamService {
     private readonly email: EmailService,
     private readonly sessions: SessionService,
     private readonly audit: AuditService,
+    private readonly alerts: SecurityAlerts,
   ) {}
 
   async list(q: TeamQuery): Promise<TeamMember[]> {
@@ -46,6 +48,9 @@ export class TeamService {
       );
       return { user, token, expiresAt };
     });
+    if (body.role === 'SUPER_ADMIN') {
+      await this.alerts.raise('super_admin_granted', { subject: user.id, entityType: ENTITY, entityId: user.id, facts: { how: 'Invited as Super Admin', by: actor.id ?? null } });
+    }
     await this.email.sendAdminInvite(user.email, token);
     return toMember(user, expiresAt);
   }
@@ -87,6 +92,9 @@ export class TeamService {
 
     if (after.status === 'SUSPENDED' && before.status !== 'SUSPENDED') {
       await this.sessions.revokeAll('admin', id);
+    }
+    if (after.role === 'SUPER_ADMIN' && before.role !== 'SUPER_ADMIN') {
+      await this.alerts.raise('super_admin_granted', { subject: id, entityType: ENTITY, entityId: id, facts: { how: `Role changed from ${before.role}`, by: actor.id ?? null } });
     }
     return toMember(after, null);
   }

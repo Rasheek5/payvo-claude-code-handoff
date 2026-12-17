@@ -12,6 +12,7 @@ import { SessionService } from '../session/session.service.js';
 import { publicUser, UsersService, type AuthUser } from '../users/users.service.js';
 import { OtpService } from './otp.service.js';
 import { SetupTokenService } from './setup-token.service.js';
+import { SecurityAlerts } from '../security/security-alerts.service.js';
 
 /** The signed-in merchant user's merchant id (403 for anyone else). */
 export function merchantOf(user: Pick<AuthUser, 'merchantId'>): string {
@@ -35,6 +36,7 @@ export class AuthService {
     private readonly sessions: SessionService,
     private readonly audit: AuditService,
     private readonly clock: Clock,
+    private readonly alerts: SecurityAlerts,
   ) {}
 
   /** Step 1: email + password. On success an OTP is emailed; no session yet. */
@@ -55,6 +57,10 @@ export class AuthService {
         after: { realm, reason: !user ? 'unknown_email' : !ok ? 'bad_password' : `status_${user.status}` },
         meta,
       });
+      const facts = { realm, account: body.email, ip: meta.ip ?? null };
+      const merchantId = user?.merchantId ?? null;
+      await this.alerts.count('login_failures', { subject: `${realm}:${body.email.toLowerCase()}`, merchantId, entityType: user ? (realm === 'admin' ? 'AdminUser' : 'MerchantUser') : undefined, entityId: user?.id, facts });
+      if (meta.ip) await this.alerts.count('login_failures_ip', { subject: meta.ip, facts });
       // One generic message: never reveal whether the email exists or the account state.
       throw apiError(401, 'INVALID_CREDENTIALS', 'Incorrect email or password');
     }

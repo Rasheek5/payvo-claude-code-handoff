@@ -13,6 +13,7 @@ import { apiError } from '../common/errors.js';
 import { CryptoService } from '../crypto/crypto.service.js';
 import { EmailService } from '../email/email.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SecurityAlerts } from '../security/security-alerts.service.js';
 
 export interface OtpScope {
   realm: Realm;
@@ -35,6 +36,7 @@ export class OtpService {
     private readonly crypto: CryptoService,
     private readonly email: EmailService,
     private readonly clock: Clock,
+    private readonly alerts: SecurityAlerts,
   ) {}
 
   async issue(scope: OtpScope, subjectId: string, to: string): Promise<OtpIssued> {
@@ -100,7 +102,10 @@ export class OtpService {
       where: { id: c.id, consumedAt: null, attempts: { lt: OTP_MAX_ATTEMPTS } },
       data: { attempts: { increment: 1 } },
     });
-    if (count !== 1) throw apiError(429, 'OTP_LOCKED', 'Too many incorrect attempts. Request a new code.');
+    if (count !== 1) {
+      await this.alerts.raise('code_locked', { subject: c.id, entityType: c.realm === 'admin' ? 'AdminUser' : 'MerchantUser', entityId: c.subjectId, facts: { realm: c.realm, purpose: c.purpose } });
+      throw apiError(429, 'OTP_LOCKED', 'Too many incorrect attempts. Request a new code.');
+    }
 
     if (!this.crypto.safeEqualHex(c.codeHash, this.crypto.hashOtp(c.id, code))) {
       const remaining = Math.max(0, OTP_MAX_ATTEMPTS - (c.attempts + 1));

@@ -10,6 +10,7 @@ import type { RequestMeta } from '../common/request-meta.js';
 import { CryptoService } from '../crypto/crypto.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MerchantAccountsService } from './merchant-accounts.service.js';
+import { SecurityAlerts } from '../security/security-alerts.service.js';
 
 type CreateInput = z.output<typeof merchantApiKeyCreateSchema>;
 const ENTITY = 'MerchantApiKey';
@@ -37,6 +38,7 @@ export class MerchantApiKeysService {
     private readonly audit: AuditService,
     private readonly accounts: MerchantAccountsService,
     private readonly clock: Clock,
+    private readonly alerts: SecurityAlerts,
   ) {}
 
   /** `staffNames: false` (the merchant's own view) shows keys issued by staff as "Payvo support". */
@@ -62,7 +64,7 @@ export class MerchantApiKeysService {
       throw apiError(409, 'MERCHANT_NOT_APPROVED', 'Live keys can only be issued to approved merchants');
     }
     const secret = prefixOf(input.mode) + this.crypto.randomToken();
-    return this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       const account = await this.accounts.resolve(tx, merchantId, input.accountId);
       const row = await tx.merchantApiKey.create({
         data: {
@@ -82,6 +84,16 @@ export class MerchantApiKeysService {
       );
       return { key: toView(row, account, null), secret };
     });
+    if (input.mode === 'live') {
+      await this.alerts.raise('live_key_issued', {
+        subject: created.key.id,
+        merchantId,
+        entityType: ENTITY,
+        entityId: created.key.id,
+        facts: { key: 'Merchant live key', label: input.label, issuedBy: actor.type === 'MERCHANT_USER' ? 'Merchant team' : 'Payvo staff' },
+      });
+    }
+    return created;
   }
 
   async revoke(actor: Actor, merchantId: string, id: string, meta: RequestMeta): Promise<MerchantApiKeyView> {

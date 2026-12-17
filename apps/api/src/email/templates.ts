@@ -56,6 +56,19 @@ export function stepUpEmail(code: string, minutes: number): Rendered {
   };
 }
 
+/** To the security team. `lines` are already scrubbed of personal data. */
+export function securityAlertEmail(title: string, lines: string[], auditLink: string): Rendered {
+  return {
+    subject: `[Payvo security] ${title}`,
+    text: `${title}\n\n${lines.join('\n')}\n\nReview it in the Audit Log: ${auditLink}`,
+    html: layout(
+      title,
+      `${lines.map((l) => `<p style="font-size:14px;color:#374151;margin:4px 0">${esc(l)}</p>`).join('')}
+<p style="font-size:14px;margin-top:16px"><a href="${esc(auditLink)}">Review it in the Audit Log</a></p>`,
+    ),
+  };
+}
+
 export function adminInviteEmail(link: string, hours: number): Rendered {
   return {
     subject: 'You have been invited to the Payvo admin panel',

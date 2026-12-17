@@ -10,6 +10,7 @@ import { Reflector } from '@nestjs/core';
 import type { FastifyRequest } from 'fastify';
 import { can, canMerchant, realmSchema, type AdminModule, type MerchantModule, type Realm } from '@payvo/schemas';
 import { apiError } from '../common/errors.js';
+import { SecurityAlerts } from '../security/security-alerts.service.js';
 import { SessionService } from '../session/session.service.js';
 import { UsersService, type AuthUser } from '../users/users.service.js';
 
@@ -82,6 +83,7 @@ export class SessionGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly sessions: SessionService,
     private readonly users: UsersService,
+    private readonly alerts: SecurityAlerts,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -105,13 +107,13 @@ export class SessionGuard implements CanActivate {
       targets,
     );
     if (perm && !(user.role && can(user.role, perm.module, perm.access))) {
-      throw apiError(403, 'FORBIDDEN', 'You do not have permission to do this');
+      throw await this.denied(realm, user, req);
     }
     const merchantPerm = this.reflector.getAllAndOverride<{ module: MerchantModule; access: 'view' | 'edit' } | undefined>(MERCHANT_PERMISSION_KEY, targets);
     if (merchantPerm) {
       if (user.merchant?.status !== 'APPROVED') throw apiError(403, 'FORBIDDEN', 'Available once your account is approved');
       if (!(user.merchantRole && canMerchant(user.merchantRole.permissions, merchantPerm.module, merchantPerm.access))) {
-        throw apiError(403, 'FORBIDDEN', 'Your role does not allow this');
+        throw await this.denied(realm, user, req, 'Your role does not allow this');
       }
     }
     if (this.reflector.getAllAndOverride<boolean>(STEP_UP_KEY, targets) && !this.sessions.isSteppedUp(session.data)) {
@@ -119,5 +121,17 @@ export class SessionGuard implements CanActivate {
     }
     req.auth = { realm, user, sessionId: session.id };
     return true;
+  }
+
+  /** A role refusal. Many in a row look like someone probing what an account can reach. */
+  private async denied(realm: Realm, user: AuthUser, req: FastifyRequest, message = 'You do not have permission to do this') {
+    await this.alerts.count('access_denied', {
+      subject: `${realm}:${user.id}`,
+      merchantId: user.merchantId ?? null,
+      entityType: realm === 'admin' ? 'AdminUser' : 'MerchantUser',
+      entityId: user.id,
+      facts: { realm, lastPath: `${req.method} ${req.url.split('?')[0]}` },
+    });
+    return apiError(403, 'FORBIDDEN', message);
   }
 }

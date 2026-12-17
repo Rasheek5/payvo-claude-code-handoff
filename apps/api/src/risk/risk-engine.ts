@@ -3,7 +3,7 @@ import type { RiskAction as DbRiskAction } from '@payvo/db';
 import { AUTO_APPROVED_BY, MAX_RISK_SCORE, riskConditionSchema, type RiskCondition } from '@payvo/schemas';
 import { z } from 'zod';
 import { Clock } from '../common/clock.js';
-import type { Db } from '../prisma/prisma.service.js';
+import { PrismaService, type Db } from '../prisma/prisma.service.js';
 import { isBelowLimit, readAutoApprove } from './auto-approve.js';
 
 /** What a new payment looks like to the rules. */
@@ -47,7 +47,10 @@ const emailDomain = (email: string) => email.slice(email.lastIndexOf('@') + 1).t
  */
 @Injectable()
 export class RiskEngine {
-  constructor(private readonly clock: Clock) {}
+  constructor(
+    private readonly clock: Clock,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async evaluate(db: Db, subject: RiskSubject): Promise<RiskOutcome | null> {
     const rules = await db.riskRule.findMany({
@@ -56,7 +59,9 @@ export class RiskEngine {
     });
     if (!rules.length) return null;
 
-    const history = new CustomerHistory(db, subject, this.clock.now());
+    // Customer emails are encrypted: history is matched on the blind index.
+    const emailHash = subject.customerEmail ? this.prisma.pii.emailHash(subject.customerEmail) : null;
+    const history = new CustomerHistory(db, subject, emailHash, this.clock.now());
     const matched: typeof rules = [];
     for (const rule of rules) {
       const conditions = conditionsSchema.safeParse(rule.conditions);
@@ -115,15 +120,16 @@ class CustomerHistory {
   constructor(
     private readonly db: Db,
     private readonly s: RiskSubject,
+    private readonly emailHash: string | null,
     private readonly now: Date,
   ) {}
 
   /** No email counts as new: nothing ties the payment to an earlier one. */
   isNewCustomer(): Promise<boolean> {
-    const email = this.s.customerEmail;
-    if (!email) return Promise.resolve(true);
+    const customerEmailHash = this.emailHash;
+    if (!customerEmailHash) return Promise.resolve(true);
     this.newCustomer ??= this.db.payment
-      .count({ where: { merchantId: this.s.merchantId, mode: this.s.mode, customerEmail: email, status: 'succeeded' } })
+      .count({ where: { merchantId: this.s.merchantId, mode: this.s.mode, customerEmailHash, status: 'succeeded' } })
       .then((n) => n === 0);
     return this.newCustomer;
   }
@@ -133,7 +139,7 @@ class CustomerHistory {
     let count = this.recent.get(minutes);
     if (!count) {
       const since = new Date(this.now.getTime() - minutes * 60_000);
-      count = this.db.payment.count({ where: { mode: this.s.mode, customerEmail: this.s.customerEmail, createdAt: { gte: since } } });
+      count = this.db.payment.count({ where: { mode: this.s.mode, customerEmailHash: this.emailHash, createdAt: { gte: since } } });
       this.recent.set(minutes, count);
     }
     return count;

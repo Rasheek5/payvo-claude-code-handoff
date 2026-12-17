@@ -5,9 +5,10 @@ let t: TestApp;
 
 beforeAll(async () => {
   // Production values: 30 min admin idle, 2 h merchant idle, 10 min step-up window.
-  t = await startApp({ realLimits: true });
+  t = await startApp({ realLimits: true, env: { SECURITY_ALERT_EMAILS: 'security@payvo.io' } });
   await t.createActiveAdmin('root@payvo.io', 'SUPER_ADMIN');
   await t.createActiveAdmin('ops@payvo.io', 'SUPER_ADMIN');
+  await t.createActiveAdmin('support@payvo.io', 'SUPPORT');
   const merchant = await t.createActiveMerchant('owner@shop.test');
   await t.prisma.merchant.update({ where: { id: merchant.id }, data: { status: 'APPROVED' } });
 });
@@ -121,5 +122,47 @@ describe('your sessions', () => {
     expect((await t.req('GET', '/auth/admin/me', undefined, tablet)).status).toBe(401);
     expect((await t.req('GET', '/auth/admin/me', undefined, laptop)).status).toBe(200);
     expect(await t.prisma.auditLog.count({ where: { action: { in: ['auth.session_revoked', 'auth.sessions_revoked'] } } })).toBe(2);
+  });
+});
+
+describe('security alerts (docs/SECURITY.md, S3)', () => {
+  const alerts = (action: string) => t.prisma.auditLog.findMany({ where: { action } });
+  const alertMails = () => t.email.sent.filter((m) => m.to === 'security@payvo.io' && m.template === 'security-alert');
+
+  it('raises one alert for repeated failed sign-ins on an account, with no email address in it', async () => {
+    const before = alertMails().length;
+    for (let i = 0; i < 8; i++) await t.req('POST', '/auth/admin/login', { email: 'ops@payvo.io', password: 'Wrong-Password9!' });
+    const [alert, ...more] = await alerts('security.login_failures');
+    expect(more).toHaveLength(0); // one alert for the burst, not one per attempt
+    expect(alert!.after).toMatchObject({ realm: 'admin', account: '[email]@payvo.io', events: 5, withinMinutes: 15 });
+    expect(alert!.actorType).toBe('SYSTEM');
+
+    const mails = alertMails().slice(before);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.subject).toBe('[Payvo security] Repeated failed sign-ins on one account');
+    expect(mails[0]!.text).not.toContain('ops@payvo.io');
+    expect(mails[0]!.text).toContain('/audit-log');
+  });
+
+  it('raises an alert when an email code is locked after wrong tries', async () => {
+    const challenge = (await t.req('POST', '/auth/admin/login', { email: 'root@payvo.io', password: 'Correct-Horse9!' })).body;
+    for (let i = 0; i < 6; i++) await t.req('POST', '/auth/admin/otp/verify', { challengeId: challenge.challengeId, code: '000000' });
+    expect(await alerts('security.code_locked')).toHaveLength(1);
+  });
+
+  it('raises an alert when a user keeps hitting pages their role does not allow', async () => {
+    const support = await login(t, 'admin', 'support@payvo.io');
+    for (let i = 0; i < 10; i++) expect((await t.req('GET', '/admin/team', undefined, support)).status).toBe(403);
+    const [alert] = await alerts('security.access_denied');
+    expect(alert!.after).toMatchObject({ realm: 'admin', lastPath: 'GET /admin/team', events: 10 });
+  });
+
+  it('raises an alert for a live API key and for a new Super Admin', async () => {
+    // The step-up test above already issued live keys: one alert per key.
+    expect((await alerts('security.live_key_issued')).length).toBeGreaterThanOrEqual(1);
+    const root = await login(t, 'admin', 'root@payvo.io');
+    await t.req('POST', '/admin/team/invites', { email: 'new-boss@payvo.io', fullName: 'New Boss', role: 'SUPER_ADMIN' }, root);
+    const [alert] = await alerts('security.super_admin_granted');
+    expect(alert!.after).toMatchObject({ how: 'Invited as Super Admin' });
   });
 });
