@@ -33,6 +33,7 @@ first-party and host-only per app.
 | Strict Content-Security-Policy with per-request nonces (`strict-dynamic`); checkout allows only Stripe and Razorpay hosts; every page, 404 included, renders per request so each gets a nonce (`@payvo/ui/security`, each app's `proxy.ts`) | ✅ |
 | HSTS (2 years, preload, over HTTPS), `frame-ancestors 'none'` + X-Frame-Options, nosniff, Referrer-Policy (`no-referrer` on checkout), Permissions-Policy, COOP | ✅ |
 | React escaping only; no `dangerouslySetInnerHTML` with user data | ✅ |
+| Client SDKs (web, Android, iOS, React Native, Flutter; `sdks/PROTOCOL.md`): apps hold only a session id, never a key. The page's "done" signal is a hint only; every SDK reads the outcome from Payvo (`GET /sdk/v1/sessions/:id`, CORS `*`, no cookies, reveals only status and payment id). Web: `postMessage` only to the opener on the session's own successUrl/cancelUrl origin, and the SDK checks origin, source window and session id. COOP is `unsafe-none` on `/c/*` and `/sdk/start` only, so the payment window can reach its opener. Native: hardened web view (no JS bridge, no file or content access, no mixed content, Safe Browsing, https-only navigation with a scheme allowlist for UPI apps, FLAG_SECURE, non-persistent store on iOS, non-exported activity) | ✅ |
 | Logo uploads PNG/JPEG only (no SVG), served with `nosniff` and `default-src 'none'` | ✅ |
 | Subresource checks: vendor SDKs loaded only from their official hosts | ✅ |
 

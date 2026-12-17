@@ -16,6 +16,7 @@
     "reflect-metadata": "catalog:",
     "@payvo/web-admin": "workspace:*",
     "@payvo/web-checkout": "workspace:*",
-    "@payvo/web-merchant": "workspace:*"
+    "@payvo/web-merchant": "workspace:*",
+    "@payvo/checkout-js": "workspace:*"
   }
 }

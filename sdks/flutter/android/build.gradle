@@ -1,0 +1,32 @@
+// The bridge only: checkout itself is the Payvo Android SDK (io.payvo:checkout-android).
+group = "io.payvo.flutter"
+version = "1.0.0"
+
+apply plugin: "com.android.library"
+// AGP 9+ compiles Kotlin itself; older versions need the Kotlin plugin.
+if (com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.split("\\.")[0].toInteger() < 9) {
+    apply plugin: "kotlin-android"
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+android {
+    namespace = "io.payvo.flutter"
+    compileSdk = 36
+
+    defaultConfig {
+        minSdk = 24
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "io.payvo:checkout-android:1.0.0"
+}

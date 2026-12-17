@@ -1,0 +1,4 @@
+.dart_tool/
+build/
+ios/Classes/PayvoCheckoutSDK/
+pubspec.lock

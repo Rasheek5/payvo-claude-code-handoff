@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
-const dirs = ['.', 'e2e', ...['apps', 'packages'].flatMap((d) => readdirSync(join(root, d)).map((n) => join(d, n)))];
+const dirs = ['.', 'e2e', ...['apps', 'packages', 'sdks'].flatMap((d) => readdirSync(join(root, d)).map((n) => join(d, n)))];
 const SECTIONS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 const problems = [];
 for (const dir of dirs) {
@@ -13,6 +13,9 @@ for (const dir of dirs) {
   if (!existsSync(file)) continue;
   const pkg = JSON.parse(readFileSync(file, 'utf8'));
   for (const section of SECTIONS) {
+    // A published SDK's peer ranges say which versions of the merchant's app it supports; they
+    // aren't versions this repo installs, so they stay ranges.
+    if (section === 'peerDependencies' && !pkg.private && dir.startsWith('sdks')) continue;
     for (const [name, spec] of Object.entries(pkg[section] ?? {})) {
       if (spec !== 'catalog:' && !spec.startsWith('workspace:')) problems.push(`${join(dir, 'package.json')}: ${section}.${name} is "${spec}"`);
     }

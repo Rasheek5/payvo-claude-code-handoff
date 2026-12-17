@@ -161,6 +161,29 @@ describe('hosted checkout', () => {
     expect(completed.data).toMatchObject({ id, status: 'complete', paymentId: retry });
   });
 
+  it('tells client SDKs the outcome: open, processing while a payment is underway, then completed', async () => {
+    const result = async (id: string) => (await t.req('GET', `/checkout/sessions/${id}/result`)).body;
+    const id = await createSession();
+    expect(await result(id)).toEqual({ object: 'checkout_result', sessionId: id, status: 'open', paymentId: null });
+
+    // Started and waiting on the customer or processor: never reported as a cancel.
+    const paymentId = (await start(id, 'cards')).body.session.payment.id as string;
+    expect(await result(id)).toMatchObject({ status: 'processing', paymentId });
+
+    // Declined: nothing underway, so closing the page now is a cancel.
+    await simulate(id, paymentId, { outcome: 'fail', failureCode: 'card_declined' });
+    expect(await result(id)).toMatchObject({ status: 'open', paymentId: null });
+
+    const retry = (await start(id, 'cards')).body.session.payment.id as string;
+    await simulate(id, retry, { outcome: 'succeed' });
+    expect(await result(id)).toEqual({ object: 'checkout_result', sessionId: id, status: 'completed', paymentId: retry });
+
+    const short = await createSession({ ...sgSession, expiresInMinutes: 5 });
+    t.clock.advance(5 * 60 + 1);
+    expect(await result(short)).toMatchObject({ status: 'expired', paymentId: null });
+    expect((await t.req('GET', '/checkout/sessions/cs_nope/result')).status).toBe(404);
+  });
+
   it('rejects unavailable methods and bank methods without a bank', async () => {
     const id = await createSession();
     expect((await start(id, 'upi')).body.code).toBe('METHOD_UNAVAILABLE');

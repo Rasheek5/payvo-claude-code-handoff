@@ -86,3 +86,57 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: '1'
+
+  # The web and React Native SDKs' TypeScript is covered by `verify` (they are workspace packages).
+  # The native SDKs need their own toolchains.
+  android-sdk:
+    name: Android SDK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: 9.9.4
+      - name: Unit tests (shared protocol vectors), lint, release build
+        working-directory: sdks/android
+        run: gradle --no-daemon :checkout:testReleaseUnitTest :checkout:lintRelease :checkout:assembleRelease
+
+  ios-sdk:
+    name: iOS SDK
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Unit tests (shared protocol vectors)
+        working-directory: sdks/ios
+        run: swift test
+      - name: Build for iOS (UIKit and WebKit layer)
+        working-directory: sdks/ios
+        run: xcodebuild build -scheme PayvoCheckout -destination 'generic/platform=iOS Simulator' -quiet
+
+  flutter-sdk:
+    name: Flutter SDK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+      - working-directory: sdks/flutter
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test

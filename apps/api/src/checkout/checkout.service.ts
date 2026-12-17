@@ -3,13 +3,16 @@ import { Prisma, type CheckoutSession, type Payment } from '@payvo/db';
 import {
   CHECKOUT_BANKS,
   CHECKOUT_METHODS,
+  CHECKOUT_SESSION_ID_PATTERN,
   COUNTRY_METHODS,
   isBankMethod,
   type CheckoutAction,
   type CheckoutMethod,
+  type CheckoutSdkResult,
   type CheckoutSessionView,
   type Country,
   type Currency,
+  type PaymentStatus,
   type PublicCheckoutView,
   type SimulateOutcome,
   type StartCheckoutPayment,
@@ -38,10 +41,12 @@ import { OutboxService } from '../webhooks/outbox.service.js';
 import { checkoutUrl, toCheckoutSessionView } from './checkout-views.js';
 import { PlatformSettings } from '../settings/platform-settings.service.js';
 
+/** Payments the customer has started that may still succeed without them. */
+const UNDERWAY = ['pending', 'processing', 'in_review'] satisfies PaymentStatus[];
+
 type CreateInput = z.output<typeof createCheckoutSessionSchema>;
 
 /** Public session ids: `cs_` + 20 base64url chars (publicId). Junk is rejected before any query. */
-const SESSION_ID = /^cs_[A-Za-z0-9_-]{20}$/;
 /** Payment attempts one session may make; stops a leaked session id being used to spam processors. */
 export const MAX_ATTEMPTS_PER_SESSION = 20;
 /** Minimum time between vendor status calls for one payment, however often the page asks. */
@@ -306,8 +311,26 @@ export class CheckoutService {
     throw apiError(503, 'PROCESSOR_UNAVAILABLE', "We couldn't reach the payment processor. Please try again.");
   }
 
+  /**
+   * What a client SDK reports when the customer is done (packages/schemas/src/checkout-sdk.ts).
+   * A payment that is still underway counts as `processing`, never `open`: a customer who paid by
+   * QR or bank transfer and closed the app before it confirmed must not look like a cancel.
+   */
+  async sdkResult(id: string): Promise<CheckoutSdkResult> {
+    const session = await this.expireIfDue(await this.findSession(id));
+    const result = (status: CheckoutSdkResult['status'], paymentId: string | null): CheckoutSdkResult => ({ object: 'checkout_result', sessionId: id, status, paymentId });
+    if (session.status === 'complete') return result('completed', session.paymentId);
+    if (session.status === 'expired') return result('expired', null);
+    const underway = await this.prisma.payment.findFirst({
+      where: { checkoutSessionId: id, status: { in: UNDERWAY } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true },
+    });
+    return underway ? result('processing', underway.id) : result('open', null);
+  }
+
   private async findSession(id: string): Promise<CheckoutSession> {
-    const s = SESSION_ID.test(id) ? await this.prisma.checkoutSession.findUnique({ where: { id } }) : null;
+    const s = CHECKOUT_SESSION_ID_PATTERN.test(id) ? await this.prisma.checkoutSession.findUnique({ where: { id } }) : null;
     if (!s) throw notFound('Checkout session');
     return s;
   }

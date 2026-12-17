@@ -14,6 +14,11 @@ export interface SecurityPolicy {
   allow?: Partial<Record<'script-src' | 'connect-src' | 'frame-src' | 'img-src', string[]>>;
   /** Referrer-Policy. Checkout uses 'no-referrer': its URLs carry session ids. */
   referrer?: 'no-referrer' | 'strict-origin-when-cross-origin';
+  /**
+   * Cross-Origin-Opener-Policy. 'same-origin' everywhere except where a page must keep its
+   * link to the window that opened it: the hosted checkout in the web SDK's popup.
+   */
+  opener?: 'same-origin' | 'unsafe-none';
 }
 
 /** Behind a TLS-terminating load balancer the app sees http; trust its forwarded protocol. */
@@ -55,7 +60,7 @@ export function secureResponse(request: NextRequest, policy: SecurityPolicy = {}
   h.set('x-content-type-options', 'nosniff');
   h.set('referrer-policy', policy.referrer ?? 'strict-origin-when-cross-origin');
   h.set('permissions-policy', 'camera=(), microphone=(), geolocation=(), usb=(), interest-cohort=()');
-  h.set('cross-origin-opener-policy', 'same-origin');
+  h.set('cross-origin-opener-policy', policy.opener ?? 'same-origin');
   // Two years, subdomains, preload-ready. Only over HTTPS: browsers ignore it on http anyway.
   if (https) h.set('strict-transport-security', 'max-age=63072000; includeSubDomains; preload');
   return response;

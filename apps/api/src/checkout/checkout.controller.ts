@@ -52,6 +52,13 @@ export class HostedCheckoutController {
     return this.checkout.publicView(id);
   }
 
+  /** The outcome for client SDKs (served to them as pay.payvo.io/sdk/v1/sessions/:id). */
+  @Get(':id/result')
+  result(@Param('id') id: string, @Res({ passthrough: true }) reply: FastifyReply) {
+    void reply.header('cache-control', 'no-store');
+    return this.checkout.sdkResult(id);
+  }
+
   @Post(':id/payments')
   @HttpCode(200)
   start(@Param('id') id: string, @Body(new ZodPipe(startCheckoutPaymentSchema)) body: StartCheckoutPayment) {

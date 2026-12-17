@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHighlighter, createJavaScriptRegexEngine, type Highlighter } from 'shiki';
 
-export const LANGS = ['bash', 'json', 'ts', 'js', 'python', 'http'] as const;
+export const LANGS = ['bash', 'json', 'ts', 'tsx', 'js', 'html', 'python', 'http', 'kotlin', 'swift', 'dart'] as const;
 export type Lang = (typeof LANGS)[number];
 
 /** One highlighter per server process (creating one is the slow part). JS regex engine: no WASM. */

@@ -5,6 +5,7 @@ import {
   type BankMethod,
   type CheckoutAction,
   type CheckoutMethod,
+  type CheckoutSdkSignal,
   type PublicCheckoutView,
   type SimulateOutcome,
 } from '@payvo/schemas';
@@ -29,6 +30,7 @@ import { ThreeDSScreen } from './screens/ThreeDSScreen';
 import { UpiScreen } from './screens/UpiScreen';
 import { checkoutApi, newAttemptKey } from '@/lib/checkout-api';
 import { upiOutcome, type TEST_CARDS } from '@payvo/schemas';
+import { readSdkContext, signalSdk, type SdkContext } from '@/lib/sdk';
 import { openRazorpay } from '@/lib/vendor-sdk';
 
 type TestCard = (typeof TEST_CARDS)[string];
@@ -79,6 +81,8 @@ const SIMULATED_PROCESSING_MS = 2400;
 const SIMULATED_REDIRECT_MS = 1200;
 const POLL_MS = 3000;
 const WAITING_LONG_MS = 60_000;
+/** In an SDK, the success screen shows this long before the app takes over. */
+const SDK_SUCCESS_PAUSE_MS = 1500;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -131,7 +135,13 @@ export function Checkout({
   const [toast, setToast] = useToast(2800);
   /** One idempotency key per method until that attempt fails: re-opening a method resumes its payment. */
   const attemptKeys = useRef<Partial<Record<CheckoutMethod, string>>>({});
+  /** Set when a Payvo SDK opened the page: leaving then signals the app instead of redirecting. */
+  const sdk = useRef<SdkContext | null>(null);
   const id = session.id;
+
+  useEffect(() => {
+    sdk.current = readSdkContext(initial, new URLSearchParams(window.location.search), sessionStorage);
+  }, [initial]);
 
   const show = useCallback((next: Screen) => {
     setScreen(next);
@@ -309,7 +319,19 @@ export function Checkout({
     }
   };
 
-  const leave = (url: string) => window.location.assign(url);
+  /** The customer is done: hand back to the SDK that opened the page, else go to the merchant's URL. */
+  const leave = (signal: CheckoutSdkSignal, url: string) => {
+    if (sdk.current && signalSdk(sdk.current, id, signal)) return;
+    window.location.assign(url);
+  };
+
+  // In an app, a payment that went through hands back by itself after a moment.
+  const leaveAfterSuccess = useEffectEvent(() => leave('completed', session.successUrl));
+  useEffect(() => {
+    if (screen.name !== 'success' || !sdk.current) return;
+    const timer = setTimeout(leaveAfterSuccess, SDK_SUCCESS_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [screen.name]);
 
   /** The held payment was approved: carry on with the same attempt. */
   const resumeHeld = (paymentId: string) => {
@@ -403,7 +425,7 @@ export function Checkout({
       )}
       <CheckoutHeader
         session={session}
-        onClose={closable ? () => leave(session.cancelUrl) : null}
+        onClose={closable ? () => leave('canceled', session.cancelUrl) : null}
       />
       <div className="co-body">
         {error && (
@@ -463,17 +485,17 @@ export function Checkout({
         {screen.name === 'processing' && <ProcessingScreen waitingLong={waitingLong} />}
         {screen.name === 'review' && <ReviewScreen merchant={session.merchant.name} />}
         {screen.name === 'success' && (
-          <SuccessScreen session={session} onLeave={() => leave(session.successUrl)} />
+          <SuccessScreen session={session} onLeave={() => leave('completed', session.successUrl)} />
         )}
         {screen.name === 'failure' && (
           <FailureScreen
             session={session}
             onRetry={pick}
-            onLeave={() => leave(session.cancelUrl)}
+            onLeave={() => leave('canceled', session.cancelUrl)}
           />
         )}
         {screen.name === 'expired' && (
-          <ExpiredScreen session={session} onLeave={() => leave(session.cancelUrl)} />
+          <ExpiredScreen session={session} onLeave={() => leave('expired', session.cancelUrl)} />
         )}
       </div>
       {footer && <PayFooter label={footer.label} disabled={footer.disabled} loading={busy} />}

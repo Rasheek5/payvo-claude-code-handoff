@@ -12,6 +12,7 @@ export * from './payments.js';
 export * from './merchants.js';
 export * from './webhooks.js';
 export * from './checkout.js';
+export * from './checkout-sdk.js';
 export * from './onboarding.js';
 export * from './billing.js';
 export * from './risk.js';

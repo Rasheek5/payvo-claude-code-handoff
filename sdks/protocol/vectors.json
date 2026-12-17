@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "sessionIds": {
+    "valid": ["cs_Q2xU8mZr4vTn6pLk1sYb", "cs_abcdefghij-_KLMNOPQR"],
+    "invalid": ["", "cs_short", "cs_Q2xU8mZr4vTn6pLk1sYbX", "pay_7hR2kW9qLm4xTz8cVb1N", " cs_Q2xU8mZr4vTn6pLk1sY", "cs_Q2xU8mZr4vTn6pLk/../", "cs_Q2xU8mZr4vTn6pLk1sY!", "CS_Q2xU8mZr4vTn6pLk1sYb"]
+  },
+  "checkoutBases": {
+    "valid": [
+      { "input": "https://pay.payvo.io", "normalized": "https://pay.payvo.io" },
+      { "input": "https://pay.payvo.io/", "normalized": "https://pay.payvo.io" },
+      { "input": "https://pay.staging.payvo.io:8443", "normalized": "https://pay.staging.payvo.io:8443" },
+      { "input": "http://localhost:3003", "normalized": "http://localhost:3003" },
+      { "input": "http://127.0.0.1:3003", "normalized": "http://127.0.0.1:3003" },
+      { "input": "http://10.0.2.2:3003", "normalized": "http://10.0.2.2:3003" }
+    ],
+    "invalid": [
+      "http://pay.payvo.io",
+      "pay.payvo.io",
+      "ftp://pay.payvo.io",
+      "javascript:alert(1)",
+      "https://pay.payvo.io/checkout",
+      "https://pay.payvo.io?x=1",
+      "https://pay.payvo.io#x",
+      "https://user:secret@pay.payvo.io"
+    ]
+  },
+  "checkoutUrls": [
+    {
+      "base": "https://pay.payvo.io",
+      "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb",
+      "platform": "android",
+      "expected": "https://pay.payvo.io/c/cs_Q2xU8mZr4vTn6pLk1sYb?payvo_sdk=android"
+    },
+    {
+      "base": "https://pay.payvo.io",
+      "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb",
+      "platform": "react-native",
+      "expected": "https://pay.payvo.io/c/cs_Q2xU8mZr4vTn6pLk1sYb?payvo_sdk=react-native"
+    },
+    {
+      "base": "https://pay.payvo.io",
+      "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb",
+      "platform": "web",
+      "origin": "https://shop.example",
+      "expected": "https://pay.payvo.io/c/cs_Q2xU8mZr4vTn6pLk1sYb?payvo_sdk=web&payvo_origin=https%3A%2F%2Fshop.example"
+    }
+  ],
+  "resultUrls": [
+    { "base": "https://pay.payvo.io", "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb", "expected": "https://pay.payvo.io/sdk/v1/sessions/cs_Q2xU8mZr4vTn6pLk1sYb" }
+  ],
+  "navigation": [
+    { "base": "https://pay.payvo.io", "url": "https://pay.payvo.io/sdk/done?session=cs_Q2xU8mZr4vTn6pLk1sYb&signal=completed", "decision": "done" },
+    { "base": "https://pay.payvo.io", "url": "https://pay.payvo.io/sdk/done", "decision": "done" },
+    { "base": "https://pay.payvo.io", "url": "https://pay.payvo.io/c/cs_Q2xU8mZr4vTn6pLk1sYb?payment=pay_7hR2kW9qLm4xTz8cVb1N", "decision": "allow" },
+    { "base": "https://pay.payvo.io", "url": "https://pay.payvo.io/sdk/done/extra", "decision": "allow" },
+    { "base": "https://pay.payvo.io", "url": "https://evil.example/sdk/done", "decision": "allow" },
+    { "base": "https://pay.payvo.io", "url": "https://pay.payvo.io.evil.example/sdk/done", "decision": "allow" },
+    { "base": "https://pay.payvo.io", "url": "https://netbanking.bank.example/login", "decision": "allow" },
+    { "base": "https://pay.payvo.io", "url": "about:blank", "decision": "allow" },
+    { "base": "https://pay.payvo.io", "url": "http://netbanking.bank.example/login", "decision": "block" },
+    { "base": "https://pay.payvo.io", "url": "http://pay.payvo.io/sdk/done", "decision": "block" },
+    { "base": "https://pay.payvo.io", "url": "upi://pay?pa=shop@bank&am=10.00", "decision": "external" },
+    { "base": "https://pay.payvo.io", "url": "tez://upi/pay?pa=shop@bank", "decision": "external" },
+    { "base": "https://pay.payvo.io", "url": "phonepe://pay?pa=shop@bank", "decision": "external" },
+    { "base": "https://pay.payvo.io", "url": "paytmmp://pay?pa=shop@bank", "decision": "external" },
+    { "base": "https://pay.payvo.io", "url": "credpay://upi/pay?pa=shop@bank", "decision": "external" },
+    { "base": "https://pay.payvo.io", "url": "intent://pay?pa=shop@bank#Intent;scheme=upi;end", "decision": "external" },
+    { "base": "https://pay.payvo.io", "url": "javascript:alert(document.cookie)", "decision": "block" },
+    { "base": "https://pay.payvo.io", "url": "file:///etc/passwd", "decision": "block" },
+    { "base": "https://pay.payvo.io", "url": "content://com.example.provider/secret", "decision": "block" },
+    { "base": "https://pay.payvo.io", "url": "data:text/html,<script>alert(1)</script>", "decision": "block" },
+    { "base": "https://pay.payvo.io", "url": "tel:+6560000000", "decision": "block" },
+    { "base": "https://pay.payvo.io", "url": "market://details?id=com.example", "decision": "block" },
+    { "base": "https://pay.payvo.io", "url": "not a url", "decision": "block" },
+    { "base": "http://localhost:3003", "url": "http://localhost:3003/sdk/done?session=cs_Q2xU8mZr4vTn6pLk1sYb&signal=canceled", "decision": "done" },
+    { "base": "http://localhost:3003", "url": "http://localhost:3003/c/cs_Q2xU8mZr4vTn6pLk1sYb", "decision": "allow" },
+    { "base": "http://localhost:3003", "url": "http://localhost:4000/sdk/done", "decision": "block" },
+    { "base": "http://localhost:3003", "url": "http://bank.example/", "decision": "block" },
+    { "base": "http://localhost:3003", "url": "https://bank.example/", "decision": "allow" }
+  ],
+  "results": [
+    {
+      "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb",
+      "response": { "object": "checkout_result", "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb", "status": "completed", "paymentId": "pay_7hR2kW9qLm4xTz8cVb1N" },
+      "expected": { "status": "completed", "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb", "paymentId": "pay_7hR2kW9qLm4xTz8cVb1N" }
+    },
+    {
+      "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb",
+      "response": { "object": "checkout_result", "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb", "status": "processing", "paymentId": "pay_7hR2kW9qLm4xTz8cVb1N" },
+      "expected": { "status": "processing", "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb", "paymentId": "pay_7hR2kW9qLm4xTz8cVb1N" }
+    },
+    {
+      "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb",
+      "response": { "object": "checkout_result", "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb", "status": "open", "paymentId": null },
+      "expected": { "status": "canceled", "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb" }
+    },
+    {
+      "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb",
+      "response": { "object": "checkout_result", "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb", "status": "expired", "paymentId": null },
+      "expected": { "status": "expired", "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb" }
+    },
+    {
+      "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb",
+      "response": { "object": "checkout_result", "sessionId": "cs_abcdefghij-_KLMNOPQR", "status": "completed", "paymentId": "pay_7hR2kW9qLm4xTz8cVb1N" },
+      "expected": { "status": "failed", "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb", "errorCode": "unexpected_response" }
+    },
+    {
+      "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb",
+      "response": { "object": "checkout_result", "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb", "status": "completed", "paymentId": null },
+      "expected": { "status": "failed", "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb", "errorCode": "unexpected_response" }
+    },
+    {
+      "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb",
+      "response": { "object": "checkout_result", "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb", "status": "refunded", "paymentId": null },
+      "expected": { "status": "failed", "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb", "errorCode": "unexpected_response" }
+    },
+    {
+      "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb",
+      "response": { "code": "NOT_FOUND", "message": "Checkout session not found" },
+      "expected": { "status": "failed", "sessionId": "cs_Q2xU8mZr4vTn6pLk1sYb", "errorCode": "unexpected_response" }
+    }
+  ]
+}

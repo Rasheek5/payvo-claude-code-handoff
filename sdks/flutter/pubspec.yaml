@@ -1,0 +1,26 @@
+name: payvo_checkout
+description: Payvo hosted checkout for Flutter, on the native Payvo Android and iOS SDKs. Open checkout and get the result.
+version: 1.0.0
+homepage: https://docs.payvo.io/sdks/flutter
+
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.32.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: io.payvo.flutter
+        pluginClass: PayvoCheckoutPlugin
+      ios:
+        pluginClass: PayvoCheckoutPlugin

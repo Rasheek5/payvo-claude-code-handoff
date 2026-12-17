@@ -1,0 +1,34 @@
+// The bridge only: checkout itself is the Payvo Android SDK (io.payvo:checkout-android).
+apply plugin: "com.android.library"
+// AGP 9+ compiles Kotlin itself; older versions need the Kotlin plugin.
+if (com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.split("\\.")[0].toInteger() < 9) {
+    apply plugin: "kotlin-android"
+}
+
+def safeExtGet(prop, fallback) {
+    rootProject.ext.has(prop) ? rootProject.ext.get(prop) : fallback
+}
+
+android {
+    namespace "io.payvo.reactnative"
+    compileSdk safeExtGet("compileSdkVersion", 36)
+
+    defaultConfig {
+        minSdk safeExtGet("minSdkVersion", 24)
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+dependencies {
+    implementation "com.facebook.react:react-android"
+    implementation "io.payvo:checkout-android:1.0.0"
+}

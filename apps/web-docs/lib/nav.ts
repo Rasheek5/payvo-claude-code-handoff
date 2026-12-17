@@ -13,6 +13,7 @@ export const NAV = [
     label: 'Guides',
     items: [
       { href: '/checkout', label: 'Hosted checkout' },
+      { href: '/sdks', label: 'Web and mobile SDKs' },
       { href: '/payments', label: 'Direct payments' },
       { href: '/webhooks', label: 'Webhooks' },
       { href: '/refunds', label: 'Refunds' },
