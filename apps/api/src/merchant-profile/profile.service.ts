@@ -1,7 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma, type ProfileChange } from '@payvo/db';
 import {
   CONTACT_FIELDS,
+  LOGO_CONTENT_TYPES,
+  LOGO_MAX_BYTES,
+  PROFILE_SECTION_LABELS,
   reviewedBusinessSchema,
   type AdminProfileChange,
   type BankAccount,
@@ -22,6 +25,8 @@ import { Clock } from '../common/clock.js';
 import { apiError, notFound } from '../common/errors.js';
 import { publicId } from '../common/ids.js';
 import type { RequestMeta } from '../common/request-meta.js';
+import { EmailService } from '../email/email.service.js';
+import { LOGO_MAGIC, logoUrlOf } from './logo.js';
 import { OnboardingData, type Drafts } from '../onboarding/onboarding-data.js';
 import type { Db } from '../prisma/prisma.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -41,7 +46,10 @@ const alreadyPending = () => apiError(409, 'INVALID_STATE', 'A change to this se
  */
 @Injectable()
 export class ProfileService {
+  private readonly log = new Logger(ProfileService.name);
+
   constructor(
+    private readonly email: EmailService,
     private readonly prisma: PrismaService,
     private readonly data: OnboardingData,
     private readonly box: SecretBox,
@@ -51,7 +59,7 @@ export class ProfileService {
 
   async get(merchantId: string, { masked }: { masked: boolean }): Promise<MerchantProfile> {
     const [merchant, row, changes] = await Promise.all([
-      this.prisma.merchant.findUniqueOrThrow({ where: { id: merchantId }, select: { id: true, legalName: true, country: true } }),
+      this.prisma.merchant.findUniqueOrThrow({ where: { id: merchantId }, select: { id: true, legalName: true, country: true, logoUpdatedAt: true } }),
       this.prisma.merchantOnboarding.findUnique({ where: { merchantId } }),
       this.prisma.profileChange.findMany({ where: { merchantId }, orderBy: { createdAt: 'desc' }, take: 20 }),
     ]);
@@ -60,7 +68,7 @@ export class ProfileService {
     const directors = this.data.directors(drafts);
     const accounts = this.data.bankAccounts(drafts);
     return {
-      merchant: { ...merchant, country: merchant.country as Country },
+      merchant: { id: merchant.id, legalName: merchant.legalName, country: merchant.country as Country, logoUrl: logoUrlOf(merchant) },
       business: drafts.business ?? {},
       directors: masked ? directors.map((d) => ({ ...d, idNumber: mask(d.idNumber)! })) : directors,
       accounts: masked ? accounts.map((a) => ({ ...a, accountNumber: mask(a.accountNumber)!, iban: mask(a.iban) })) : accounts,
@@ -82,6 +90,33 @@ export class ProfileService {
         tx,
       );
     });
+  }
+
+  /** The logo applies at once, like contact details. The bytes must really be a PNG or JPEG. */
+  async setLogo(merchantId: string, contentType: string, bytes: Buffer, actor: Actor, meta: RequestMeta): Promise<{ logoUrl: string }> {
+    const type = LOGO_CONTENT_TYPES.find((t) => t === contentType);
+    if (!type) throw apiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Upload a PNG or JPG image');
+    if (bytes.length > LOGO_MAX_BYTES) throw apiError(400, 'VALIDATION_FAILED', 'The logo must be 200 KB or smaller');
+    if (!LOGO_MAGIC[type].every((b, i) => bytes[i] === b)) throw apiError(400, 'VALIDATION_FAILED', "The file's contents don't match its type. Upload a real PNG or JPG.");
+    const merchant = await this.prisma.$transaction(async (tx) => {
+      const m = await tx.merchant.update({ where: { id: merchantId }, data: { logo: new Uint8Array(bytes), logoContentType: type, logoUpdatedAt: this.clock.now() }, select: { id: true, logoUpdatedAt: true } });
+      await this.audit.record({ actor, merchantId, action: 'merchant.profile.logo_updated', entityType: 'Merchant', entityId: merchantId, after: { contentType: type, size: bytes.length }, meta }, tx);
+      return m;
+    });
+    return { logoUrl: logoUrlOf(merchant)! };
+  }
+
+  async removeLogo(merchantId: string, actor: Actor, meta: RequestMeta): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.merchant.update({ where: { id: merchantId }, data: { logo: null, logoContentType: null, logoUpdatedAt: null } });
+      await this.audit.record({ actor, merchantId, action: 'merchant.profile.logo_removed', entityType: 'Merchant', entityId: merchantId, meta }, tx);
+    });
+  }
+
+  /** Public: the hosted checkout shows it to customers. */
+  async logo(merchantId: string): Promise<{ bytes: Buffer; contentType: string } | null> {
+    const m = await this.prisma.merchant.findUnique({ where: { id: merchantId }, select: { logo: true, logoContentType: true } });
+    return m?.logo && m.logoContentType ? { bytes: Buffer.from(m.logo), contentType: m.logoContentType } : null;
   }
 
   async requestChange(merchantId: string, input: ProfileChangeInput, actor: Actor, meta: RequestMeta): Promise<ProfileChangeView> {
@@ -130,9 +165,12 @@ export class ProfileService {
     return { stats: { pending }, data };
   }
 
-  /** Approving applies the change in the same transaction that closes it. */
+  /**
+   * Approving applies the change in the same transaction that closes it. The team member who
+   * sent it then hears by email (a failed email never undoes the decision).
+   */
   async decide(id: string, body: ProfileChangeDecision, actor: Actor, meta: RequestMeta): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
+    const change = await this.prisma.$transaction(async (tx) => {
       const change = await tx.profileChange.findUnique({ where: { id } });
       if (!change) throw notFound('Profile change');
       const status = body.decision === 'approve' ? 'approved' : 'rejected';
@@ -146,7 +184,19 @@ export class ProfileService {
         { actor, merchantId: change.merchantId, action: `merchant.profile_change.${status}`, entityType: 'ProfileChange', entityId: id, after: { section: change.section, note: body.note ?? null }, meta },
         tx,
       );
+      return change;
     });
+    await this.notify(change, body).catch((e: unknown) => this.log.warn(`Profile change ${id}: decision email failed: ${String(e)}`));
+  }
+
+  private async notify(change: ProfileChange, body: ProfileChangeDecision): Promise<void> {
+    const [submitter, merchant] = await Promise.all([
+      this.prisma.merchantUser.findFirst({ where: { id: change.submittedById, merchantId: change.merchantId, status: 'ACTIVE' }, select: { email: true } }),
+      this.prisma.merchant.findUniqueOrThrow({ where: { id: change.merchantId }, select: { legalName: true } }),
+    ]);
+    if (!submitter) return;
+    const section = PROFILE_SECTION_LABELS[change.section as ProfileSection];
+    await this.email.sendProfileChangeDecided(submitter.email, merchant.legalName, section, body.decision === 'approve', body.note ?? null);
   }
 
   private async apply(tx: Db, merchantId: string, change: ProfileChangeData): Promise<void> {

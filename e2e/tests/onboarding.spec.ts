@@ -302,6 +302,12 @@ test('merchant onboarding -> review -> changes requested -> resubmit -> approved
   await m.reload();
   await expect(m.getByRole('row', { name: /Business details/ })).toContainText('Approved');
   await expect(m.getByText('8 Marina View')).toBeVisible();
+
+  // Dev Sandbox: a test checkout, with the API call that makes the same session.
+  await nav.getByRole('link', { name: 'Dev Sandbox' }).click();
+  await m.getByRole('button', { name: 'Create test checkout' }).click();
+  await expect(m.getByRole('link', { name: 'Open hosted checkout ↗' })).toHaveAttribute('href', /cs_/);
+  await expect(m.getByText('/v1/checkout/sessions \\')).toBeVisible();
   await merchantCtx.close();
 });
 

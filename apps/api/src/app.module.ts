@@ -10,6 +10,7 @@ import { InsightsModule } from './insights/insights.module.js';
 import { MandatesModule } from './mandates/mandates.module.js';
 import { MerchantTeamModule } from './merchant-team/merchant-team.module.js';
 import { ProfileModule } from './merchant-profile/profile.module.js';
+import { SandboxModule } from './sandbox/sandbox.module.js';
 import { MerchantsModule } from './merchants/merchants.module.js';
 import { OnboardingModule } from './onboarding/onboarding.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
@@ -30,6 +31,7 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
     MerchantsModule,
     MerchantTeamModule,
     ProfileModule,
+    SandboxModule,
     ApiKeysModule,
     AuditModule,
     VendorsModule,

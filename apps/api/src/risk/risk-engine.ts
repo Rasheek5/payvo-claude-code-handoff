@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { RiskAction as DbRiskAction } from '@payvo/db';
-import { MAX_RISK_SCORE, riskConditionSchema, type RiskCondition } from '@payvo/schemas';
+import { AUTO_APPROVED_BY, MAX_RISK_SCORE, riskConditionSchema, type RiskCondition } from '@payvo/schemas';
 import { z } from 'zod';
 import { Clock } from '../common/clock.js';
 import type { Db } from '../prisma/prisma.service.js';
+import { isBelowLimit, readAutoApprove } from './auto-approve.js';
 
 /** What a new payment looks like to the rules. */
 export interface RiskSubject {
@@ -25,6 +26,11 @@ export interface RiskOutcome {
   riskNewCustomer: boolean;
   /** Held by the merchant's own rules alone, so its team may approve it. */
   reviewByMerchant: boolean;
+  /** Set when auto-approve let a hold through: the payment goes on to its vendor at once. */
+  reviewStatus?: 'approved';
+  reviewedByName?: string;
+  reviewedAt?: Date;
+  reviewNote?: string;
 }
 
 const conditionsSchema = z.array(riskConditionSchema);
@@ -60,14 +66,21 @@ export class RiskEngine {
     }
     if (!matched.length) return null;
 
-    return {
+    const riskAction = matched.some((r) => r.action === 'block') ? 'block' : 'review';
+    const outcome: RiskOutcome = {
       riskScore: Math.min(MAX_RISK_SCORE, matched.reduce((sum, r) => sum + r.score, 0)),
-      riskAction: matched.some((r) => r.action === 'block') ? 'block' : 'review',
+      riskAction,
       riskRuleIds: matched.map((r) => r.id),
       riskRuleNames: matched.map((r) => r.name),
       riskNewCustomer: await history.isNewCustomer(),
       reviewByMerchant: matched.every((r) => r.merchantId !== null),
     };
+    // Payvo's auto-approve covers holds from Payvo's rules only: a merchant's own rule still holds.
+    const payvoOnly = matched.every((r) => r.merchantId === null);
+    if (riskAction === 'review' && payvoOnly && isBelowLimit(await readAutoApprove(db), subject.currency, subject.amount)) {
+      Object.assign(outcome, { reviewStatus: 'approved', reviewedByName: AUTO_APPROVED_BY, reviewedAt: this.clock.now(), reviewNote: 'Below the auto-approve limit' });
+    }
+    return outcome;
   }
 }
 

@@ -58,7 +58,7 @@ export class UsersService {
       const u = await db.adminUser.findUnique({ where });
       return u && { ...pick(u), realm, role: u.role };
     }
-    const u = await db.merchantUser.findUnique({ where, include: { role: true, merchant: { select: { id: true, legalName: true, status: true } } } });
+    const u = await db.merchantUser.findUnique({ where, include: { role: true, merchant: { select: { id: true, legalName: true, status: true, country: true } } } });
     return (
       u && {
         ...pick(u),

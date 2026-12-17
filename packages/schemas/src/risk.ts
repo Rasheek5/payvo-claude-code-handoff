@@ -111,3 +111,19 @@ export interface RiskQueue {
   stats: { pending: number; highRisk: number; approvedToday: number; declinedToday: number };
   data: AdminPaymentView[];
 }
+
+/**
+ * Auto-approve (prototype: Confirmations "Auto-approve below $500"). A payment that only Payvo's
+ * rules would hold goes straight to its vendor when it is below the limit for its currency.
+ * Limits are per currency because Payvo does no FX. Block rules and merchants' own rules still apply.
+ */
+export const autoApproveSettingsSchema = z
+  .object({
+    enabled: z.boolean(),
+    /** Minor units per currency; a currency without a limit is never auto-approved. */
+    limits: z.partialRecord(currencySchema, z.number().int().positive().max(Number.MAX_SAFE_INTEGER)),
+  })
+  .strict();
+export type AutoApproveSettings = z.infer<typeof autoApproveSettingsSchema>;
+/** What the review shows as the reviewer of an auto-approved payment. */
+export const AUTO_APPROVED_BY = 'Auto-approved';

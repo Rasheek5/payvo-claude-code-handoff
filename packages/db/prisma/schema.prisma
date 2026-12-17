@@ -89,6 +89,10 @@ model Merchant {
   referralSource        String?
   /// Payvo's own billing account (owns invoice checkout sessions). Never listed as a merchant.
   isPlatform            Boolean             @default(false)
+  /// Business logo (PNG/JPEG, at most 200 KB), public on hosted checkout. Small enough to keep in the row.
+  logo                  Bytes?
+  logoContentType       String?
+  logoUpdatedAt         DateTime?
   createdAt             DateTime            @default(now())
   updatedAt             DateTime            @updatedAt
   users                 MerchantUser[]
@@ -1046,4 +1050,13 @@ model ProfileChange {
 
   @@index([status, createdAt])
   @@index([merchantId, createdAt])
+}
+
+/// Platform-wide settings set by staff, one JSON value per key (e.g. "risk.autoApprove").
+/// Each value's shape is a schema in @payvo/schemas; changes are audited.
+model PlatformSetting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
 }

@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import {
   canMerchant,
   contactSchema,
@@ -11,7 +12,8 @@ import {
 } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, PanelMerchant, RequireMerchantPermission, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, PanelMerchant, Public, RequireMerchantPermission, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { apiError, notFound } from '../common/errors.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { ProfileService } from './profile.service.js';
@@ -35,6 +37,21 @@ export class MerchantProfileController {
     return this.profile.updateContact(merchantId, body, actorFor(auth.user), meta);
   }
 
+  /** Raw image bytes with Content-Type image/png or image/jpeg (max 200 KB). */
+  @RequireMerchantPermission('profile', 'edit')
+  @Post('logo')
+  logo(@CurrentAuth() auth: AuthContext, @PanelMerchant() merchantId: string, @Headers('content-type') contentType: string | undefined, @Body() body: unknown, @Meta() meta: RequestMeta) {
+    if (!Buffer.isBuffer(body)) throw apiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Upload a PNG or JPG image');
+    return this.profile.setLogo(merchantId, (contentType ?? '').split(';')[0]!.trim(), body, actorFor(auth.user), meta);
+  }
+
+  @RequireMerchantPermission('profile', 'edit')
+  @Delete('logo')
+  @HttpCode(204)
+  removeLogo(@CurrentAuth() auth: AuthContext, @PanelMerchant() merchantId: string, @Meta() meta: RequestMeta) {
+    return this.profile.removeLogo(merchantId, actorFor(auth.user), meta);
+  }
+
   @RequireMerchantPermission('profile', 'edit')
   @Post('changes')
   request(@CurrentAuth() auth: AuthContext, @PanelMerchant() merchantId: string, @Body(new ZodPipe(profileChangeInputSchema)) body: ProfileChangeInput, @Meta() meta: RequestMeta) {
@@ -46,6 +63,25 @@ export class MerchantProfileController {
   @HttpCode(204)
   withdraw(@CurrentAuth() auth: AuthContext, @PanelMerchant() merchantId: string, @Param('id') id: string, @Meta() meta: RequestMeta) {
     return this.profile.withdraw(merchantId, id, actorFor(auth.user), meta);
+  }
+}
+
+/** A merchant's logo, for hosted checkout and the panels. Versioned URLs, so it caches for a day. */
+@Controller('public/merchants')
+export class MerchantLogoController {
+  constructor(private readonly profile: ProfileService) {}
+
+  @Public()
+  @Get(':merchantId/logo')
+  async logo(@Param('merchantId') merchantId: string, @Res({ passthrough: true }) reply: FastifyReply) {
+    const logo = await this.profile.logo(merchantId);
+    if (!logo) throw notFound('Logo');
+    void reply
+      .header('content-type', logo.contentType)
+      .header('cache-control', 'public, max-age=86400')
+      .header('x-content-type-options', 'nosniff')
+      .header('content-security-policy', "default-src 'none'");
+    return logo.bytes;
   }
 }
 

@@ -134,6 +134,32 @@ export function applicationRejectedEmail(legalName: string, reason: string, link
   };
 }
 
+/** Business Profile: Payvo's decision on a change request. `note` is the reason when turned down. */
+export function profileChangeDecidedEmail(legalName: string, section: string, approved: boolean, note: string | null, link: string): Rendered {
+  const what = section.toLowerCase();
+  const reason = note
+    ? `<p style="font-size:14px;color:#111827;background:#F9F9FA;border:1px solid #E5E7EB;border-radius:8px;padding:12px;white-space:pre-wrap">${esc(note)}</p>`
+    : '';
+  return approved
+    ? {
+        subject: `Your ${what} change is approved`,
+        text: `Payvo approved the change to ${legalName}'s ${what}. It applies now.${note ? `\n\n${note}` : ''}\n\n${link}`,
+        html: layout(
+          'Profile change approved',
+          `<p style="font-size:14px;color:#374151">Payvo approved the change to <strong>${esc(legalName)}</strong>'s ${esc(what)}. It applies now.</p>${reason}${button(link, 'View Business Profile')}`,
+        ),
+      }
+    : {
+        subject: `Your ${what} change was not approved`,
+        text: `Payvo could not approve the change to ${legalName}'s ${what}. Why:\n\n${note ?? ''}\n\nYour current details stay in use. You can send a new request: ${link}`,
+        html: layout(
+          'Profile change not approved',
+          `<p style="font-size:14px;color:#374151">Payvo could not approve the change to <strong>${esc(legalName)}</strong>'s ${esc(what)}. Here is why:</p>${reason}
+<p style="font-size:14px;color:#374151">Your current details stay in use. You can send a new request.</p>${button(link, 'View Business Profile')}`,
+        ),
+      };
+}
+
 // ── billing (Phase 7) ──
 
 export interface InvoiceEmail {

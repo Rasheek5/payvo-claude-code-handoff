@@ -4,8 +4,8 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { KYC_CONTENT_TYPES, KYC_MAX_FILE_BYTES } from '@payvo/schemas';
 import { ENV, type Env } from './config/env.js';
 
-/** The one route that takes raw file bytes (KYC uploads). Everything else is JSON only. */
-const UPLOAD_ROUTE = /^\/merchant\/onboarding\/documents\/[a-z_]+\/files(\?|$)/;
+/** The routes that take raw file bytes (KYC uploads, the business logo). Everything else is JSON only. */
+const UPLOAD_ROUTE = /^\/merchant\/(onboarding\/documents\/[a-z_]+\/files|profile\/logo)(\?|$)/;
 const UPLOAD_TYPES: readonly string[] = KYC_CONTENT_TYPES;
 
 /** rawBody: vendor webhook signatures are computed over the exact bytes received. */

@@ -51,8 +51,15 @@ export interface ProfileChangeView {
   note: string | null;
 }
 
+/** Business logo: PNG or JPG (no SVG: it can carry scripts), shown on hosted checkout. */
+export const LOGO_CONTENT_TYPES = ['image/png', 'image/jpeg'] as const;
+export type LogoContentType = (typeof LOGO_CONTENT_TYPES)[number];
+export const LOGO_MAX_BYTES = 200 * 1024;
+/** Where a browser loads a merchant's logo, through each app's /api proxy; `v` busts caches. */
+export const logoPath = (merchantId: string, version: number) => `/api/public/merchants/${merchantId}/logo?v=${version}`;
+
 export interface MerchantProfile {
-  merchant: { id: string; legalName: string; country: Country };
+  merchant: { id: string; legalName: string; country: Country; logoUrl: string | null };
   business: Partial<BusinessDetails>;
   directors: Director[];
   accounts: BankAccount[];

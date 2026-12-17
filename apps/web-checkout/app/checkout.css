@@ -1469,3 +1469,15 @@ button.co-close {
   opacity: 0.6;
   cursor: default;
 }
+
+/* A merchant's uploaded logo replaces the initials. */
+.co-merchant-logo.has-img {
+  background: #fff;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.co-merchant-logo.has-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

@@ -109,7 +109,7 @@ export interface PublicCheckoutView {
   id: string;
   mode: PaymentMode;
   status: CheckoutSessionStatus;
-  merchant: { name: string; website: string | null };
+  merchant: { name: string; website: string | null; logoUrl: string | null };
   amount: number;
   currency: Currency;
   country: Country;

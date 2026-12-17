@@ -114,4 +114,6 @@ export interface MerchantContext {
   id: string;
   legalName: string;
   status: string;
+  /** ISO country: decides the local currency. */
+  country: string;
 }

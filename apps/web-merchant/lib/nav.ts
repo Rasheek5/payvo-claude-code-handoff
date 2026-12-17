@@ -41,7 +41,7 @@ export const NAV: NavGroup[] = [
     items: [
       { module: 'apiKeys', href: '/api-keys', icon: '⚿' },
       { module: 'webhooks', href: '/webhooks', icon: '⚡' },
-      { module: 'sandbox', href: '/sandbox', icon: '⌘', soon: true },
+      { module: 'sandbox', href: '/sandbox', icon: '⌘' },
     ],
   },
   {

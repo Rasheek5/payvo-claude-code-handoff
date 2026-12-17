@@ -120,6 +120,30 @@ describe('risk rules', () => {
     expect((await pay(4)).body.status).toBe('pending');
   });
 
+  it('auto-approves holds from Payvo rules below the limit for the currency (audited)', async () => {
+    const rule = (await t.req('POST', '/admin/risk-rules', { name: 'All new SGD', action: 'review', score: 20, conditions: [{ type: 'amount_at_least', currency: 'SGD', amount: 1 }] }, compliance)).body;
+    const pay = (amount: number, n: number) => api('POST', '/v1/payments', { amount, currency: 'SGD', country: 'SG', method: 'cards', reference: `aa-${n}`, customerEmail: `aa${n}@shop.sg` }, `auto-approve-${n}`);
+    expect((await pay(10_000, 1)).body.status).toBe('in_review');
+
+    expect((await t.req('PUT', '/admin/risk-settings/auto-approve', { enabled: true, limits: { SGD: 50_000 } }, support)).status).toBe(403);
+    const set = await t.req('PUT', '/admin/risk-settings/auto-approve', { enabled: true, limits: { SGD: 50_000 } }, compliance);
+    expect(set.status).toBe(200);
+    expect((await t.req('GET', '/admin/risk-settings/auto-approve', undefined, support)).body).toEqual({ enabled: true, limits: { SGD: 50_000 } });
+
+    const below = await pay(10_000, 2);
+    expect(below.body.status).toBe('pending');
+    expect((await payment(below.body.id)).risk).toMatchObject({ action: 'review', review: { status: 'approved', by: 'Auto-approved' } });
+    expect((await pay(50_000, 3)).body.status).toBe('in_review');
+
+    await t.req('PUT', '/admin/risk-settings/auto-approve', { enabled: false, limits: { SGD: 50_000 } }, compliance);
+    expect((await pay(10_000, 4)).body.status).toBe('in_review');
+    expect(await t.prisma.auditLog.count({ where: { action: 'risk.auto_approve.updated' } })).toBe(2);
+    await t.req('DELETE', `/admin/risk-rules/${rule.id}`, undefined, compliance);
+    for (const p of (await t.req('GET', '/admin/risk-reviews', undefined, compliance)).body.data) {
+      await t.req('POST', `/admin/risk-reviews/${p.id}`, { decision: 'decline' }, compliance);
+    }
+  });
+
   it('merchants add their own rules; they approve holds only their rules made', async () => {
     const owner = await login(t, 'merchant', 'owner@lumen.sg');
     const rule = await t.req('POST', '/merchant/risk-rules', { name: 'Big orders', action: 'review', score: 40, conditions: [{ type: 'amount_at_least', currency: 'SGD', amount: 200_000 }] }, owner);
@@ -370,6 +394,34 @@ describe('settlements', () => {
     expect(await t.settlements.createDue()).toBe(1);
     const latest = (await t.req('GET', '/admin/settlements?mode=test', undefined, finance)).body.data[0];
     expect(latest).toMatchObject({ paymentCount: 1, refundCount: 1, gross: 9_000, refunds: 1_000, fees: 90, net: 7_910 });
+  });
+});
+
+describe('dev sandbox', () => {
+  it('creates a test checkout through the API path, with the equivalent request', async () => {
+    const owner = await login(t, 'merchant', 'owner@lumen.sg');
+    const accountId = (await t.prisma.merchantAccount.findFirstOrThrow({ where: { merchantId } })).id;
+    const res = await t.req('POST', '/merchant/sandbox/checkout-sessions', { accountId, amount: 4_590, currency: 'SGD', reference: 'sandbox-1' }, owner);
+    expect(res.status).toBe(201);
+    expect(res.body.session).toMatchObject({ object: 'checkout_session', mode: 'test', status: 'open', amount: 4_590, country: 'SG' });
+    expect(res.body.request).toMatchObject({ method: 'POST', url: expect.stringMatching(/\/v1\/checkout\/sessions$/), body: { amount: 4_590, currency: 'SGD', country: 'SG' } });
+    const other = await t.createActiveMerchant('owner@elsewhere.sg', 'Elsewhere Pte Ltd');
+    const foreign = (await t.prisma.merchantAccount.findFirstOrThrow({ where: { merchantId: other.id } })).id;
+    expect((await t.req('POST', '/merchant/sandbox/checkout-sessions', { accountId: foreign, amount: 100, currency: 'SGD', reference: 'x' }, owner)).status).toBe(404);
+  });
+
+  it('sends a test event to one test endpoint only, built from the latest test object', async () => {
+    const owner = await login(t, 'merchant', 'owner@lumen.sg');
+    const add = (mode: string) => t.req('POST', '/merchant/webhooks/endpoints', { url: `https://lumen.example/${mode}`, mode, events: ['refund.created'] }, owner);
+    const live = (await add('live')).body.endpoint;
+    const test = (await add('test')).body.endpoint;
+    expect((await t.req('POST', '/merchant/sandbox/webhooks', { endpointId: live.id, type: 'payment.succeeded' }, owner)).status).toBe(400);
+
+    const sent = await t.req('POST', '/merchant/sandbox/webhooks', { endpointId: test.id, type: 'checkout.session.completed' }, owner);
+    expect(sent.status).toBe(201);
+    expect(sent.body).toMatchObject({ type: 'checkout.session.completed', endpointUrl: 'https://lumen.example/test', payload: { type: 'checkout.session.completed', mode: 'test', data: { object: 'checkout_session', reference: 'sandbox-1' } } });
+    // Delivered to that endpoint even though it doesn't subscribe to the event, and to no other.
+    expect(await t.prisma.webhookDelivery.findMany({ where: { eventId: sent.body.eventId }, select: { endpointId: true } })).toEqual([{ endpointId: test.id }]);
   });
 });
 

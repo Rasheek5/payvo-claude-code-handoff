@@ -19,8 +19,9 @@ export function CheckoutHeader({
   return (
     <header className="co-header">
       <div className="co-merchant-row">
-        <div className="co-merchant-logo" aria-hidden>
-          {initials(merchant.name)}
+        <div className={`co-merchant-logo${merchant.logoUrl ? ' has-img' : ''}`} aria-hidden>
+          {/* eslint-disable-next-line @next/next/no-img-element -- the merchant's own upload, via the API proxy */}
+          {merchant.logoUrl ? <img src={merchant.logoUrl} alt="" /> : initials(merchant.name)}
         </div>
         <div>
           <div className="co-merchant-name">{merchant.name}</div>

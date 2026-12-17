@@ -9,6 +9,8 @@ export interface OutboxMessage<T> {
   mode: PaymentMode;
   type: WebhookEventType;
   data: T;
+  /** Dev Sandbox test event: deliver to this endpoint only, whatever it subscribes to. */
+  endpointId?: string;
 }
 
 /**
@@ -28,7 +30,7 @@ export class OutboxService {
       data: { id, merchantId: msg.merchantId, mode: msg.mode, type: msg.type, payload: JSON.parse(JSON.stringify(payload)), createdAt: now },
     });
     const endpoints = await tx.webhookEndpoint.findMany({
-      where: { merchantId: msg.merchantId, mode: msg.mode, enabled: true, events: { has: msg.type } },
+      where: { merchantId: msg.merchantId, mode: msg.mode, ...(msg.endpointId ? { id: msg.endpointId } : { enabled: true, events: { has: msg.type } }) },
       select: { id: true },
     });
     if (endpoints.length) {

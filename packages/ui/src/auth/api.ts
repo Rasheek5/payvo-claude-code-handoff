@@ -16,14 +16,16 @@ const NETWORK_ERROR: ApiError = { code: 'NETWORK', message: 'Could not reach Pay
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
+/** Calls the API through the app's /api proxy. A Blob body (a picked file) is sent as raw bytes with its own type. */
 export async function api<T>(method: HttpMethod, path: string, body?: unknown): Promise<ApiResult<T>> {
+  const file = typeof Blob !== 'undefined' && body instanceof Blob;
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
-      headers: body !== undefined ? { 'content-type': 'application/json' } : {},
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      headers: body === undefined ? {} : { 'content-type': file ? body.type || 'application/octet-stream' : 'application/json' },
+      body: body === undefined ? undefined : file ? body : JSON.stringify(body),
     });
   } catch {
     return { ok: false, status: 0, error: NETWORK_ERROR };

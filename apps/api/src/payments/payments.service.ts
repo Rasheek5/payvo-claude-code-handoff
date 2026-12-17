@@ -121,7 +121,7 @@ export class PaymentsService {
       await this.prisma.$transaction((tx) =>
         this.transitions.apply(tx, payment, 'failed', { failureCode: 'risk_blocked', failureMessage: 'This payment was declined.' }),
       );
-    } else if (risk?.riskAction === 'review') {
+    } else if (risk?.riskAction === 'review' && risk.reviewStatus !== 'approved') {
       await this.prisma.$transaction((tx) => this.transitions.apply(tx, payment, 'in_review', { reviewStatus: 'pending' }));
     } else {
       await this.dispatch(payment, candidates ?? undefined);

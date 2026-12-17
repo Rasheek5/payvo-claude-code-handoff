@@ -64,6 +64,10 @@ export class EmailService {
     return this.deliver(to, 'application-rejected', t.applicationRejectedEmail(legalName, reason, `${this.appUrl('merchant')}/onboarding`));
   }
 
+  sendProfileChangeDecided(to: string, legalName: string, section: string, approved: boolean, note: string | null) {
+    return this.deliver(to, 'profile-change-decided', t.profileChangeDecidedEmail(legalName, section, approved, note, `${this.appUrl('merchant')}/profile`));
+  }
+
   sendInvoiceIssued(to: string, invoice: t.InvoiceEmail) {
     return this.deliver(to, 'invoice-issued', t.invoiceIssuedEmail(invoice));
   }

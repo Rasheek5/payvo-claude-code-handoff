@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
-import { riskDecisionSchema, riskQueueQuerySchema, riskRuleInputSchema, type RiskDecision } from '@payvo/schemas';
+import { autoApproveSettingsSchema, riskDecisionSchema, riskQueueQuerySchema, riskRuleInputSchema, type AutoApproveSettings, type RiskDecision } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
 import { CurrentAuth, PanelMerchant, RequireMerchantPermission, RequirePermission, type AuthContext } from '../auth/guards.js';
@@ -7,8 +7,27 @@ import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { RiskReviewsService } from './risk-reviews.service.js';
 import { RiskRulesService } from './risk-rules.service.js';
+import { RiskSettingsService } from './risk-settings.service.js';
 
 type RuleInput = z.output<typeof riskRuleInputSchema>;
+
+/** Auto-approve limits: shown on Confirmations → Payments, changed by whoever edits risk policy. */
+@Controller('admin/risk-settings/auto-approve')
+export class RiskSettingsController {
+  constructor(private readonly settings: RiskSettingsService) {}
+
+  @RequirePermission('confirmations', 'view')
+  @Get()
+  get() {
+    return this.settings.get();
+  }
+
+  @RequirePermission('risk', 'edit')
+  @Put()
+  update(@CurrentAuth() auth: AuthContext, @Body(new ZodPipe(autoApproveSettingsSchema)) body: AutoApproveSettings, @Meta() meta: RequestMeta) {
+    return this.settings.update(body, actorFor(auth.user), meta);
+  }
+}
 
 @Controller('admin/risk-rules')
 export class RiskRulesController {

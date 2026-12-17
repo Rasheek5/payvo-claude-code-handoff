@@ -7,6 +7,7 @@ import {
   type ProfileChangeList,
   riskQueueQuerySchema,
   type ApplicationStatus,
+  type AutoApproveSettings,
   type RiskQueue,
 } from '@payvo/schemas';
 import { PageHeader } from '@payvo/ui';
@@ -15,6 +16,7 @@ import { serverGet } from '@/lib/server-api';
 import { canEdit, canView, requireSession } from '@/lib/session';
 import { ApplicationCard } from './ApplicationCard';
 import { AdminPaymentReviews } from './AdminPaymentReviews';
+import { AutoApproveBar } from './AutoApproveBar';
 import { ProfileChangeCard } from './ProfileChangeCard';
 
 export const metadata: Metadata = { title: 'Confirmations' };
@@ -67,7 +69,7 @@ export default async function ConfirmationsPage({ searchParams }: { searchParams
           Profile changes
         </Link>
       </nav>
-      {tab === 'payments' && <Payments filter={params.filter} editable={editable} />}
+      {tab === 'payments' && <Payments filter={params.filter} editable={editable} policyEditable={canEdit(me, 'risk')} />}
       {tab === 'profile' && <ProfileChanges status={params.status} editable={editable} />}
       {tab === 'applications' && <Applications status={params.status} />}
     </>
@@ -130,12 +132,20 @@ async function Applications({ status: raw }: { status?: string }) {
   );
 }
 
-async function Payments({ filter: raw, editable }: { filter?: string; editable: boolean }) {
+async function Payments({ filter: raw, editable, policyEditable }: { filter?: string; editable: boolean; policyEditable: boolean }) {
   const { filter } = riskQueueQuerySchema.parse({
     filter: riskQueueQuerySchema.shape.filter.safeParse(raw).data,
   });
-  const queue = await serverGet<RiskQueue>(`/admin/risk-reviews?filter=${filter}`);
-  return <AdminPaymentReviews queue={queue} filter={filter} editable={editable} />;
+  const [queue, autoApprove] = await Promise.all([
+    serverGet<RiskQueue>(`/admin/risk-reviews?filter=${filter}`),
+    serverGet<AutoApproveSettings>('/admin/risk-settings/auto-approve'),
+  ]);
+  return (
+    <>
+      <AutoApproveBar settings={autoApprove} editable={policyEditable} />
+      <AdminPaymentReviews queue={queue} filter={filter} editable={editable} />
+    </>
+  );
 }
 
 const PROFILE_FILTERS = [

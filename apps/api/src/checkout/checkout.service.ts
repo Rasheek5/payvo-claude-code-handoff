@@ -18,17 +18,17 @@ import {
   type createCheckoutSessionSchema,
 } from '@payvo/schemas';
 import type { z } from 'zod';
-import { idempotencyKeyOf, ownedBy } from '../common/account-scope.js';
+import { idempotencyKeyOf, ownedBy, type AccountScope } from '../common/account-scope.js';
 import { canonicalJson } from '../common/canonical-json.js';
 import { Clock } from '../common/clock.js';
 import { apiError, notFound } from '../common/errors.js';
 import { publicId } from '../common/ids.js';
 import { ENV, type Env } from '../config/env.js';
 import { CryptoService } from '../crypto/crypto.service.js';
-import type { MerchantCaller } from '../merchants/merchant-api-keys.service.js';
 import { clientSecretContext } from '../payments/payment-processor.js';
 import { PaymentTransitions } from '../payments/payment-transitions.js';
 import { PaymentsService, type PaymentOwner } from '../payments/payments.service.js';
+import { logoUrlOf } from '../merchant-profile/logo.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RoutingService } from '../routing/routing.service.js';
 import { SecretBox } from '../secrets/secret-box.service.js';
@@ -120,7 +120,7 @@ export class CheckoutService {
     }
   }
 
-  async getForMerchant(caller: MerchantCaller, id: string): Promise<CheckoutSessionView> {
+  async getForMerchant(caller: AccountScope, id: string): Promise<CheckoutSessionView> {
     const s = await this.prisma.checkoutSession.findFirst({ where: { id, ...ownedBy(caller) } });
     if (!s) throw notFound('Checkout session');
     return this.view(await this.expireIfDue(s));
@@ -136,7 +136,7 @@ export class CheckoutService {
     const session = await this.expireIfDue(await this.findSession(id));
     const focus = session.paymentId ?? paymentId;
     const [merchant, latest, methods] = await Promise.all([
-      this.prisma.merchant.findUniqueOrThrow({ where: { id: session.merchantId }, select: { legalName: true } }),
+      this.prisma.merchant.findUniqueOrThrow({ where: { id: session.merchantId }, select: { id: true, legalName: true, logoUpdatedAt: true } }),
       focus
         ? this.prisma.payment.findFirst({ where: { id: focus, checkoutSessionId: id } })
         : this.prisma.payment.findFirst({ where: { checkoutSessionId: id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
@@ -146,7 +146,7 @@ export class CheckoutService {
       id: session.id,
       mode: session.mode,
       status: session.status,
-      merchant: { name: merchant.legalName, website: hostOf(session.successUrl) },
+      merchant: { name: merchant.legalName, website: hostOf(session.successUrl), logoUrl: logoUrlOf(merchant) },
       amount: Number(session.amount),
       currency: session.currency as Currency,
       country: session.country as Country,

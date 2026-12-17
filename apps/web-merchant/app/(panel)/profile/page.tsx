@@ -7,6 +7,7 @@ import { NoAccess } from '@/components/States';
 import { canEdit, canView, panelGet, requirePanelSession } from '@/lib/session';
 import { ChangesCard } from './ChangesCard';
 import { ContactCard } from './ContactCard';
+import { LogoCard } from './LogoCard';
 
 export const metadata: Metadata = { title: 'Business Profile' };
 
@@ -36,6 +37,7 @@ export default async function ProfilePage() {
       <PageHeader title="Business Profile" subtitle={`${profile.merchant.legalName}: the details Payvo holds for your business.`} />
       {profile.changes.length > 0 && <ChangesCard changes={profile.changes} editable={editable} />}
       <ContactCard business={profile.business} editable={editable} />
+      <LogoCard logoUrl={profile.merchant.logoUrl} name={profile.merchant.legalName} editable={editable} />
       <Card title={PROFILE_SECTION_LABELS.business} subtitle="Verified by Payvo. Changes apply once Payvo approves them." actions={requestChange('business')}>
         <div className="card-body">
           <BusinessFacts business={profile.business} />

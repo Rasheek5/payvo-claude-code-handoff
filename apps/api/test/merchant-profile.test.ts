@@ -75,6 +75,7 @@ describe('business profile', () => {
     const now = await profile();
     expect(now).toMatchObject({ merchant: { legalName: 'Lumen Home Pte Ltd' }, business: { street: '8 Marina View', businessEmail: 'team@lumen.sg' } });
     expect(now.changes[0]).toMatchObject({ status: 'approved', reviewedBy: 'Payvo support' });
+    expect(t.email.lastTo('owner@lumen.sg')).toMatchObject({ template: 'profile-change-decided', subject: 'Your business details change is approved' });
   });
 
   it('a bank change Payvo turns down needs a reason the merchant sees; pending ones can be withdrawn', async () => {
@@ -87,11 +88,37 @@ describe('business profile', () => {
     expect((await t.req('POST', `/admin/profile-changes/${sent.id}/decision`, { decision: 'reject' }, root)).status).toBe(400);
     await t.req('POST', `/admin/profile-changes/${sent.id}/decision`, { decision: 'reject', note: 'Upload a bank statement in the new name.' }, root);
     expect((await profile()).changes[0]).toMatchObject({ section: 'bank', status: 'rejected', note: 'Upload a bank statement in the new name.' });
+    const mail = t.email.lastTo('owner@lumen.sg')!;
+    expect(mail.subject).toBe('Your settlement accounts change was not approved');
+    expect(mail.text).toContain('Upload a bank statement in the new name.');
     expect((await profile()).accounts[0].accountNumber).toBe('012-345678-9');
 
     const again = (await t.req('POST', '/merchant/profile/changes', { section: 'bank', data: { accounts: [newAccount] } }, owner)).body;
     expect((await t.req('DELETE', `/merchant/profile/changes/${again.id}`, undefined, other)).status).toBe(404);
     expect((await t.req('DELETE', `/merchant/profile/changes/${again.id}`, undefined, owner)).status).toBe(204);
     expect((await queue()).stats.pending).toBe(0);
+  });
+
+  it('the logo applies at once, must really be a PNG or JPG, and is public for checkout', async () => {
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
+    const upload = (bytes: Buffer, type: string, token = owner) => t.req('POST', '/merchant/profile/logo', bytes, token, { 'content-type': type });
+    expect((await upload(png, 'image/png', viewer)).status).toBe(403);
+    expect((await upload(Buffer.from('<svg onload=alert(1)>'), 'image/png')).status).toBe(400);
+    expect((await upload(Buffer.concat([png, Buffer.alloc(200 * 1024)]), 'image/png')).status).toBe(400);
+    expect((await t.req('POST', '/merchant/profile/logo', '<svg/>', owner, { 'content-type': 'image/svg+xml' })).status).toBe(415);
+
+    const res = await upload(png, 'image/png');
+    expect(res.status).toBe(201);
+    expect(res.body.logoUrl).toMatch(new RegExp(`^/api/public/merchants/${merchantId}/logo\\?v=\\d+$`));
+    expect((await profile()).merchant.logoUrl).toBe(res.body.logoUrl);
+
+    const pub = await t.req('GET', `/public/merchants/${merchantId}/logo`);
+    expect(pub.status).toBe(200);
+    expect(pub.raw.headers).toMatchObject({ 'content-type': 'image/png', 'x-content-type-options': 'nosniff' });
+    expect(pub.raw.rawPayload.equals(png)).toBe(true);
+
+    expect((await t.req('DELETE', '/merchant/profile/logo', undefined, owner)).status).toBe(204);
+    expect((await t.req('GET', `/public/merchants/${merchantId}/logo`)).status).toBe(404);
+    expect(await t.prisma.auditLog.count({ where: { merchantId, action: { startsWith: 'merchant.profile.logo_' } } })).toBe(2);
   });
 });
