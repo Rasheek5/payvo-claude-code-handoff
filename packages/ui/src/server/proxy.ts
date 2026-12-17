@@ -3,8 +3,38 @@
  * so one build can be deployed against any environment. Keeps session cookies first-party
  * and host-only on each app's domain.
  */
-const FORWARD_REQUEST = ['content-type', 'cookie', 'user-agent', 'accept', 'x-forwarded-for', 'idempotency-key'];
-const FORWARD_RESPONSE = ['content-type', 'retry-after', 'cache-control', 'content-disposition', 'x-content-type-options', 'x-report-rows', 'x-report-truncated'];
+const FORWARD_REQUEST = ['content-type', 'cookie', 'user-agent', 'accept', 'idempotency-key'];
+const FORWARD_RESPONSE = [
+  'content-type',
+  'retry-after',
+  'cache-control',
+  'content-disposition',
+  'content-security-policy',
+  'x-content-type-options',
+  'x-frame-options',
+  'x-report-rows',
+  'x-report-truncated',
+];
+
+/**
+ * The client IP for the API's rate limits and audit log: only the LAST X-Forwarded-For entry,
+ * which our load balancer appended (or Next.js set from the socket). Earlier entries are whatever
+ * the client sent and can be faked. The API trusts exactly this one hop (TRUST_PROXY=1).
+ */
+function clientIp(headers: Pick<Headers, 'get'>): string | null {
+  const last = headers.get('x-forwarded-for')?.split(',').pop()?.trim();
+  return last || null;
+}
+
+/**
+ * For server-rendered pages calling the API directly: the visitor's IP, so per-IP limits and
+ * audit entries see the visitor, not the web server.
+ */
+export async function clientIpHeader(): Promise<Record<string, string>> {
+  const { headers } = await import('next/headers');
+  const ip = clientIp(await headers());
+  return ip ? { 'x-forwarded-for': ip } : {};
+}
 
 export async function proxyToApi(req: Request, path: string[]): Promise<Response> {
   const base = process.env.API_URL ?? 'http://localhost:4000';
@@ -16,6 +46,8 @@ export async function proxyToApi(req: Request, path: string[]): Promise<Response
     const v = req.headers.get(h);
     if (v) headers.set(h, v);
   }
+  const ip = clientIp(req.headers);
+  if (ip) headers.set('x-forwarded-for', ip);
   const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
   let upstream: Response;
   try {

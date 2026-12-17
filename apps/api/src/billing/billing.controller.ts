@@ -22,6 +22,7 @@ import { ZodPipe } from '../common/zod.pipe.js';
 import { InvoicesService } from './invoices.service.js';
 import { PlansService } from './plans.service.js';
 import { SubscriptionsService } from './subscriptions.service.js';
+import { LIMITS, RateLimit } from '../rate-limit/rate-limit.js';
 
 type PlanBody = z.output<typeof planInputSchema>;
 
@@ -108,6 +109,7 @@ export class InvoicesController {
 /** Hosted invoice page (pay.payvo.io/i/:id). No login: the unguessable invoice id is the credential. */
 @Controller('billing/invoices')
 @Public()
+@RateLimit(...LIMITS.publicPage)
 export class PublicInvoicesController {
   constructor(private readonly invoices: InvoicesService) {}
 

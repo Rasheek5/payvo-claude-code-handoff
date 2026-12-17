@@ -17,6 +17,7 @@ import { ZodPipe } from '../common/zod.pipe.js';
 import { SettlementPayouts } from './settlement-payouts.js';
 import { withoutProvider } from './settlement-views.js';
 import { SettlementsService } from './settlements.service.js';
+import { SkipRateLimit } from '../rate-limit/rate-limit.js';
 
 @Controller('admin/settlements')
 export class SettlementsController {
@@ -93,6 +94,7 @@ export class MerchantSettlementsController {
 }
 
 @Controller('webhooks/payouts')
+@SkipRateLimit()
 export class PayoutWebhooksController {
   constructor(private readonly payouts: SettlementPayouts) {}
 

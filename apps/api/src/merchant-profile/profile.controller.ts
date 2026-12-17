@@ -17,6 +17,7 @@ import { apiError, notFound } from '../common/errors.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { ProfileService } from './profile.service.js';
+import { LIMITS, RateLimit } from '../rate-limit/rate-limit.js';
 
 /** Merchant panel → Business Profile. */
 @Controller('merchant/profile')
@@ -39,6 +40,7 @@ export class MerchantProfileController {
 
   /** Raw image bytes with Content-Type image/png or image/jpeg (max 200 KB). */
   @RequireMerchantPermission('profile', 'edit')
+  @RateLimit(...LIMITS.upload)
   @Post('logo')
   logo(@CurrentAuth() auth: AuthContext, @PanelMerchant() merchantId: string, @Headers('content-type') contentType: string | undefined, @Body() body: unknown, @Meta() meta: RequestMeta) {
     if (!Buffer.isBuffer(body)) throw apiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Upload a PNG or JPG image');
@@ -68,6 +70,7 @@ export class MerchantProfileController {
 
 /** A merchant's logo, for hosted checkout and the panels. Versioned URLs, so it caches for a day. */
 @Controller('public/merchants')
+@RateLimit(...LIMITS.publicPage)
 export class MerchantLogoController {
   constructor(private readonly profile: ProfileService) {}
 

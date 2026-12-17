@@ -20,6 +20,7 @@ import { ZodPipe } from '../common/zod.pipe.js';
 import type { MerchantCaller } from '../merchants/merchant-api-keys.service.js';
 import { Caller, MerchantApi } from '../payments/merchant-key.guard.js';
 import { MandatesService } from './mandates.service.js';
+import { LIMITS, RateLimit } from '../rate-limit/rate-limit.js';
 
 /** Public merchant API: POST /v1/mandates, then charge with POST /v1/payments {method, mandateId}. */
 @Controller('v1/mandates')
@@ -104,6 +105,7 @@ export class MerchantMandatesController {
 /** Hosted authorisation page (pay.payvo.io/m/:id). No login: the unguessable mandate id is the credential. */
 @Controller('mandates')
 @Public()
+@RateLimit(...LIMITS.publicPage)
 export class HostedMandatesController {
   constructor(private readonly mandates: MandatesService) {}
 

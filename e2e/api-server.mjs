@@ -15,13 +15,14 @@ import { Test } from '@nestjs/testing';
 
 const API = new URL('../apps/api/dist/', import.meta.url);
 const imp = (p) => import(new URL(p, API).href);
-const [{ AppModule }, { APP_OPTIONS, configureApp, createAdapter }, { ENV, loadEnv }, { EmailTransport, MemoryEmailTransport }, { SessionStore, MemorySessionStore }, { PrismaService }, { CryptoService }, { VendorHttp }, { WebsiteFetcher, WebsiteFetchError }] =
+const [{ AppModule }, { APP_OPTIONS, configureApp, createAdapter }, { ENV, loadEnv }, { EmailTransport, MemoryEmailTransport }, { SessionStore, MemorySessionStore }, { RateLimiter, MemoryRateLimiter }, { PrismaService }, { CryptoService }, { VendorHttp }, { WebsiteFetcher, WebsiteFetchError }] =
   await Promise.all([
     imp('app.module.js'),
     imp('bootstrap.js'),
     imp('config/env.js'),
     imp('email/email.transport.js'),
     imp('session/session.store.js'),
+    imp('rate-limit/rate-limiter.js'),
     imp('prisma/prisma.service.js'),
     imp('crypto/crypto.service.js'),
     imp('vendors/adapters/vendor-http.js'),
@@ -55,12 +56,16 @@ const env = loadEnv({
   // KYC files (encrypted) in a throwaway directory.
   STORAGE_DRIVER: 'local',
   STORAGE_DIR: mkdtempSync(join(tmpdir(), 'payvo-e2e-kyc-')),
+  // Every browser request reaches the API from one local IP, and specs sign in dozens of times.
+  // Limits are covered by apps/api/test/rate-limit.test.ts.
+  RATE_LIMIT_ENABLED: 'false',
 });
 const email = new MemoryEmailTransport();
 let builder = Test.createTestingModule({ imports: [AppModule] })
   .overrideProvider(ENV).useValue(env)
   .overrideProvider(EmailTransport).useValue(email)
   .overrideProvider(SessionStore).useValue(new MemorySessionStore())
+  .overrideProvider(RateLimiter).useValue(new MemoryRateLimiter({ now: () => new Date() }))
   // No internet: any *.e2e.test site has every policy page linked from its home page.
   .overrideProvider(WebsiteFetcher).useValue({
     fetchPage: async (url) => {
@@ -86,7 +91,7 @@ if (process.env.E2E_FAKE_VENDORS === '1') {
   });
 }
 const moduleRef = await builder.compile();
-const app = moduleRef.createNestApplication(createAdapter(false), { ...APP_OPTIONS, logger: ['error', 'warn'] });
+const app = moduleRef.createNestApplication(createAdapter(0), { ...APP_OPTIONS, logger: ['error', 'warn'] });
 await configureApp(app);
 await app.listen(API_PORT, '127.0.0.1');
 

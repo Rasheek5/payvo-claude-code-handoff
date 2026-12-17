@@ -12,7 +12,8 @@
     "./panel": "./src/panel/index.ts",
     "./views": "./src/views/index.ts",
     "./http": "./src/data/index.ts",
-    "./query": "./src/data/query.tsx"
+    "./query": "./src/data/query.tsx",
+    "./security": "./src/server/security.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",

@@ -14,6 +14,7 @@ import { CryptoService } from '../src/crypto/crypto.service.js';
 import { EmailTransport, MemoryEmailTransport } from '../src/email/email.transport.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { MemorySessionStore, SessionStore } from '../src/session/session.store.js';
+import { MemoryRateLimiter, RateLimiter } from '../src/rate-limit/rate-limiter.js';
 import type { HttpRequest, HttpResponse } from '../src/common/http-client.js';
 import { VendorHttp, type VendorHttpRequest, type VendorHttpResponse } from '../src/vendors/adapters/vendor-http.js';
 import { HealthCheckScheduler } from '../src/vendors/health-check-scheduler.js';
@@ -91,7 +92,8 @@ export class FakeWebsiteFetcher extends WebsiteFetcher {
   }
 }
 
-export async function startApp() {
+/** rateLimits: off by default so suites can sign in freely; rate-limit tests turn them on. */
+export async function startApp(opts: { rateLimits?: boolean } = {}) {
   const pg = await PGlite.create();
   for (const dir of readdirSync(MIGRATIONS).filter((d) => /^\d+_/.test(d)).sort()) {
     await pg.exec(readFileSync(join(MIGRATIONS, dir, 'migration.sql'), 'utf8'));
@@ -108,6 +110,7 @@ export async function startApp() {
     COOKIE_SECURE: 'false',
     // Tests call the jobs' runOnce() directly instead of the background pollers.
     BACKGROUND_JOBS: 'false',
+    RATE_LIMIT_ENABLED: opts.rateLimits ? 'true' : 'false',
   });
   const email = new MemoryEmailTransport();
   const clock = new FakeClock();
@@ -123,6 +126,8 @@ export async function startApp() {
     .useValue(email)
     .overrideProvider(SessionStore)
     .useValue(new MemorySessionStore())
+    .overrideProvider(RateLimiter)
+    .useValue(new MemoryRateLimiter(clock))
     .overrideProvider(Clock)
     .useValue(clock)
     .overrideProvider(VendorHttp)
@@ -135,7 +140,7 @@ export async function startApp() {
     .useValue(websites)
     .compile();
 
-  const app = moduleRef.createNestApplication<NestFastifyApplication>(createAdapter(false), APP_OPTIONS);
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(createAdapter(0), APP_OPTIONS);
   await configureApp(app);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();

@@ -20,6 +20,7 @@ import { SessionService } from '../session/session.service.js';
 import { publicUser } from '../users/users.service.js';
 import { AuthService, actorFor } from './auth.service.js';
 import { CurrentAuth, Public, RequireSession, type AuthContext } from './guards.js';
+import { LIMITS, RateLimit } from '../rate-limit/rate-limit.js';
 
 const realmPipe = new ZodPipe(realmSchema);
 
@@ -33,6 +34,7 @@ export class AuthController {
   ) {}
 
   @Public()
+  @RateLimit(...LIMITS.login)
   @Post('login')
   @HttpCode(200)
   login(@Param('realm', realmPipe) realm: Realm, @Body(new ZodPipe(loginBodySchema)) body: LoginBody, @Meta() meta: RequestMeta) {
@@ -40,6 +42,7 @@ export class AuthController {
   }
 
   @Public()
+  @RateLimit(...LIMITS.otp)
   @Post('otp/resend')
   @HttpCode(200)
   resend(@Param('realm', realmPipe) realm: Realm, @Body(new ZodPipe(otpResendBodySchema)) body: OtpResendBody) {
@@ -47,6 +50,7 @@ export class AuthController {
   }
 
   @Public()
+  @RateLimit(...LIMITS.otp)
   @Post('otp/verify')
   @HttpCode(200)
   verify(
@@ -59,6 +63,7 @@ export class AuthController {
   }
 
   @Public()
+  @RateLimit(...LIMITS.forgot)
   @Post('forgot')
   @HttpCode(202)
   async forgot(@Param('realm', realmPipe) realm: Realm, @Body(new ZodPipe(forgotBodySchema)) body: ForgotBody, @Meta() meta: RequestMeta) {

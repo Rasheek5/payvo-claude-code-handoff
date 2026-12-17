@@ -22,6 +22,7 @@ import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { ApplicationsService } from './applications.service.js';
 import { OnboardingService } from './onboarding.service.js';
+import { LIMITS, RateLimit } from '../rate-limit/rate-limit.js';
 
 /** Merchant onboarding (merchant.payvo.io). The signed-in user's own merchant only. */
 @Controller('merchant/onboarding')
@@ -44,6 +45,7 @@ export class MerchantOnboardingController {
   }
 
   /** Raw file bytes; Content-Type must be application/pdf, image/jpeg or image/png (max 10 MB). */
+  @RateLimit(...LIMITS.upload)
   @Post('documents/:type/files')
   upload(
     @CurrentAuth() auth: AuthContext,

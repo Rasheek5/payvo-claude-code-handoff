@@ -11,8 +11,10 @@ const UPLOAD_TYPES: readonly string[] = KYC_CONTENT_TYPES;
 /** rawBody: vendor webhook signatures are computed over the exact bytes received. */
 export const APP_OPTIONS = { rawBody: true } as const;
 
-export function createAdapter(trustProxy: boolean): FastifyAdapter {
-  return new FastifyAdapter({ trustProxy, bodyLimit: 1024 * 1024 });
+/** trustProxy: hop count (TRUST_PROXY); 0 = the socket address is the client. */
+export function createAdapter(trustProxy: number): FastifyAdapter {
+  // Trust only the nearest `trustProxy` hops; anything a client prepends further left is ignored.
+  return new FastifyAdapter({ trustProxy: trustProxy > 0 ? (_addr: string, hop: number) => hop < trustProxy : false, bodyLimit: 1024 * 1024 });
 }
 
 /** Shared app setup for main.ts and tests. */
@@ -40,6 +42,16 @@ export async function configureApp(app: NestFastifyApplication): Promise<void> {
         .code(415)
         .send({ code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Request body must be application/json' });
     }
+  });
+  // Security headers on every API response (docs/SECURITY.md). JSON is never rendered as a page,
+  // framed or cached; a route that serves a file (the business logo) sets its own CSP and caching.
+  fastify.addHook('onSend', async (req, reply) => {
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('x-frame-options', 'DENY');
+    reply.header('referrer-policy', 'no-referrer');
+    if (!reply.hasHeader('content-security-policy')) reply.header('content-security-policy', "default-src 'none'; frame-ancestors 'none'");
+    if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
+    if (req.protocol === 'https') reply.header('strict-transport-security', 'max-age=63072000; includeSubDomains; preload');
   });
   app.enableShutdownHooks();
 }

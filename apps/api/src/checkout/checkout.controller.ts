@@ -8,6 +8,7 @@ import { ZodPipe } from '../common/zod.pipe.js';
 import type { MerchantCaller } from '../merchants/merchant-api-keys.service.js';
 import { Caller, MerchantApi } from '../payments/merchant-key.guard.js';
 import { CheckoutService } from './checkout.service.js';
+import { LIMITS, RateLimit } from '../rate-limit/rate-limit.js';
 
 /** Merchant API: create and read hosted checkout sessions. */
 @Controller('v1/checkout/sessions')
@@ -41,6 +42,7 @@ export class MerchantCheckoutController {
  */
 @Controller('checkout/sessions')
 @Public()
+@RateLimit(...LIMITS.publicPage)
 export class HostedCheckoutController {
   constructor(private readonly checkout: CheckoutService) {}
 

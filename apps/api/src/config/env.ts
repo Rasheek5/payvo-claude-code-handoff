@@ -17,8 +17,16 @@ export const envSchema = z
     /** Hosted checkout (pay.payvo.io); session URLs are built from it. */
     CHECKOUT_APP_URL: z.url().default('http://localhost:3003'),
     COOKIE_SECURE: bool.default(true),
-    /** Set when running behind a load balancer so req.ip is the client IP. */
-    TRUST_PROXY: bool.default(false),
+    /**
+     * How many proxies in front of the API append to X-Forwarded-For (load balancer, web app), so
+     * req.ip is the real client. A hop count, never "trust all": with "true" a client could prepend
+     * a fake address and dodge per-IP rate limits. 0 = use the socket address.
+     */
+    TRUST_PROXY: z
+      .union([z.literal('false').transform(() => 0), z.coerce.number().int().min(0).max(5)])
+      .default(0),
+    /** Per-IP, per-account and per-key request limits (docs/SECURITY.md). Always on in production. */
+    RATE_LIMIT_ENABLED: bool.default(true),
     /** Server secret used to HMAC OTP codes. At least 32 chars; rotate = invalidates live OTPs only. */
     APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 characters'),
     SESSION_TTL_HOURS: z.coerce.number().positive().default(12),
@@ -63,6 +71,9 @@ export const envSchema = z
   })
   .refine((e) => e.NODE_ENV !== 'production' || e.COOKIE_SECURE, {
     message: 'COOKIE_SECURE must be true in production',
+  })
+  .refine((e) => e.NODE_ENV !== 'production' || e.RATE_LIMIT_ENABLED, {
+    message: 'RATE_LIMIT_ENABLED must be true in production',
   })
   .refine((e) => e.NODE_ENV !== 'production' || e.STORAGE_DRIVER === 's3', {
     message: 'STORAGE_DRIVER must be s3 in production (local disk is for development)',

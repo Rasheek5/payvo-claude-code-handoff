@@ -6,6 +6,7 @@ import { ENV, loadEnv, type Env } from '../config/env.js';
 import { CryptoService } from '../crypto/crypto.service.js';
 import { EmailService } from '../email/email.service.js';
 import { EmailTransport, SmtpEmailTransport } from '../email/email.transport.js';
+import { RateLimiter, RedisRateLimiter } from '../rate-limit/rate-limiter.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SecretBox } from '../secrets/secret-box.service.js';
 import { SessionService } from '../session/session.service.js';
@@ -14,7 +15,7 @@ import { UsersService } from '../users/users.service.js';
 
 /**
  * Infrastructure shared by every feature module.
- * ENV, Clock, EmailTransport and SessionStore are the swappable seams (tests override them).
+ * ENV, Clock, EmailTransport, SessionStore and RateLimiter are the swappable seams (tests override them).
  */
 const providers = [
   { provide: ENV, useFactory: () => loadEnv() },
@@ -28,6 +29,11 @@ const providers = [
     provide: SessionStore,
     inject: [ENV],
     useFactory: (env: Env) => new RedisSessionStore(new Redis(env.REDIS_URL)),
+  },
+  {
+    provide: RateLimiter,
+    inject: [ENV],
+    useFactory: (env: Env) => new RedisRateLimiter(new Redis(env.REDIS_URL)),
   },
   PrismaService,
   CryptoService,

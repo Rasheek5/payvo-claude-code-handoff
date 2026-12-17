@@ -3,6 +3,7 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { request } from '@payvo/ui/http';
+import { clientIpHeader } from '@payvo/ui/proxy';
 import { canMerchant, type MerchantBilling, type MerchantContext, type MerchantModule, type MerchantPermissions, type OnboardingView } from '@payvo/schemas';
 
 const API_URL = process.env.API_URL ?? 'http://localhost:4000';
@@ -21,7 +22,7 @@ async function apiGet<T>(path: string): Promise<T | null> {
   const sid = (await cookies()).get(COOKIE)?.value;
   if (!sid) return null;
   const res = await request<T>('GET', `${API_URL}${path}`, {
-    headers: { cookie: `${COOKIE}=${sid}` },
+    headers: { ...(await clientIpHeader()), cookie: `${COOKIE}=${sid}` },
     cache: 'no-store',
   });
   if (res.ok) return res.data;

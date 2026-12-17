@@ -11,6 +11,12 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 
+/**
+ * Every page renders per request, the 404 included: the CSP nonce in proxy.ts is new each time
+ * and must be on every script Next.js emits (docs/SECURITY.md).
+ */
+export const dynamic = 'force-dynamic';
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${mono.variable}`}>

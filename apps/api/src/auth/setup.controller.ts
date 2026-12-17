@@ -14,9 +14,11 @@ import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { Public } from './guards.js';
 import { SetupService } from './setup.service.js';
+import { LIMITS, RateLimit } from '../rate-limit/rate-limit.js';
 
 @Public()
 @Controller('auth/setup/:token')
+@RateLimit(...LIMITS.setup)
 export class SetupController {
   constructor(private readonly setup: SetupService) {}
 

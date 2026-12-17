@@ -1,0 +1,117 @@
+# Payvo security plan
+
+Payvo holds merchants' business, director and bank details and their customers' payment data,
+and it moves money. Security is a first-class requirement on every layer: frontend, backend,
+data, architecture, infrastructure and process. This document lists each control, its status
+and the phase that delivers it. Update it in the same commit as the change.
+
+Status: ✅ in place · 🔨 planned (phase) · ⏳ with hosting / go-live
+
+## What we protect, from whom
+
+| Asset | Main threats |
+|---|---|
+| Card data | Skimming scripts on checkout, card data reaching our servers or logs |
+| Customer PII (email, name, IP) | DB or backup leak, over-broad staff access, logs |
+| Merchant KYC, directors, bank accounts | DB or storage leak, payout redirection via account change |
+| Money movement (payouts, refunds, approvals) | Account takeover of staff or merchants, insider abuse, replayed or forged requests |
+| Credentials (passwords, sessions, API keys, vendor secrets) | Brute force, credential stuffing, session theft, leaked keys |
+| Availability | Abuse of public endpoints, DDoS |
+
+Trust boundaries: browser ↔ app (Next.js) ↔ API (NestJS) ↔ Postgres / Redis / object storage ↔
+vendors, banks and payout providers. Each app proxies `/api/*` to the API, so session cookies stay
+first-party and host-only per app.
+
+## 1. Frontend (admin, merchant, checkout apps)
+
+| Control | Status |
+|---|---|
+| Card fields are vendor iframes (Stripe Elements); card numbers never touch Payvo (PCI SAQ-A scope) | ✅ |
+| Test card form keeps the number in the page; only the outcome is sent | ✅ |
+| Session cookies are httpOnly, Secure, SameSite=Lax, host-only, and never readable by JS | ✅ |
+| No secrets in client bundles; server-only modules marked `server-only` | ✅ |
+| Strict Content-Security-Policy with per-request nonces (`strict-dynamic`); checkout allows only Stripe and Razorpay hosts; every page, 404 included, renders per request so each gets a nonce (`@payvo/ui/security`, each app's `proxy.ts`) | ✅ |
+| HSTS (2 years, preload, over HTTPS), `frame-ancestors 'none'` + X-Frame-Options, nosniff, Referrer-Policy (`no-referrer` on checkout), Permissions-Policy, COOP | ✅ |
+| React escaping only; no `dangerouslySetInnerHTML` with user data | ✅ |
+| Logo uploads PNG/JPEG only (no SVG), served with `nosniff` and `default-src 'none'` | ✅ |
+| Subresource checks: vendor SDKs loaded only from their official hosts | ✅ |
+
+## 2. Backend (API)
+
+| Control | Status |
+|---|---|
+| Default-deny guards; admin RBAC; merchant role permissions; every merchant query scoped by `merchantId` | ✅ |
+| JSON-only bodies (blocks cross-site form CSRF), except named upload routes with content-type allowlist | ✅ |
+| Input validation with zod on every body and query | ✅ |
+| Passwords: argon2id; email OTP 2FA (6 digits, 10 min, attempt and resend limits) | ✅ |
+| Merchant API keys: SHA-256 hashed, shown once; idempotency keys on writes | ✅ |
+| Webhooks: outbound HMAC-signed; inbound vendor webhooks signature-verified over raw bytes | ✅ |
+| SSRF guard on the website checker; magic-byte checks on uploads | ✅ |
+| Immutable audit log (DB trigger); vendor fee immutability (DB trigger) | ✅ |
+| Rate limits (Redis, fixed window, 429 + Retry-After, subjects hashed): every IP 1200/min; login 10 per account and 50 per IP per 15 min; OTP 30 per IP per 15 min; reset emails 5 per inbox and 20 per IP an hour; setup links 30 per link per 15 min; public pages 120 per IP per min; uploads 60 per IP per 15 min; merchant API 1200 per key per min. Signed vendor webhooks and health exempt. `RATE_LIMIT_ENABLED` must be true in production | ✅ |
+| API security headers on every response: nosniff, X-Frame-Options, `default-src 'none'` CSP, `no-store` unless a route sets caching, HSTS over HTTPS | ✅ |
+| Step-up OTP for sensitive actions: reveal bank details, live API keys, approve bank or director changes, send payouts, role changes | 🔨 S2 |
+| Admin idle timeout and absolute session lifetime; "Your sessions" with sign-out everywhere | 🔨 S2 |
+| Security event alerts: failed-login bursts, permission-denied bursts, new live keys, payout account changes | 🔨 S3 |
+| Logs never contain PII, tokens, keys or bank numbers (redaction at the logger) | 🔨 S3 |
+| Merchant API key scopes and optional IP allowlist | 🔨 S5 |
+
+## 3. Data
+
+| Control | Status |
+|---|---|
+| Vendor and payout-provider secrets: AES-256-GCM (SecretBox), row-bound context, shown once | ✅ |
+| Directors, bank accounts, settlement payout account, profile change proposals: sealed | ✅ |
+| KYC files encrypted by Payvo before upload; short-lived admin links | ✅ |
+| Customer email, customer name and IP addresses encrypted in the DB, with a keyed blind index (HMAC) for lookups and risk velocity | 🔨 S3 |
+| Masking by role (ID and account numbers masked for view-only members) | ✅ |
+| Key management: KMS envelope encryption, versioned keys, rotation tooling | 🔨 S5 (key version prefix ✅) |
+| Retention: anonymise customer PII after the legal period; erasure requests (Singapore PDPA, India DPDP) | 🔨 S5 |
+| Encrypted backups, point-in-time recovery, restore drills | ⏳ |
+
+## 4. Architecture
+
+| Control | Status |
+|---|---|
+| Money moves only through server-side state machines with idempotency and DB constraints (no double payout) | ✅ |
+| Holds: risk rules and change requests before money or payout details change | ✅ |
+| Least privilege between services: API is the only DB client; web apps hold no DB or vendor secrets | ✅ |
+| Separate host-only cookies per app (admin, merchant); admin never reachable from merchant origin | ✅ |
+| Client IP can't be faked: web apps forward only the last X-Forwarded-For hop (also from server-rendered pages); the API trusts exactly `TRUST_PROXY` hops, never "all" | ✅ |
+| Outbox pattern: no event lost or sent for a rolled-back change | ✅ |
+| Production config refuses unsafe settings (COOKIE_SECURE, S3 storage, live billing) | ✅ |
+| Dependency versions in one catalog; lockfile supply-chain policy | ✅ |
+
+## 5. Infrastructure
+
+| Control | Status |
+|---|---|
+| Hardened container images: multi-stage, non-root, minimal base, read-only filesystem | 🔨 S4 |
+| CI: dependency audit, CodeQL, secret scanning (gitleaks), Renovate updates, tests on every PR | 🔨 S4 |
+| Private network: DB, Redis and storage in private subnets; only the load balancer is public; the API is reachable only from the web apps and the LB | ⏳ |
+| Load balancer appends the client IP to X-Forwarded-For (web apps take the last hop; API `TRUST_PROXY=1`) | ⏳ |
+| TLS 1.2+ everywhere, including to Postgres and Redis | ⏳ |
+| WAF and DDoS protection in front of every host; bot rules on checkout and login | ⏳ |
+| Secrets in a secrets manager, never in env files committed or baked into images | ⏳ |
+| Least-privilege IAM; MFA on cloud accounts; no long-lived access keys | ⏳ |
+| Central logs and metrics with alerting; audit trail of infrastructure changes (IaC) | ⏳ |
+| Region and data residency (India RBI rules) | ⏳ owner to decide |
+
+## 6. Process and compliance
+
+| Control | Status |
+|---|---|
+| PCI DSS SAQ-A (hosted card fields), quarterly external scans | ⏳ |
+| Independent penetration test before go-live and yearly | ⏳ |
+| Incident response runbook: key rotation, session revocation, merchant notification | 🔨 S5 |
+| Quarterly access reviews of staff roles; offboarding revokes sessions | 🔨 S5 (suspend revokes ✅) |
+| Security review in every PR that touches auth, money or PII | 🔨 S4 |
+
+## Phases
+
+- **S1 ✅:** frontend security headers with nonce CSP; API security headers; rate limiting; unspoofable client IP.
+- **S2:** step-up OTP for sensitive actions; admin idle timeout; session management.
+- **S3:** encrypt customer PII with blind indexes; log redaction; security event alerts.
+- **S4:** CI security pipeline and PR; hardened Dockerfiles.
+- **S5:** KMS envelope keys and rotation; API key scopes and IP allowlist; retention and erasure; runbooks.
+- **Go-live:** infrastructure controls, PCI SAQ-A, penetration test.

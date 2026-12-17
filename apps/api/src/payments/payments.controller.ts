@@ -17,6 +17,7 @@ import type { MerchantCaller } from '../merchants/merchant-api-keys.service.js';
 import { Caller, MerchantApi } from './merchant-key.guard.js';
 import { PaymentsService } from './payments.service.js';
 import { VendorWebhooksService } from './vendor-webhooks.service.js';
+import { SkipRateLimit } from '../rate-limit/rate-limit.js';
 
 /** Public merchant API (docs/04). Authenticated with `Authorization: Bearer pvsk_…`. */
 @Controller('v1/payments')
@@ -68,6 +69,8 @@ export class AdminPaymentsController {
 
 /** Inbound vendor events. Authenticated by the vendor's signature over the raw body. */
 @Controller('webhooks/vendors')
+/** Vendor servers send bursts; the signature over the raw body is the check. */
+@SkipRateLimit()
 export class VendorWebhooksController {
   constructor(private readonly webhooks: VendorWebhooksService) {}
 
