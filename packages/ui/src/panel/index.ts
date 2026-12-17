@@ -6,3 +6,4 @@ export * from './SidebarNav';
 export * from './States';
 export * from './Topbar';
 export * from './UserMenu';
+export * from './SessionsDialog';

@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
 import { payoutDefaultSchema, payoutProviderCreateSchema, payoutProviderUpdateSchema, type PayoutDefaultInput } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, RequirePermission, type AuthContext, RequireStepUp } from '../auth/guards.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { PayoutProvidersService } from './payout-providers.service.js';
@@ -19,12 +19,14 @@ export class PayoutProvidersController {
   }
 
   @RequirePermission('settlements', 'edit')
+  @RequireStepUp()
   @Post()
   create(@CurrentAuth() auth: AuthContext, @Body(new ZodPipe(payoutProviderCreateSchema)) body: z.output<typeof payoutProviderCreateSchema>, @Meta() meta: RequestMeta) {
     return this.providers.create(actorFor(auth.user), body, meta);
   }
 
   @RequirePermission('settlements', 'edit')
+  @RequireStepUp()
   @Patch(':id')
   update(
     @CurrentAuth() auth: AuthContext,

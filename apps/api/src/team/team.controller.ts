@@ -8,7 +8,7 @@ import {
   type TeamQuery,
 } from '@payvo/schemas';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, RequirePermission, type AuthContext, RequireStepUp } from '../auth/guards.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { TeamService } from './team.service.js';
@@ -24,12 +24,14 @@ export class TeamController {
   }
 
   @RequirePermission('team', 'edit')
+  @RequireStepUp()
   @Post('invites')
   invite(@CurrentAuth() auth: AuthContext, @Body(new ZodPipe(adminInviteBodySchema)) body: AdminInviteBody, @Meta() meta: RequestMeta) {
     return this.team.invite(actorFor(auth.user), body, meta);
   }
 
   @RequirePermission('team', 'edit')
+  @RequireStepUp()
   @Patch(':id')
   update(
     @CurrentAuth() auth: AuthContext,

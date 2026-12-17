@@ -11,7 +11,7 @@ import {
 } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, PanelMerchant, RequireMerchantPermission, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, PanelMerchant, RequireMerchantPermission, RequirePermission, type AuthContext, RequireStepUp } from '../auth/guards.js';
 import { apiError } from '../common/errors.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
@@ -61,6 +61,7 @@ export class AdminRefundsController {
   }
 
   @RequirePermission('refunds', 'edit')
+  @RequireStepUp()
   @Post('payments/:id/refunds')
   create(
     @CurrentAuth() auth: AuthContext,

@@ -17,6 +17,7 @@ const PUBLIC_KEY = 'payvo:public';
 const REALM_KEY = 'payvo:realm';
 const PERMISSION_KEY = 'payvo:permission';
 const MERCHANT_PERMISSION_KEY = 'payvo:merchant-permission';
+const STEP_UP_KEY = 'payvo:step-up';
 
 /** Opt out of the default-deny session guard. */
 export const Public = () => SetMetadata(PUBLIC_KEY, true);
@@ -34,6 +35,14 @@ export const RequirePermission = (module: AdminModule, access: 'view' | 'edit') 
  */
 export const RequireMerchantPermission = (module: MerchantModule, access: 'view' | 'edit') =>
   applyDecorators(SetMetadata(REALM_KEY, 'merchant'), SetMetadata(MERCHANT_PERMISSION_KEY, { module, access }));
+
+/**
+ * Sensitive action: the session must have taken a fresh email code in the last
+ * STEP_UP_WINDOW_SECONDS, 10 minutes by default (signing in counts). Otherwise 403 STEP_UP_REQUIRED; the panels then ask
+ * for a code (POST /auth/:realm/step-up) and retry. Use for moving money, revealing bank details or
+ * secrets, issuing keys and changing who has access.
+ */
+export const RequireStepUp = () => SetMetadata(STEP_UP_KEY, true);
 
 export interface AuthContext {
   realm: Realm;
@@ -104,6 +113,9 @@ export class SessionGuard implements CanActivate {
       if (!(user.merchantRole && canMerchant(user.merchantRole.permissions, merchantPerm.module, merchantPerm.access))) {
         throw apiError(403, 'FORBIDDEN', 'Your role does not allow this');
       }
+    }
+    if (this.reflector.getAllAndOverride<boolean>(STEP_UP_KEY, targets) && !this.sessions.isSteppedUp(session.data)) {
+      throw apiError(403, 'STEP_UP_REQUIRED', 'Confirm it’s you: enter the code we email you to continue.');
     }
     req.auth = { realm, user, sessionId: session.id };
     return true;

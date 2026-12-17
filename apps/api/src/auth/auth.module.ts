@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { AccountSecurityController } from './account-security.controller.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { SessionGuard } from './guards.js';
@@ -10,7 +11,7 @@ import { SetupService } from './setup.service.js';
 
 /** Login, email OTP, invite/reset setup links, and the global default-deny session guard. */
 @Module({
-  controllers: [AuthController, SetupController],
+  controllers: [AccountSecurityController, AuthController, SetupController],
   providers: [AuthService, SetupService, OtpService, SetupTokenService, { provide: APP_GUARD, useClass: SessionGuard }],
   exports: [SetupTokenService],
 })

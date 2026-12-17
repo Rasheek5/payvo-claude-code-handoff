@@ -12,7 +12,7 @@ import {
 } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, PanelMerchant, Public, RequireMerchantPermission, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, PanelMerchant, Public, RequireMerchantPermission, RequirePermission, type AuthContext, RequireStepUp } from '../auth/guards.js';
 import { apiError, notFound } from '../common/errors.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
@@ -55,6 +55,7 @@ export class MerchantProfileController {
   }
 
   @RequireMerchantPermission('profile', 'edit')
+  @RequireStepUp()
   @Post('changes')
   request(@CurrentAuth() auth: AuthContext, @PanelMerchant() merchantId: string, @Body(new ZodPipe(profileChangeInputSchema)) body: ProfileChangeInput, @Meta() meta: RequestMeta) {
     return this.profile.requestChange(merchantId, body, actorFor(auth.user), meta);
@@ -100,6 +101,7 @@ export class AdminProfileChangesController {
   }
 
   @RequirePermission('confirmations', 'edit')
+  @RequireStepUp()
   @Post(':id/decision')
   @HttpCode(204)
   decide(@CurrentAuth() auth: AuthContext, @Param('id') id: string, @Body(new ZodPipe(profileChangeDecisionSchema)) body: ProfileChangeDecision, @Meta() meta: RequestMeta) {

@@ -61,10 +61,11 @@ const env = loadEnv({
   RATE_LIMIT_ENABLED: 'false',
 });
 const email = new MemoryEmailTransport();
+const sessions = new MemorySessionStore();
 let builder = Test.createTestingModule({ imports: [AppModule] })
   .overrideProvider(ENV).useValue(env)
   .overrideProvider(EmailTransport).useValue(email)
-  .overrideProvider(SessionStore).useValue(new MemorySessionStore())
+  .overrideProvider(SessionStore).useValue(sessions)
   .overrideProvider(RateLimiter).useValue(new MemoryRateLimiter({ now: () => new Date() }))
   // No internet: any *.e2e.test site has every policy page linked from its home page.
   .overrideProvider(WebsiteFetcher).useValue({
@@ -109,6 +110,8 @@ for (const [email, fullName, role] of [
 // Test-only side server:
 //   GET /emails?to=addr -> sent emails, newest last
 //   POST /hooks         -> a merchant webhook endpoint; GET /hooks lists what it received
+//   POST /expire-step-up?sid=cookie -> that session needs a fresh code again (as if 10 minutes
+//                          passed), so specs can see the step-up prompt
 const hooks = [];
 createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -123,6 +126,14 @@ createServer((req, res) => {
     return;
   }
   if (url.pathname === '/hooks') return res.end(JSON.stringify(hooks));
+  if (url.pathname === '/expire-step-up' && req.method === 'POST') {
+    // One browser's session only (its cookie value), so parallel specs are untouched.
+    void sessions.get(url.searchParams.get('sid') ?? '').then((data) => {
+      if (data) delete data.stepUpAt;
+      res.end(JSON.stringify({ expired: !!data }));
+    });
+    return;
+  }
   const to = url.searchParams.get('to');
   res.end(JSON.stringify(email.sent.filter((m) => !to || m.to === to)));
 }).listen(MAIL_PORT, '127.0.0.1');

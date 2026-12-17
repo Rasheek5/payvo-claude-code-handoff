@@ -28,6 +28,10 @@ export class EmailService {
     return this.deliver(to, 'otp', t.otpEmail(code, OTP_TTL_SECONDS / 60));
   }
 
+  sendStepUpCode(to: string, code: string) {
+    return this.deliver(to, 'step-up', t.stepUpEmail(code, OTP_TTL_SECONDS / 60));
+  }
+
   sendAdminInvite(to: string, token: string) {
     return this.deliver(to, 'admin-invite', t.adminInviteEmail(this.setupLink('admin', token), SETUP_TOKEN_TTL_SECONDS.admin / 3600));
   }

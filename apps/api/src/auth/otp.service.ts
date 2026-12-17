@@ -58,7 +58,7 @@ export class OtpService {
         lastSentAt: now,
       },
     });
-    await this.email.sendOtp(to, code);
+    await this.send(scope, to, code);
     return { challengeId: id, expiresInSeconds: OTP_TTL_SECONDS, resendInSeconds: OTP_RESEND_COOLDOWN_SECONDS };
   }
 
@@ -85,7 +85,7 @@ export class OtpService {
       },
     });
     if (count !== 1) throw apiError(429, 'OTP_RESEND_COOLDOWN', 'A code was just sent', { retryAfterSeconds: OTP_RESEND_COOLDOWN_SECONDS });
-    await this.email.sendOtp(to, code);
+    await this.send(scope, to, code);
     return { challengeId: c.id, expiresInSeconds: OTP_TTL_SECONDS, resendInSeconds: OTP_RESEND_COOLDOWN_SECONDS };
   }
 
@@ -112,6 +112,10 @@ export class OtpService {
     });
     if (consumed.count !== 1) throw apiError(404, 'OTP_NOT_FOUND', 'This code is no longer valid.');
     return c.subjectId;
+  }
+
+  private send(scope: OtpScope, to: string, code: string) {
+    return scope.purpose === 'STEP_UP' ? this.email.sendStepUpCode(to, code) : this.email.sendOtp(to, code);
   }
 
   private async findOpen(challengeId: string, scope: OtpScope) {

@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from
 import { autoApproveSettingsSchema, riskDecisionSchema, riskQueueQuerySchema, riskRuleInputSchema, type AutoApproveSettings, type RiskDecision } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, PanelMerchant, RequireMerchantPermission, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, PanelMerchant, RequireMerchantPermission, RequirePermission, type AuthContext, RequireStepUp } from '../auth/guards.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { RiskReviewsService } from './risk-reviews.service.js';
@@ -23,6 +23,7 @@ export class RiskSettingsController {
   }
 
   @RequirePermission('risk', 'edit')
+  @RequireStepUp()
   @Put()
   update(@CurrentAuth() auth: AuthContext, @Body(new ZodPipe(autoApproveSettingsSchema)) body: AutoApproveSettings, @Meta() meta: RequestMeta) {
     return this.settings.update(body, actorFor(auth.user), meta);

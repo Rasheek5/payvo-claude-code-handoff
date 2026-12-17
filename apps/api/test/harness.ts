@@ -92,8 +92,11 @@ export class FakeWebsiteFetcher extends WebsiteFetcher {
   }
 }
 
-/** rateLimits: off by default so suites can sign in freely; rate-limit tests turn them on. */
-export async function startApp(opts: { rateLimits?: boolean } = {}) {
+/**
+ * Suites sign in once and jump the clock by days, so rate limits, idle timeouts and the step-up
+ * window are relaxed by default. `realLimits` runs the production values (security tests).
+ */
+export async function startApp(opts: { realLimits?: boolean } = {}) {
   const pg = await PGlite.create();
   for (const dir of readdirSync(MIGRATIONS).filter((d) => /^\d+_/.test(d)).sort()) {
     await pg.exec(readFileSync(join(MIGRATIONS, dir, 'migration.sql'), 'utf8'));
@@ -110,7 +113,9 @@ export async function startApp(opts: { rateLimits?: boolean } = {}) {
     COOKIE_SECURE: 'false',
     // Tests call the jobs' runOnce() directly instead of the background pollers.
     BACKGROUND_JOBS: 'false',
-    RATE_LIMIT_ENABLED: opts.rateLimits ? 'true' : 'false',
+    ...(opts.realLimits
+      ? {}
+      : { RATE_LIMIT_ENABLED: 'false', SESSION_IDLE_MINUTES_ADMIN: '5256000', SESSION_IDLE_MINUTES_MERCHANT: '5256000', STEP_UP_WINDOW_SECONDS: '315360000' }),
   });
   const email = new MemoryEmailTransport();
   const clock = new FakeClock();

@@ -47,7 +47,8 @@ export type ErrorCode =
   | 'LIMIT_REACHED'
   | 'LAST_OWNER'
   | 'ROLE_IN_USE'
-  | 'RATE_LIMITED';
+  | 'RATE_LIMITED'
+  | 'STEP_UP_REQUIRED';
 
 export function apiError(
   status: number,

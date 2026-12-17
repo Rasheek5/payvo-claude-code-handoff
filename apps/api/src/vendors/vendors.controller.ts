@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put } from '@nestj
 import { vendorCreateSchema, vendorCredentialCreateSchema, vendorFeesUpdateSchema, vendorUpdateSchema } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, RequirePermission, type AuthContext, RequireStepUp } from '../auth/guards.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { VendorCredentialsService } from './vendor-credentials.service.js';
@@ -56,6 +56,7 @@ export class VendorsController {
   }
 
   @RequirePermission('vendors', 'edit')
+  @RequireStepUp()
   @Post(':id/credentials')
   addCredential(
     @CurrentAuth() auth: AuthContext,

@@ -8,7 +8,7 @@ import {
 } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, PanelMerchant, RequireMerchantPermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, PanelMerchant, RequireMerchantPermission, type AuthContext, RequireStepUp } from '../auth/guards.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { MerchantRolesService } from './merchant-roles.service.js';
@@ -35,12 +35,14 @@ export class MerchantTeamController {
   }
 
   @RequireMerchantPermission('team', 'edit')
+  @RequireStepUp()
   @Post('invites')
   invite(@CurrentAuth() auth: AuthContext, @PanelMerchant() merchantId: string, @Body(new ZodPipe(merchantMemberInviteSchema)) body: MerchantMemberInvite, @Meta() meta: RequestMeta) {
     return this.team.invite(managerOf(auth, merchantId), body, meta);
   }
 
   @RequireMerchantPermission('team', 'edit')
+  @RequireStepUp()
   @Patch(':id')
   update(
     @CurrentAuth() auth: AuthContext,
@@ -79,12 +81,14 @@ export class MerchantRolesController {
   }
 
   @RequireMerchantPermission('team', 'edit')
+  @RequireStepUp()
   @Post()
   create(@CurrentAuth() auth: AuthContext, @PanelMerchant() merchantId: string, @Body(new ZodPipe(merchantRoleInputSchema)) body: RoleInput, @Meta() meta: RequestMeta) {
     return this.roles.create(actorFor(auth.user), merchantId, body, meta);
   }
 
   @RequireMerchantPermission('team', 'edit')
+  @RequireStepUp()
   @Patch(':id')
   update(
     @CurrentAuth() auth: AuthContext,
@@ -97,6 +101,7 @@ export class MerchantRolesController {
   }
 
   @RequireMerchantPermission('team', 'edit')
+  @RequireStepUp()
   @Delete(':id')
   @HttpCode(204)
   async remove(@CurrentAuth() auth: AuthContext, @PanelMerchant() merchantId: string, @Param('id') id: string, @Meta() meta: RequestMeta) {

@@ -50,6 +50,8 @@ enum SetupTokenType {
 enum OtpPurpose {
   LOGIN
   SETUP
+  /// A fresh code before a sensitive action while signed in.
+  STEP_UP
 }
 
 enum ApiKeyType {

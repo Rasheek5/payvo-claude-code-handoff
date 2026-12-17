@@ -19,7 +19,7 @@ export function AdminShell({ me, children }: { me: Me; children: ReactNode }) {
       base="Payvo"
       groups={groups}
       user={{ name, email: me.user.email, role: ADMIN_ROLE_LABELS[me.user.role], initials: initials(name) }}
-      signOutPath="/auth/admin/logout"
+      realm="admin"
     >
       {children}
     </PanelShell>

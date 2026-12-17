@@ -18,6 +18,23 @@ export const SETUP_TOKEN_TTL_SECONDS = {
 export const realmSchema = z.enum(['admin', 'merchant']);
 export type Realm = z.infer<typeof realmSchema>;
 
+// ---- Sessions and step-up (docs/SECURITY.md, S2) ----
+
+/** Header the panels send on automatic polling, so it doesn't keep an idle session alive. */
+export const BACKGROUND_REQUEST_HEADER = 'x-payvo-background';
+
+/** Step-up codes are verified and resent with otpVerifyBodySchema / otpResendBodySchema. */
+
+/** One signed-in browser, for "Your sessions". `id` is a hash: the cookie value is never shown. */
+export interface SessionInfo {
+  id: string;
+  createdAt: string;
+  lastSeenAt: string;
+  ip: string | null;
+  userAgent: string | null;
+  current: boolean;
+}
+
 /** admin: staff invite. merchant: a new merchant's owner. member: a teammate joining a merchant. */
 export const setupTokenTypeSchema = z.enum(['admin', 'merchant', 'member', 'reset']);
 export type SetupTokenType = z.infer<typeof setupTokenTypeSchema>;

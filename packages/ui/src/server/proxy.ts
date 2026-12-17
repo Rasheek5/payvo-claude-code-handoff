@@ -3,7 +3,8 @@
  * so one build can be deployed against any environment. Keeps session cookies first-party
  * and host-only on each app's domain.
  */
-const FORWARD_REQUEST = ['content-type', 'cookie', 'user-agent', 'accept', 'idempotency-key'];
+// x-payvo-background: automatic polling, which must not count as activity (idle timeout).
+const FORWARD_REQUEST = ['content-type', 'cookie', 'user-agent', 'accept', 'idempotency-key', 'x-payvo-background'];
 const FORWARD_RESPONSE = [
   'content-type',
   'retry-after',

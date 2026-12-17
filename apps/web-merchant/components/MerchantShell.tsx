@@ -14,7 +14,7 @@ export function MerchantShell({ me, children }: { me: Me; children: ReactNode })
   const name = me.user.fullName ?? me.user.email;
 
   return (
-    <PanelShell envLabel="Merchant" base={me.merchant.legalName} groups={groups} user={{ name, email: me.user.email, role: me.role.name, initials: initials(name) }} signOutPath="/auth/merchant/logout">
+    <PanelShell envLabel="Merchant" base={me.merchant.legalName} groups={groups} user={{ name, email: me.user.email, role: me.role.name, initials: initials(name) }} realm="merchant">
       {children}
     </PanelShell>
   );

@@ -10,7 +10,7 @@ import {
 } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, PanelMerchant, Public, RequireMerchantPermission, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, PanelMerchant, Public, RequireMerchantPermission, RequirePermission, type AuthContext, RequireStepUp } from '../auth/guards.js';
 import { apiError } from '../common/errors.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
@@ -40,6 +40,7 @@ export class SettlementsController {
 
   /** Full account number for the transfer: edit access only, audited. */
   @RequirePermission('settlements', 'edit')
+  @RequireStepUp()
   @Get(':id/bank-details')
   bankDetails(@CurrentAuth() auth: AuthContext, @Param('id') id: string, @Meta() meta: RequestMeta) {
     return this.settlements.bankDetails(id, actorFor(auth.user), meta);
@@ -47,6 +48,7 @@ export class SettlementsController {
 
   /** Sends the payout through a payout provider (Finance's choice; the currency default is only preselected). */
   @RequirePermission('settlements', 'edit')
+  @RequireStepUp()
   @Post(':id/send')
   @HttpCode(200)
   send(@CurrentAuth() auth: AuthContext, @Param('id') id: string, @Body(new ZodPipe(sendSettlementSchema)) body: { providerId: string }, @Meta() meta: RequestMeta) {
@@ -54,6 +56,7 @@ export class SettlementsController {
   }
 
   @RequirePermission('settlements', 'edit')
+  @RequireStepUp()
   @Post(':id/mark-paid')
   @HttpCode(200)
   markPaid(@CurrentAuth() auth: AuthContext, @Param('id') id: string, @Body(new ZodPipe(markSettlementPaidSchema)) body: MarkSettlementPaid, @Meta() meta: RequestMeta) {

@@ -1,30 +1,33 @@
 'use client';
 import { useState } from 'react';
+import type { Realm } from '@payvo/schemas';
 import { api } from '../auth/api';
 import { Menu } from '../components/Menu';
 import type { PanelUser } from './nav';
+import { SessionsDialog } from './SessionsDialog';
 
 export function UserMenu({
   user,
-  signOutPath,
+  realm,
   placement,
   avatarTrigger,
 }: {
   user: PanelUser;
-  /** API route that ends the session, e.g. /auth/admin/logout. */
-  signOutPath: string;
+  realm: Realm;
   placement: 'up' | 'down';
   avatarTrigger?: boolean;
 }) {
   const [signingOut, setSigningOut] = useState(false);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
 
   async function signOut() {
     setSigningOut(true);
-    await api('POST', signOutPath);
+    await api('POST', `/auth/${realm}/logout`);
     window.location.assign('/login');
   }
 
   return (
+    <>
     <Menu
       placement={placement}
       header={
@@ -45,11 +48,26 @@ export function UserMenu({
         )
       }
     >
-      {() => (
-        <button type="button" role="menuitem" className="menu-item danger" disabled={signingOut} onClick={() => void signOut()}>
-          {signingOut ? 'Signing out…' : 'Sign out'}
-        </button>
+      {(close) => (
+        <>
+          <button
+            type="button"
+            role="menuitem"
+            className="menu-item"
+            onClick={() => {
+              close();
+              setSessionsOpen(true);
+            }}
+          >
+            Your sessions
+          </button>
+          <button type="button" role="menuitem" className="menu-item danger" disabled={signingOut} onClick={() => void signOut()}>
+            {signingOut ? 'Signing out…' : 'Sign out'}
+          </button>
+        </>
       )}
     </Menu>
+    {sessionsOpen && <SessionsDialog realm={realm} onClose={() => setSessionsOpen(false)} />}
+    </>
   );
 }

@@ -1,9 +1,10 @@
 'use client';
 import { usePathname } from 'next/navigation';
+import type { Realm } from '@payvo/schemas';
 import { activeNavItem, type PanelNavGroup, type PanelUser } from './nav';
 import { UserMenu } from './UserMenu';
 
-export function Topbar({ groups, base, user, signOutPath }: { groups: PanelNavGroup[]; base: string; user: PanelUser; signOutPath: string }) {
+export function Topbar({ groups, base, user, realm }: { groups: PanelNavGroup[]; base: string; user: PanelUser; realm: Realm }) {
   const item = activeNavItem(groups, usePathname());
   return (
     <header className="topbar">
@@ -24,7 +25,7 @@ export function Topbar({ groups, base, user, signOutPath }: { groups: PanelNavGr
         <button type="button" className="t-btn" disabled title="Notifications are coming soon" aria-label="Notifications (coming soon)">
           🔔
         </button>
-        <UserMenu user={user} signOutPath={signOutPath} placement="down" avatarTrigger />
+        <UserMenu user={user} realm={realm} placement="down" avatarTrigger />
       </div>
     </header>
   );

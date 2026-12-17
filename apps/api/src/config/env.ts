@@ -30,6 +30,11 @@ export const envSchema = z
     /** Server secret used to HMAC OTP codes. At least 32 chars; rotate = invalidates live OTPs only. */
     APP_SECRET: z.string().min(32, 'APP_SECRET must be at least 32 characters'),
     SESSION_TTL_HOURS: z.coerce.number().positive().default(12),
+    /** Signed out after this long without activity (background polling doesn't count). */
+    SESSION_IDLE_MINUTES_ADMIN: z.coerce.number().int().positive().default(30),
+    SESSION_IDLE_MINUTES_MERCHANT: z.coerce.number().int().positive().default(120),
+    /** A step-up code (or signing in) covers sensitive actions for this long. */
+    STEP_UP_WINDOW_SECONDS: z.coerce.number().int().positive().default(600),
     /** Public base URL of this API (vendor webhook URLs are built from it). */
     API_PUBLIC_URL: z.url().default('http://localhost:4000'),
     /** Run background jobs (webhook delivery, vendor health checks) in this process. */
@@ -71,6 +76,12 @@ export const envSchema = z
   })
   .refine((e) => e.NODE_ENV !== 'production' || e.COOKIE_SECURE, {
     message: 'COOKIE_SECURE must be true in production',
+  })
+  .refine((e) => e.NODE_ENV !== 'production' || (e.SESSION_IDLE_MINUTES_ADMIN <= 60 && e.SESSION_IDLE_MINUTES_MERCHANT <= 240), {
+    message: 'Production idle timeouts: at most 60 minutes (admin) and 240 (merchant)',
+  })
+  .refine((e) => e.NODE_ENV !== 'production' || e.STEP_UP_WINDOW_SECONDS <= 900, {
+    message: 'STEP_UP_WINDOW_SECONDS must be at most 900 in production',
   })
   .refine((e) => e.NODE_ENV !== 'production' || e.RATE_LIMIT_ENABLED, {
     message: 'RATE_LIMIT_ENABLED must be true in production',

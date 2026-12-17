@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } fr
 import { deliveryQuerySchema, webhookEndpointCreateSchema, webhookEndpointUpdateSchema, type DeliveryQuery } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, PanelMerchant, RequireMerchantPermission, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, PanelMerchant, RequireMerchantPermission, RequirePermission, type AuthContext, RequireStepUp } from '../auth/guards.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { WebhookDeliveriesService } from './webhook-deliveries.service.js';
@@ -22,6 +22,7 @@ export class WebhooksController {
   }
 
   @RequirePermission('webhooks', 'edit')
+  @RequireStepUp()
   @Post('merchants/:merchantId/webhook-endpoints')
   create(
     @CurrentAuth() auth: AuthContext,
@@ -33,6 +34,7 @@ export class WebhooksController {
   }
 
   @RequirePermission('webhooks', 'edit')
+  @RequireStepUp()
   @Patch('merchants/:merchantId/webhook-endpoints/:id')
   update(
     @CurrentAuth() auth: AuthContext,
@@ -79,6 +81,7 @@ export class MerchantWebhooksController {
   }
 
   @RequireMerchantPermission('webhooks', 'edit')
+  @RequireStepUp()
   @Post('endpoints')
   create(
     @CurrentAuth() auth: AuthContext,
@@ -90,6 +93,7 @@ export class MerchantWebhooksController {
   }
 
   @RequireMerchantPermission('webhooks', 'edit')
+  @RequireStepUp()
   @Patch('endpoints/:id')
   update(
     @CurrentAuth() auth: AuthContext,

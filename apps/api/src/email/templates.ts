@@ -42,6 +42,20 @@ export function otpEmail(code: string, minutes: number): Rendered {
   };
 }
 
+/** Step-up: the code confirms an action, so the email says so (and that it isn't a sign-in). */
+export function stepUpEmail(code: string, minutes: number): Rendered {
+  return {
+    subject: `${code} is your Payvo confirmation code`,
+    text: `Use ${code} to confirm a sensitive action in Payvo, such as a payout, a bank detail change or a new API key. It expires in ${minutes} minutes. If you didn't just try to do this, change your password and tell your administrator.`,
+    html: layout(
+      'Confirm it’s you',
+      `<p style="font-size:14px;color:#374151">Enter this code to confirm a sensitive action, such as a payout, a bank detail change or a new API key. It expires in ${minutes} minutes.</p>
+<p style="font-family:'JetBrains Mono',monospace;font-size:28px;letter-spacing:6px;font-weight:600;margin:16px 0">${esc(code)}</p>
+<p style="font-size:13px;color:#6B7280">If you didn’t just try to do this, change your password and tell your administrator.</p>`,
+    ),
+  };
+}
+
 export function adminInviteEmail(link: string, hours: number): Rendered {
   return {
     subject: 'You have been invited to the Payvo admin panel',

@@ -50,8 +50,8 @@ first-party and host-only per app.
 | Immutable audit log (DB trigger); vendor fee immutability (DB trigger) | ✅ |
 | Rate limits (Redis, fixed window, 429 + Retry-After, subjects hashed): every IP 1200/min; login 10 per account and 50 per IP per 15 min; OTP 30 per IP per 15 min; reset emails 5 per inbox and 20 per IP an hour; setup links 30 per link per 15 min; public pages 120 per IP per min; uploads 60 per IP per 15 min; merchant API 1200 per key per min. Signed vendor webhooks and health exempt. `RATE_LIMIT_ENABLED` must be true in production | ✅ |
 | API security headers on every response: nosniff, X-Frame-Options, `default-src 'none'` CSP, `no-store` unless a route sets caching, HSTS over HTTPS | ✅ |
-| Step-up OTP for sensitive actions: reveal bank details, live API keys, approve bank or director changes, send payouts, role changes | 🔨 S2 |
-| Admin idle timeout and absolute session lifetime; "Your sessions" with sign-out everywhere | 🔨 S2 |
+| Step-up: a fresh email code (valid 10 min; signing in counts) before 25 sensitive actions — revealing settlement bank details, sending or marking payouts paid, refunds by staff, creating or rotating API keys, vendor and payout-provider credentials, approving profile changes, merchant bank/director change requests, team invites and role changes, merchant roles, webhook endpoints, auto-approve limits. The panels prompt for the code and retry the action; `@RequireStepUp()` on the route | ✅ |
+| Idle timeout (admin 30 min, merchant 2 h; automatic polling doesn't count) on top of the 12 h absolute lifetime; production refuses longer. "Your sessions" in the account menu: device, IP, last active; sign out one or all others (audited) | ✅ |
 | Security event alerts: failed-login bursts, permission-denied bursts, new live keys, payout account changes | 🔨 S3 |
 | Logs never contain PII, tokens, keys or bank numbers (redaction at the logger) | 🔨 S3 |
 | Merchant API key scopes and optional IP allowlist | 🔨 S5 |
@@ -110,7 +110,7 @@ first-party and host-only per app.
 ## Phases
 
 - **S1 ✅:** frontend security headers with nonce CSP; API security headers; rate limiting; unspoofable client IP.
-- **S2:** step-up OTP for sensitive actions; admin idle timeout; session management.
+- **S2 ✅:** step-up codes for sensitive actions; idle timeouts; "Your sessions".
 - **S3:** encrypt customer PII with blind indexes; log redaction; security event alerts.
 - **S4:** CI security pipeline and PR; hardened Dockerfiles.
 - **S5:** KMS envelope keys and rotation; API key scopes and IP allowlist; retention and erasure; runbooks.

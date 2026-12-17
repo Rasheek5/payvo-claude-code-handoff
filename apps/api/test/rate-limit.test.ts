@@ -7,7 +7,7 @@ let t: TestApp;
 const PW = 'Correct-Horse9!';
 
 beforeAll(async () => {
-  t = await startApp({ rateLimits: true });
+  t = await startApp({ realLimits: true });
   await t.createActiveAdmin('root@payvo.io', 'SUPER_ADMIN');
 });
 afterAll(() => t?.close());

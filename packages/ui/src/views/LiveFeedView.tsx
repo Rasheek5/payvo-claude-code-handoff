@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BACKGROUND_REQUEST_HEADER,
   COUNTRY_FLAGS,
   COUNTRY_NAMES,
   formatMoney,
@@ -79,7 +80,9 @@ export function LiveFeedView({
   // TanStack Query stops polling while the tab is hidden or the feed is paused.
   const poll = useQuery<LiveFeed, ApiRequestError>({
     queryKey: apiKey(audience, 'live', mode, filter, country),
-    queryFn: ({ signal }) => request<LiveFeed>('GET', `/api${query({ after: newest.current, limit: '100' })}`, { signal }).then(unwrap),
+    // Marked background: polling must not keep an idle session alive (docs/SECURITY.md).
+    queryFn: ({ signal }) =>
+      request<LiveFeed>('GET', `/api${query({ after: newest.current, limit: '100' })}`, { signal, headers: { [BACKGROUND_REQUEST_HEADER]: '1' } }).then(unwrap),
     enabled: !paused,
     refetchInterval: paused ? false : POLL_MS,
     refetchIntervalInBackground: false,

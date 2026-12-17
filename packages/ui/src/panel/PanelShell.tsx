@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import type { Realm } from '@payvo/schemas';
+import { StepUpProvider } from '../auth/StepUpProvider';
 import type { PanelNavGroup, PanelUser } from './nav';
 import { SidebarNav } from './SidebarNav';
 import { Topbar } from './Topbar';
@@ -13,7 +15,7 @@ export function PanelShell({
   base,
   groups,
   user,
-  signOutPath,
+  realm,
   children,
 }: {
   /** Pill next to the logo: "Admin" or "Merchant". */
@@ -22,7 +24,7 @@ export function PanelShell({
   base: string;
   groups: PanelNavGroup[];
   user: PanelUser;
-  signOutPath: string;
+  realm: Realm;
   children: ReactNode;
 }) {
   return (
@@ -46,12 +48,17 @@ export function PanelShell({
             <div className="user-nm">{user.name}</div>
             <div className="user-rl">{user.role}</div>
           </div>
-          <UserMenu user={user} signOutPath={signOutPath} placement="up" />
+          <UserMenu user={user} realm={realm} placement="up" />
         </div>
       </aside>
       <div className="main">
-        <Topbar groups={groups} base={base} user={user} signOutPath={signOutPath} />
-        <main className="content">{children}</main>
+        <Topbar groups={groups} base={base} user={user} realm={realm} />
+        <main className="content">
+          {/* Sensitive actions ask for a fresh email code here, then go through (docs/SECURITY.md). */}
+          <StepUpProvider realm={realm} email={user.email}>
+            {children}
+          </StepUpProvider>
+        </main>
       </div>
     </div>
   );

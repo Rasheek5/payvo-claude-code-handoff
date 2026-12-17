@@ -9,7 +9,7 @@ import {
 } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, PanelMerchant, RequireMerchantPermission, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, PanelMerchant, RequireMerchantPermission, RequirePermission, type AuthContext, RequireStepUp } from '../auth/guards.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { MerchantAccountsService } from './merchant-accounts.service.js';
@@ -81,6 +81,7 @@ export class MerchantsController {
   }
 
   @RequirePermission('apiKeys', 'edit')
+  @RequireStepUp()
   @Post(':id/api-keys')
   createKey(
     @CurrentAuth() auth: AuthContext,
@@ -119,6 +120,7 @@ export class MerchantApiKeysController {
   }
 
   @RequireMerchantPermission('apiKeys', 'edit')
+  @RequireStepUp()
   @Post()
   create(
     @CurrentAuth() auth: AuthContext,

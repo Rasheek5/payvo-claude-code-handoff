@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/com
 import { apiKeyCreateSchema, apiKeyQuerySchema, type ApiKeyType } from '@payvo/schemas';
 import type { z } from 'zod';
 import { actorFor } from '../auth/auth.service.js';
-import { CurrentAuth, RequirePermission, type AuthContext } from '../auth/guards.js';
+import { CurrentAuth, RequirePermission, type AuthContext, RequireStepUp } from '../auth/guards.js';
 import { Meta, type RequestMeta } from '../common/request-meta.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { ApiKeysService } from './api-keys.service.js';
@@ -18,6 +18,7 @@ export class ApiKeysController {
   }
 
   @RequirePermission('apiKeys', 'edit')
+  @RequireStepUp()
   @Post()
   create(
     @CurrentAuth() auth: AuthContext,
@@ -35,6 +36,7 @@ export class ApiKeysController {
   }
 
   @RequirePermission('apiKeys', 'edit')
+  @RequireStepUp()
   @Post(':id/rotate')
   @HttpCode(200)
   rotate(@CurrentAuth() auth: AuthContext, @Param('id') id: string, @Meta() meta: RequestMeta) {

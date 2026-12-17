@@ -8,7 +8,8 @@ import {
   type UseQueryOptions,
 } from '@tanstack/react-query';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { request, unwrap, type ApiRequestError } from './http';
+import { api } from '../auth/api';
+import { unwrap, type ApiRequestError } from './http';
 
 /**
  * Client-side server state: TanStack Query over the typed client (data/http.ts).
@@ -49,7 +50,8 @@ export function QueryProvider({ children }: { children: ReactNode }) {
   );
 }
 
-const get = <T,>(path: string, signal: AbortSignal) => request<T>('GET', `/api${path}`, { signal }).then(unwrap);
+/** Through api(): a GET that needs a step-up (e.g. a reveal) prompts for the code, then loads. */
+const get = <T,>(path: string, signal: AbortSignal) => api<T>('GET', path, undefined, { signal }).then(unwrap);
 
 type QueryOptions<T> = Omit<UseQueryOptions<T, ApiRequestError>, 'queryKey' | 'queryFn'>;
 
