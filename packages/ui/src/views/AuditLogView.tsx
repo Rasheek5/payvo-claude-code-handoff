@@ -18,6 +18,8 @@ const CATEGORIES: Record<Audience, { value: string | null; label: string }[]> = 
     { value: 'admin.', label: 'Team' },
     { value: 'merchant.', label: 'Merchants' },
     { value: 'api_key.', label: 'API keys' },
+    { value: 'privacy.', label: 'Customer data' },
+    { value: 'sandbox.', label: 'Dev Sandbox' },
   ],
   merchant: [
     { value: null, label: 'All' },
@@ -30,6 +32,8 @@ const CATEGORIES: Record<Audience, { value: string | null; label: string }[]> = 
     { value: 'mandate.', label: 'Mandates' },
     { value: 'settlement.', label: 'Settlements' },
     { value: 'invoice.', label: 'Billing' },
+    { value: 'privacy.', label: 'Customer data' },
+    { value: 'sandbox.', label: 'Dev Sandbox' },
   ],
 };
 

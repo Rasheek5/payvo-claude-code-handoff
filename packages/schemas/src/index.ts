@@ -24,3 +24,4 @@ export * from './insights.js';
 export * from './profile.js';
 export * from './sandbox.js';
 export * from './privacy.js';
+export * from './settings.js';

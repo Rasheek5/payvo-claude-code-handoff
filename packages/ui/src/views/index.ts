@@ -11,6 +11,7 @@ export * from './ProfileFacts';
 export * from './RefundsView';
 export * from './ReportsView';
 export * from './RiskRulesView';
+export * from './SandboxCards';
 export * from './SecretModal';
 export * from './SelectNav';
 export * from './SettlementsView';

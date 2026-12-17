@@ -36,6 +36,7 @@ import { AdapterRegistry } from '../vendors/adapters/adapter-registry.js';
 import { VendorSecrets } from '../vendors/vendor-secrets.service.js';
 import { OutboxService } from '../webhooks/outbox.service.js';
 import { checkoutUrl, toCheckoutSessionView } from './checkout-views.js';
+import { PlatformSettings } from '../settings/platform-settings.service.js';
 
 type CreateInput = z.output<typeof createCheckoutSessionSchema>;
 
@@ -61,6 +62,7 @@ const SIMULATED_FAILURES: Record<NonNullable<SimulateOutcome['failureCode']>, st
 @Injectable()
 export class CheckoutService {
   constructor(
+    private readonly platform: PlatformSettings,
     private readonly prisma: PrismaService,
     private readonly payments: PaymentsService,
     private readonly transitions: PaymentTransitions,
@@ -81,6 +83,7 @@ export class CheckoutService {
    * internal: set when Payvo collects one of its own invoices (never from the merchant API).
    */
   async create(caller: PaymentOwner, input: CreateInput, idempotencyKey: string, invoiceId?: string): Promise<{ session: CheckoutSessionView; replayed: boolean }> {
+    await this.platform.assertProcessing(); // Admin → Settings → Maintenance mode
     const requestHash = this.crypto.sha256(canonicalJson(input));
     const key = idempotencyKeyOf(caller, idempotencyKey);
     const replay = (s: CheckoutSession) => {

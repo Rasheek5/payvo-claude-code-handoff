@@ -25,6 +25,7 @@ import { RiskEngine } from '../risk/risk-engine.js';
 import { PaymentProcessor } from './payment-processor.js';
 import { PaymentTransitions } from './payment-transitions.js';
 import { ADMIN_INCLUDE, toAdminPaymentDetail, toAdminPaymentView, toPaymentView } from './payment-views.js';
+import { PlatformSettings } from '../settings/platform-settings.service.js';
 
 type CreateInput = z.output<typeof createPaymentSchema>;
 type Candidates = RouteResolution['candidates'];
@@ -42,6 +43,7 @@ export interface CreateResult {
 @Injectable()
 export class PaymentsService {
   constructor(
+    private readonly platform: PlatformSettings,
     private readonly prisma: PrismaService,
     private readonly routing: RoutingService,
     private readonly processor: PaymentProcessor,
@@ -65,6 +67,7 @@ export class PaymentsService {
    * its session id and a per-attempt key).
    */
   async start(owner: PaymentOwner, input: CreateInput, idempotencyKey: string, checkoutSessionId?: string): Promise<CreateResult> {
+    await this.platform.assertProcessing(); // Admin → Settings → Maintenance mode
     const requestHash = this.crypto.sha256(canonicalJson(input));
     const existing = await this.findByKey(owner, idempotencyKey);
     if (existing) return this.replay(existing, requestHash);

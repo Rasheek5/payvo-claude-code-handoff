@@ -69,6 +69,19 @@ export function securityAlertEmail(title: string, lines: string[], auditLink: st
   };
 }
 
+/** Operational notifications (Admin → Settings → Notifications): high-value payments, vendor health. */
+export function opsNotificationEmail(title: string, lines: string[], link: string): Rendered {
+  return {
+    subject: `[Payvo] ${title}`,
+    text: `${title}\n\n${lines.join('\n')}\n\nOpen in Payvo Admin: ${link}`,
+    html: layout(
+      title,
+      `${lines.map((l) => `<p style="font-size:14px;color:#374151;margin:4px 0">${esc(l)}</p>`).join('')}
+<p style="font-size:14px;margin-top:16px"><a href="${esc(link)}">Open in Payvo Admin</a></p>`,
+    ),
+  };
+}
+
 export function adminInviteEmail(link: string, hours: number): Rendered {
   return {
     subject: 'You have been invited to the Payvo admin panel',

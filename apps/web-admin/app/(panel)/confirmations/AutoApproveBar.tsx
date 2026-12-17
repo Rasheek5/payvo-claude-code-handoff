@@ -1,9 +1,9 @@
 'use client';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { formatMoney, type AutoApproveSettings, type Currency } from '@payvo/schemas';
-import { Alert, Button, Modal, TextField, Toast, Toggle, parseAmount, toInput, useToast } from '@payvo/ui';
+import { Button, Toast, Toggle, useToast } from '@payvo/ui';
 import { useApiAction } from '@payvo/ui/views';
-import { BILLING_CURRENCIES } from '@/lib/billing-format';
+import { CurrencyAmountsModal } from '@/components/CurrencyAmountsModal';
 
 const ENDPOINT = '/admin/risk-settings/auto-approve';
 
@@ -37,10 +37,18 @@ export function AutoApproveBar({ settings, editable }: { settings: AutoApproveSe
         </Button>
       )}
       {editing && (
-        <LimitsModal
-          settings={settings}
+        <CurrencyAmountsModal
+          title="Auto-approve limits"
+          subtitle="Per currency: a held payment below its limit goes through. Leave a currency blank to always review it."
+          fieldLabel="limit"
+          blank="No limit"
+          saveLabel="Save limits"
+          initial={settings.limits}
           onClose={() => setEditing(false)}
-          onSaved={() => {
+          onSave={async (limits) => {
+            // Saving limits turns auto-approve on; clearing every limit turns it off.
+            const res = await run('PUT', ENDPOINT, { enabled: Object.keys(limits).length > 0, limits });
+            if (!res.ok) return res.error.message;
             setEditing(false);
             showToast('Auto-approve limits saved');
           }}
@@ -48,55 +56,5 @@ export function AutoApproveBar({ settings, editable }: { settings: AutoApproveSe
       )}
       <Toast message={toast} />
     </div>
-  );
-}
-
-function LimitsModal({ settings, onClose, onSaved }: { settings: AutoApproveSettings; onClose: () => void; onSaved: () => void }) {
-  const run = useApiAction();
-  const [text, setText] = useState(() => Object.fromEntries(BILLING_CURRENCIES.map((c) => [c, toInput(settings.limits[c], c)])) as Record<Currency, string>);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    const limits: Partial<Record<Currency, number>> = {};
-    for (const c of BILLING_CURRENCIES) {
-      const minor = parseAmount(text[c], c);
-      if (minor === null) continue;
-      if (!(minor > 0)) return setError(`Enter a valid ${c} amount, or leave it blank`);
-      limits[c] = minor;
-    }
-    setBusy(true);
-    // Saving limits turns auto-approve on; clearing every limit turns it off.
-    const res = await run('PUT', ENDPOINT, { enabled: Object.keys(limits).length > 0, limits });
-    setBusy(false);
-    if (res.ok) onSaved();
-    else setError(res.error.message);
-  }
-
-  return (
-    <Modal
-      title="Auto-approve limits"
-      subtitle="Per currency: a held payment below its limit goes through. Leave a currency blank to always review it."
-      onClose={onClose}
-      dismissible={!busy}
-    >
-      <form className="modal-body" onSubmit={save} noValidate>
-        {error && <Alert tone="err">{error}</Alert>}
-        <div className="field-row">
-          {BILLING_CURRENCIES.map((c) => (
-            <TextField key={c} label={`${c} limit`} inputMode="decimal" placeholder="No limit" value={text[c]} onChange={(e) => setText({ ...text, [c]: e.target.value })} />
-          ))}
-        </div>
-        <div className="modal-foot">
-          <Button variant="default" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={busy}>
-            Save limits
-          </Button>
-        </div>
-      </form>
-    </Modal>
   );
 }

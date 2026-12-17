@@ -35,6 +35,7 @@ import { AdapterRegistry } from '../vendors/adapters/adapter-registry.js';
 import { VendorSecrets } from '../vendors/vendor-secrets.service.js';
 import { OutboxService } from '../webhooks/outbox.service.js';
 import { MANDATE_INCLUDE, mandateUrl, toAdminMandateView, toMandateView, toPublicMandateView, type MandateCharges, type MandateRow } from './mandate-views.js';
+import { PlatformSettings } from '../settings/platform-settings.service.js';
 
 type CreateInput = z.output<typeof createMandateSchema>;
 type Owner = AccountScope;
@@ -70,6 +71,7 @@ export class MandatesService {
   private readonly logger = new Logger(MandatesService.name);
 
   constructor(
+    private readonly platform: PlatformSettings,
     private readonly prisma: PrismaService,
     private readonly routing: RoutingService,
     private readonly adapters: AdapterRegistry,
@@ -85,6 +87,7 @@ export class MandatesService {
 
   /** POST /v1/mandates. Idempotent per (account, mode, Idempotency-Key). */
   async create(caller: Owner, input: CreateInput, idempotencyKey: string): Promise<{ mandate: MandateView; replayed: boolean }> {
+    await this.platform.assertProcessing(); // Admin → Settings → Maintenance mode
     const requestHash = this.crypto.sha256(canonicalJson(input));
     const existing = await this.findByKey(caller, idempotencyKey);
     if (existing) return { mandate: this.replay(existing, requestHash), replayed: true };
@@ -208,6 +211,7 @@ export class MandatesService {
 
   /** The customer picked their bank: returns where to go next (the bank, or the test buttons). */
   async authorise(id: string, bank: string): Promise<AuthoriseMandateResult> {
+    await this.platform.assertProcessing(); // Admin → Settings → Maintenance mode
     const m = await this.expireIfDue(await this.find(id));
     if (m.status !== 'pending') throw apiError(409, 'INVALID_STATE', `This mandate is already ${m.status}`);
     if (!MANDATE_BANKS[m.method as MandateMethod].some((b) => b.id === bank)) {

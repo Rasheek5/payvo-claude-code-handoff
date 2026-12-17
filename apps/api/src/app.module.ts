@@ -8,6 +8,7 @@ import { CoreModule } from './core/core.module.js';
 import { SecurityModule } from './security/security.module.js';
 import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { HealthController } from './health.controller.js';
+import { SettingsModule } from './settings/settings.module.js';
 import { PrivacyModule } from './privacy/privacy.module.js';
 import { InsightsModule } from './insights/insights.module.js';
 import { MandatesModule } from './mandates/mandates.module.js';
@@ -32,6 +33,7 @@ import { WebhooksModule } from './webhooks/webhooks.module.js';
     // Before AuthModule: its guard runs first, so floods are refused before any session lookup.
     RateLimitModule,
     SecurityModule,
+    SettingsModule,
     AuthModule,
     TeamModule,
     MerchantsModule,

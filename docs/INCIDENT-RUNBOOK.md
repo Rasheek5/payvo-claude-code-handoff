@@ -8,6 +8,12 @@ same secrets) unless stated otherwise. See docs/SECURITY.md for the controls the
 down every action with its time as you go: notification deadlines (section 9) run from when Payvo
 became aware.
 
+**If money could be moving wrongly** (a vendor misbehaving, a payment bug, an attack in progress):
+**Settings → Maintenance mode** pauses new payments, checkouts, mandates and refunds for every
+merchant at once (a fresh email code is asked for; it raises a security alert). Payments already
+under way still complete; payouts are not affected. Add a short message: merchants' API clients and
+customers on the checkout see it.
+
 ## 1. Signs and where to look
 
 | Sign | Where |

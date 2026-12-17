@@ -21,7 +21,10 @@ import { OutboxService } from '../webhooks/outbox.service.js';
 const TEST = 'test' as const;
 const latest = { orderBy: { createdAt: 'desc' as const } };
 
-/** Merchant panel → Dev Sandbox: test checkouts and test webhook events. Test mode only. */
+/**
+ * Dev Sandbox: test checkouts and test webhook events, for the merchant panel and for staff
+ * acting for a merchant. Test mode only.
+ */
 @Injectable()
 export class SandboxService {
   constructor(
@@ -31,14 +34,22 @@ export class SandboxService {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
-  /** The same path as the merchant API with a test key, so routing and risk rules all apply. */
-  async createCheckout(merchantId: string, input: SandboxCheckoutInput): Promise<SandboxCheckout> {
+  /**
+   * The same path as the merchant API with a test key, so routing and risk rules all apply.
+   * `returnTo`: the sandbox page the checkout's success and cancel links come back to.
+   */
+  async createCheckout(merchantId: string, input: SandboxCheckoutInput, returnTo = `${this.env.MERCHANT_APP_URL}/sandbox`): Promise<SandboxCheckout> {
     const [account, merchant] = await Promise.all([
       this.prisma.merchantAccount.findFirst({ where: { id: input.accountId, merchantId }, select: { id: true } }),
-      this.prisma.merchant.findUniqueOrThrow({ where: { id: merchantId }, select: { country: true } }),
+      this.prisma.merchant.findUnique({ where: { id: merchantId }, select: { country: true } }),
     ]);
     if (!account) throw notFound('Account');
-    const back = `${this.env.MERCHANT_APP_URL}/sandbox`;
+    if (!merchant) throw notFound('Merchant');
+    const back = new URL(returnTo);
+    const to = (outcome: string) => {
+      back.searchParams.set('checkout', outcome);
+      return back.toString();
+    };
     const body = {
       amount: input.amount,
       currency: input.currency,
@@ -46,8 +57,8 @@ export class SandboxService {
       reference: input.reference,
       ...(input.description ? { description: input.description } : {}),
       ...(input.customerEmail ? { customerEmail: input.customerEmail } : {}),
-      successUrl: `${back}?checkout=success`,
-      cancelUrl: `${back}?checkout=canceled`,
+      successUrl: to('success'),
+      cancelUrl: to('canceled'),
     };
     const { session } = await this.checkout.create({ merchantId, accountId: account.id, mode: TEST }, createCheckoutSessionSchema.parse(body), `sandbox-${randomUUID()}`);
     return { session, request: { method: 'POST', url: `${this.env.API_PUBLIC_URL}/v1/checkout/sessions`, body } };

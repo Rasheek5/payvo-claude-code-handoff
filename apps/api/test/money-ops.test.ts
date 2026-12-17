@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OnboardingData } from '../src/onboarding/onboarding-data.js';
 import { PrivacyService } from '../src/privacy/privacy.service.js';
+import { OpsNotifier } from '../src/settings/ops-notifier.js';
 import { SecretBox } from '../src/secrets/secret-box.service.js';
 import { SettlementPayouts } from '../src/settlements/settlement-payouts.js';
 import { bankContext } from '../src/settlements/settlement-views.js';
@@ -424,6 +425,30 @@ describe('dev sandbox', () => {
     // Delivered to that endpoint even though it doesn't subscribe to the event, and to no other.
     expect(await t.prisma.webhookDelivery.findMany({ where: { eventId: sent.body.eventId }, select: { endpointId: true } })).toEqual([{ endpointId: test.id }]);
   });
+
+  it('lets staff run the same tools for a merchant, audited in the merchant log', async () => {
+    const accountId = (await t.prisma.merchantAccount.findFirstOrThrow({ where: { merchantId } })).id;
+    const base = `/admin/sandbox/merchants/${merchantId}`;
+    const res = await t.req('POST', `${base}/checkout-sessions`, { accountId, amount: 1_250, currency: 'SGD', reference: 'staff-1' }, root);
+    expect(res.status).toBe(201);
+    expect(res.body.session).toMatchObject({ mode: 'test', amount: 1_250 });
+    // It returns to the admin sandbox, on the same merchant.
+    expect(res.body.request.body.successUrl).toMatch(new RegExp(`/sandbox\\?merchant=${merchantId}&checkout=success$`));
+
+    const endpoint = await t.prisma.webhookEndpoint.findFirstOrThrow({ where: { merchantId, mode: 'test' } });
+    const sent = await t.req('POST', `${base}/webhooks`, { endpointId: endpoint.id, type: 'checkout.session.completed' }, root);
+    expect(sent.status).toBe(201);
+
+    const entries = await t.prisma.auditLog.findMany({ where: { merchantId, action: { startsWith: 'sandbox.' } }, orderBy: { id: 'asc' } });
+    expect(entries.map((e) => [e.action, e.actorType])).toEqual([
+      ['sandbox.test_checkout_created', 'ADMIN'],
+      ['sandbox.test_webhook_sent', 'ADMIN'],
+    ]);
+    // Another merchant's account can't be used, and roles without the sandbox can't use it.
+    const other = await t.prisma.merchantAccount.findFirstOrThrow({ where: { merchantId: { not: merchantId } } });
+    expect((await t.req('POST', `${base}/checkout-sessions`, { accountId: other.id, amount: 100, currency: 'SGD', reference: 'x' }, root)).status).toBe(404);
+    expect((await t.req('POST', `${base}/checkout-sessions`, { accountId, amount: 100, currency: 'SGD', reference: 'x' }, support)).status).toBe(403);
+  });
 });
 
 describe('payout providers', () => {
@@ -632,3 +657,76 @@ describe('customer data rights and retention (docs/SECURITY.md, S5)', () => {
     expect(await privacy.applyRetention()).toEqual({ payments: 0, checkoutSessions: 0, mandates: 0, webhookEvents: 0 });
   });
 });
+
+describe('admin settings: maintenance mode and notifications', () => {
+  const setMaintenance = (body: object, who = root) => t.req('PUT', '/admin/settings/maintenance', body, who);
+
+  it('pauses new payments, checkouts and refunds while on; staff see the status', async () => {
+    const paid = await paidPayment(3_000);
+    expect((await setMaintenance({ enabled: true, message: 'Back at 02:00 SGT' }, finance)).status).toBe(403);
+    const on = await setMaintenance({ enabled: true, message: 'Back at 02:00 SGT' });
+    expect(on.body).toMatchObject({ enabled: true, message: 'Back at 02:00 SGT', since: expect.any(String) });
+    expect((await t.req('GET', '/admin/settings/status', undefined, support)).body.enabled).toBe(true);
+
+    const refused = await api('POST', '/v1/checkout/sessions', { amount: 100, currency: 'SGD', country: 'SG', reference: 'm-1', successUrl: 'https://s.example/ok', cancelUrl: 'https://s.example/no' }, 'maint-1');
+    expect(refused).toMatchObject({ status: 503, body: { code: 'MAINTENANCE', message: 'Back at 02:00 SGT' } });
+    expect((await api('POST', '/v1/refunds', { paymentId: paid, amount: 100, reason: 'requested_by_customer' }, 'maint-r')).status).toBe(503);
+    // Reading still works.
+    expect((await api('GET', `/v1/payments/${paid}`)).status).toBe(200);
+
+    const alert = await t.prisma.auditLog.findFirst({ where: { action: 'security.maintenance_enabled' } });
+    expect(alert).not.toBeNull();
+    expect(await t.prisma.auditLog.count({ where: { action: 'settings.maintenance_on' } })).toBe(1);
+
+    const off = await setMaintenance({ enabled: false, message: null });
+    expect(off.body).toEqual({ enabled: false, message: null, since: null });
+    expect(await t.prisma.auditLog.count({ where: { action: 'settings.maintenance_off' } })).toBe(1);
+    expect((await api('POST', '/v1/checkout/sessions', { amount: 100, currency: 'SGD', country: 'SG', reference: 'm-2', successUrl: 'https://s.example/ok', cancelUrl: 'https://s.example/no' }, 'maint-2')).status).toBe(201);
+  });
+
+  it('emails high-value live payments per currency, once, and never replays history', async () => {
+    const notifier = t.app.get(OpsNotifier);
+    const save = (body: object) => t.req('PUT', '/admin/settings/notifications', body, root);
+    expect((await save({ recipients: ['ops@payvo.io', 'not-an-email'], highValue: { enabled: true, thresholds: {} }, vendorDowntime: { enabled: true } })).status).toBe(400);
+    const saved = await save({ recipients: ['ops@payvo.io'], highValue: { enabled: true, thresholds: { SGD: 100_000 } }, vendorDowntime: { enabled: true } });
+    expect(saved.status).toBe(200);
+    expect((await t.req('GET', '/admin/settings', undefined, root)).body.notifications).toMatchObject({ recipients: ['ops@payvo.io'], highValue: { thresholds: { SGD: 100_000 } } });
+
+    await notifier.scanHighValue(); // first run: starts from now
+    const live = async (amount: number) => {
+      const id = await paidPayment(amount);
+      await t.prisma.$executeRaw`UPDATE "Payment" SET "mode" = 'live' WHERE "id" = ${id}`;
+      return id;
+    };
+    t.clock.advance(1);
+    const small = await live(4_000);
+    const big = await live(150_000); // below the earlier 5,000 SGD review rule, so it succeeds
+    const before = t.email.sent.length;
+    await notifier.scanHighValue();
+    const mails = t.email.sent.slice(before).filter((m) => m.template === 'ops-notification');
+    expect(mails).toHaveLength(1);
+    expect(mails[0]).toMatchObject({ to: 'ops@payvo.io', subject: expect.stringContaining('High-value payment') });
+    expect(mails[0]!.text).toContain(big);
+    expect(mails[0]!.text).not.toContain(small);
+    await notifier.scanHighValue();
+    expect(t.email.sent.length).toBe(before + 1);
+  });
+
+  it('emails when a vendor starts failing health checks and when it recovers', async () => {
+    const notifier = t.app.get(OpsNotifier);
+    const cred = await t.prisma.vendorCredential.findFirstOrThrow({ where: { vendorId: simId, revokedAt: null } });
+    const check = async (ok: boolean) => {
+      t.clock.advance(60);
+      await t.prisma.vendorHealthCheck.create({ data: { vendorId: simId, credentialId: cred.id, ok, httpStatus: ok ? 200 : 503, checkedAt: t.clock.now() } });
+      const before = t.email.sent.length;
+      await notifier.vendorChecked(cred.id);
+      return t.email.sent.slice(before).map((m) => m.subject);
+    };
+    await check(true);
+    expect(await check(true)).toEqual([]);
+    expect(await check(false)).toEqual(['[Payvo] Test Processor is failing health checks']);
+    expect(await check(false)).toEqual([]);
+    expect(await check(true)).toEqual(['[Payvo] Test Processor is healthy again']);
+  });
+});
+

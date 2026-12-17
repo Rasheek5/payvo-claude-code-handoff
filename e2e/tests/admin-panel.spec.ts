@@ -5,7 +5,7 @@ test.describe.configure({ mode: 'serial' });
 
 const row = (page: Page, text: string) => page.getByRole('row').filter({ hasText: text });
 
-test('shell: grouped navigation, breadcrumb, and coming-soon sections', async ({ page }) => {
+test('shell: grouped navigation, breadcrumb, and not-found page', async ({ page }) => {
   await adminSignIn(page);
   const nav = page.getByRole('navigation');
   for (const group of ['Overview', 'Management', 'Infrastructure', 'System']) {
@@ -19,7 +19,8 @@ test('shell: grouped navigation, breadcrumb, and coming-soon sections', async ({
 
   await nav.getByRole('link', { name: 'Dev Sandbox' }).click();
   await expect(page).toHaveURL(`${ADMIN}/sandbox`);
-  await expect(page.getByText('build phase 9')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dev Sandbox' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Merchant' }).or(page.getByText('No merchants yet'))).toBeVisible();
 
   await page.goto(`${ADMIN}/no-such-page`);
   await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();

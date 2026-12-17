@@ -31,6 +31,7 @@ import { AdapterRegistry } from '../vendors/adapters/adapter-registry.js';
 import { VendorSecrets } from '../vendors/vendor-secrets.service.js';
 import { RefundTransitions } from './refund-transitions.js';
 import { ADMIN_REFUND_INCLUDE, toAdminRefundView, toRefundView, type AdminRefundRow } from './refund-views.js';
+import { PlatformSettings } from '../settings/platform-settings.service.js';
 
 type CreateInput = z.output<typeof createRefundSchema>;
 type AdminInput = z.output<typeof adminRefundSchema>;
@@ -62,6 +63,7 @@ export class RefundsService {
   private readonly logger = new Logger(RefundsService.name);
 
   constructor(
+    private readonly platform: PlatformSettings,
     private readonly prisma: PrismaService,
     private readonly adapters: AdapterRegistry,
     private readonly secrets: VendorSecrets,
@@ -76,6 +78,7 @@ export class RefundsService {
 
   /** POST /v1/refunds. Idempotent per (account, mode, Idempotency-Key), like payments. */
   async create(caller: MerchantCaller, input: CreateInput, idempotencyKey: string): Promise<{ refund: RefundView; replayed: boolean }> {
+    await this.platform.assertProcessing(); // Admin → Settings → Maintenance mode
     const requestHash = this.crypto.sha256(canonicalJson(input));
     const existing = await this.findByKey(caller, idempotencyKey);
     if (existing) return { refund: this.replay(existing, requestHash), replayed: true };
@@ -115,6 +118,7 @@ export class RefundsService {
 
   /** Admin → payment → Refund. Same rules as the API; audited. */
   async createForAdmin(paymentId: string, input: AdminInput, actor: Actor, meta: RequestMeta): Promise<AdminRefundView> {
+    await this.platform.assertProcessing(); // Admin → Settings → Maintenance mode
     const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { merchantId: true, accountId: true, mode: true } });
     if (!payment) throw notFound('Payment');
     const refund = await this.reserve(paymentId, input, { ...payment, adminId: actor.id ?? undefined }, {}, async (tx, r) =>

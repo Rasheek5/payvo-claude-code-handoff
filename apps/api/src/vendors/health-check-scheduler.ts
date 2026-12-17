@@ -3,6 +3,7 @@ import { Clock } from '../common/clock.js';
 import { Poller } from '../common/poller.js';
 import { ENV, type Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { OpsNotifier } from '../settings/ops-notifier.js';
 import { VendorCredentialsService } from './vendor-credentials.service.js';
 
 /** How often the scheduler looks for credentials that are due. */
@@ -24,6 +25,7 @@ export class HealthCheckScheduler implements OnApplicationBootstrap, OnApplicati
   constructor(
     private readonly prisma: PrismaService,
     private readonly credentials: VendorCredentialsService,
+    private readonly notifier: OpsNotifier,
     private readonly clock: Clock,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -50,6 +52,7 @@ export class HealthCheckScheduler implements OnApplicationBootstrap, OnApplicati
     for (const c of due) {
       try {
         await this.credentials.check(c.vendorId, c.id);
+        await this.notifier.vendorChecked(c.id);
       } catch (e) {
         // A credential revoked mid-run, for instance. The others still get checked.
         this.logger.warn(`Health check skipped for credential ${c.id}: ${(e as Error).message}`);

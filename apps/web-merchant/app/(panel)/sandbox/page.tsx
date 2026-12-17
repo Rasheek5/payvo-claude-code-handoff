@@ -2,10 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { COUNTRY_CURRENCY, SANDBOX_TIPS, type Country, type MerchantAccountOption, type WebhookEndpointView } from '@payvo/schemas';
 import { Alert, Card, PageHeader } from '@payvo/ui';
+import { TestCheckoutCard, TestWebhookCard } from '@payvo/ui/views';
 import { NoAccess } from '@/components/States';
 import { canEdit, canView, panelGet, requirePanelSession } from '@/lib/session';
-import { TestCheckoutCard } from './TestCheckoutCard';
-import { TestWebhookCard } from './TestWebhookCard';
 
 export const metadata: Metadata = { title: 'Dev Sandbox' };
 
@@ -33,8 +32,8 @@ export default async function SandboxPage({ searchParams }: { searchParams: Sear
       {checkout === 'canceled' && <Alert tone="info">The customer cancelled the test checkout and returned to your cancel URL.</Alert>}
       {editable ? (
         <>
-          <TestCheckoutCard accounts={accounts} currency={currency} />
-          <TestWebhookCard endpoints={endpoints.filter((e) => e.mode === 'test')} />
+          <TestCheckoutCard endpoint="/merchant/sandbox" accounts={accounts} currency={currency} />
+          <TestWebhookCard endpoint="/merchant/sandbox" endpoints={endpoints.filter((e) => e.mode === 'test')} webhooksHref="/webhooks" />
         </>
       ) : (
         <Alert tone="info">Ask your account Owner for Dev Sandbox edit access to create test checkouts and send test events.</Alert>

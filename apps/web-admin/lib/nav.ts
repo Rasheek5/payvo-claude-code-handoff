@@ -43,7 +43,7 @@ export const NAV: NavGroup[] = [
       { module: 'methods', href: '/methods', icon: '◈' },
       { module: 'risk', href: '/risk', icon: '⚑' },
       { module: 'reports', href: '/reports', icon: '▤' },
-      { module: 'sandbox', href: '/sandbox', icon: '⌘', comingInPhase: 9 },
+      { module: 'sandbox', href: '/sandbox', icon: '⌘' },
     ],
   },
   {

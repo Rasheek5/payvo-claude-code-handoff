@@ -32,6 +32,10 @@ export class EmailService {
     return this.deliver(to, 'security-alert', t.securityAlertEmail(title, lines, auditLink));
   }
 
+  sendOpsNotification(to: string, title: string, lines: string[], link: string) {
+    return this.deliver(to, 'ops-notification', t.opsNotificationEmail(title, lines, link));
+  }
+
   sendStepUpCode(to: string, code: string) {
     return this.deliver(to, 'step-up', t.stepUpEmail(code, OTP_TTL_SECONDS / 60));
   }

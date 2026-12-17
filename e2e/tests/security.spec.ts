@@ -57,3 +57,24 @@ test('settings: look up a customer’s data by email', async ({ page }) => {
   await expect(card.getByRole('button', { name: 'Erase customer data' })).toHaveCount(0);
 });
 
+test('settings: maintenance mode pauses processing, with a banner on every page', async ({ page }) => {
+  await adminSignIn(page);
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('switch', { name: 'Maintenance mode' }).click();
+  const modal = page.getByRole('dialog', { name: 'Pause payment processing?' });
+  await modal.getByLabel('Message for merchants (optional)').fill('Back by 02:00 SGT');
+  await modal.getByRole('button', { name: 'Pause processing' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Maintenance mode on' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Maintenance mode' })).toHaveAttribute('aria-checked', 'true');
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page.getByText('Maintenance mode is on: payment processing is paused')).toBeVisible();
+
+  // Always turn it back off: later tests take payments.
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('switch', { name: 'Maintenance mode' }).click();
+  await page.getByRole('dialog', { name: 'Resume payment processing?' }).getByRole('button', { name: 'Turn off maintenance mode' }).click();
+  await expect(page.getByRole('switch', { name: 'Maintenance mode' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByText('Maintenance mode is on: payment processing is paused')).toHaveCount(0);
+});
+
