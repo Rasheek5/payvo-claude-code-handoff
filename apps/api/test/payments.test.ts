@@ -149,8 +149,10 @@ describe('POST /v1/payments', () => {
     expect(r.raw.headers['idempotent-replayed']).toBe('false');
     expect(r.body).toMatchObject({ object: 'payment', mode: 'test', amount: 10_000, status: 'pending', processor: 'stripe', metadata: { orderId: '42' } });
     expect(r.body.id).toMatch(/^pay_/);
-    // Vendor cost and secrets never reach the merchant.
-    expect(JSON.stringify(r.body)).not.toMatch(/vendorFee|pi_happy_secret|Stripe A/);
+    // Vendor costs, credentials and names never reach the merchant. The PaymentIntent's client
+    // secret does, only as the customer's next step: it is made for the payer's browser.
+    expect(JSON.stringify(r.body)).not.toMatch(/vendorFee|sk_test_|Stripe A/);
+    expect(r.body.nextAction).toEqual({ type: 'stripe_card', publishableKey: 'pk_test_1', clientSecret: 'pi_happy_secret_abc' });
 
     const [req] = t.vendorHttp.requests;
     expect(req).toMatchObject({ method: 'POST', url: 'https://api.stripe.com/v1/payment_intents' });
@@ -246,6 +248,69 @@ describe('POST /v1/payments', () => {
     // Suspending approval switches live keys off immediately.
     await t.prisma.merchant.update({ where: { id: otherMerchantId }, data: { status: 'REJECTED' } });
     expect((await t.req('GET', '/v1/payments', undefined, undefined, { authorization: `Bearer ${other}` })).status).toBe(401);
+  });
+});
+
+describe('next action: the customer\'s step for a merchant-built payment page', () => {
+  let simKey: string;
+  const myCards = { amount: 4_590, currency: 'MYR', country: 'MY', method: 'cards', reference: 'kl-1' };
+  const myFpx = { ...myCards, method: 'fpx', bank: 'maybank', returnUrl: 'https://shop.example/orders/kl-1' };
+  const payMy = (body: object) => pay(body, simKey);
+
+  beforeAll(async () => {
+    // Malaysia through Payvo's test processor, for a merchant of its own.
+    const sim = (await t.req('POST', '/admin/vendors', { name: 'Test MY', slug: 'test-my', adapter: 'simulator', countries: ['MY'], methods: ['cards', 'fpx'] }, root)).body.id as string;
+    await t.req('POST', `/admin/vendors/${sim}/credentials`, { label: 'Test', type: 'test', keyId: 'sim_1', secret: 'sim_secret_1' }, root);
+    await t.req('PUT', `/admin/vendors/${sim}/fees`, { fees: ['cards', 'fpx'].map((method) => ({ method, percent: '1.5', fixed: '0', currency: 'MYR' })) }, root);
+    await t.req('PATCH', `/admin/vendors/${sim}`, { status: 'ACTIVE' }, root);
+    for (const method of ['cards', 'fpx']) {
+      await t.req('POST', '/admin/routing/rules', { country: 'MY', method, currency: 'MYR', primaryVendorId: sim, fallbackVendorId: null }, root);
+      await t.req('PUT', '/admin/payment-methods', { country: 'MY', method, enabled: true }, root);
+    }
+    const my = (await t.prisma.merchant.create({ data: { legalName: 'Kopi KL', country: 'MY', status: 'IN_PROGRESS', accounts: defaultAccountData() } })).id;
+    simKey = (await t.req('POST', `/admin/merchants/${my}/api-keys`, { label: 'Server', mode: 'test' }, root)).body.secret;
+  });
+
+  it('returns the step on create and retrieve, but not in lists, and none once the payment is final', async () => {
+    const created = await pay(sgCards);
+    const got = await t.req('GET', `/v1/payments/${created.body.id}`, undefined, undefined, { authorization: `Bearer ${testKey}` });
+    expect(got.body.nextAction).toEqual(created.body.nextAction);
+    expect(got.body.nextAction).toMatchObject({ type: 'stripe_card' });
+    const list = await t.req('GET', '/v1/payments?limit=1', undefined, undefined, { authorization: `Bearer ${testKey}` });
+    expect(list.body.data[0]).not.toHaveProperty('nextAction');
+
+    const sim = await payMy(myCards);
+    expect(sim.body).toMatchObject({ status: 'pending', nextAction: { type: 'simulator' } });
+    const done = await t.req('POST', `/v1/payments/${sim.body.id}/simulate`, { outcome: 'succeed' }, undefined, { authorization: `Bearer ${simKey}` });
+    expect(done).toMatchObject({ status: 200, body: { status: 'succeeded' } });
+    const after = await t.req('GET', `/v1/payments/${sim.body.id}`, undefined, undefined, { authorization: `Bearer ${simKey}` });
+    expect(after.body).toMatchObject({ status: 'succeeded', nextAction: null });
+  });
+
+  it('simulates declines in test mode only, once, and only for the caller\'s own payments', async () => {
+    const sim = await payMy(myCards);
+    const simulate = (id: string, body: object, key = simKey) => t.req('POST', `/v1/payments/${id}/simulate`, body, undefined, { authorization: `Bearer ${key}` });
+    expect((await simulate(sim.body.id, { outcome: 'fail', failureCode: 'insufficient_funds' })).body).toMatchObject({
+      status: 'failed',
+      failure: { code: 'insufficient_funds' },
+    });
+    expect((await simulate(sim.body.id, { outcome: 'succeed' })).body.code).toBe('INVALID_STATE');
+    expect((await simulate((await payMy(myCards)).body.id, { outcome: 'succeed' }, testKey)).status).toBe(404);
+    expect((await simulate((await pay(sgCards)).body.id, { outcome: 'succeed' }, testKey)).body.code).toBe('INVALID_STATE'); // Stripe, not the test processor
+    expect((await simulate(sim.body.id, { outcome: 'maybe' })).status).toBe(400);
+  });
+
+  it('needs the bank and a return URL for bank payments, and keeps the bank for the next step', async () => {
+    const { bank: _bank, ...noBank } = myFpx;
+    const { returnUrl: _url, ...noReturn } = myFpx;
+    expect((await payMy(noBank)).body.issues).toEqual([expect.objectContaining({ path: 'bank' })]);
+    expect((await payMy({ ...myFpx, bank: 'hdfc' })).body.issues).toEqual([expect.objectContaining({ path: 'bank' })]);
+    expect((await payMy(noReturn)).body.issues).toEqual([expect.objectContaining({ path: 'returnUrl' })]);
+    expect((await payMy({ ...myCards, bank: 'maybank' })).body.issues).toEqual([expect.objectContaining({ path: 'bank' })]);
+
+    const r = await payMy(myFpx);
+    expect(r).toMatchObject({ status: 201, body: { method: 'fpx', nextAction: { type: 'simulator' } } });
+    expect((await t.prisma.payment.findUniqueOrThrow({ where: { id: r.body.id } })).bank).toBe('maybank');
   });
 });
 

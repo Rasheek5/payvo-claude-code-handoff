@@ -158,6 +158,12 @@ export interface StartCheckoutPaymentResult {
 
 /** Test processor outcomes. `requires_action` is not an outcome: 3-D Secure is simulated in the page. */
 export const simulateOutcomeSchema = z
-  .object({ outcome: z.enum(['succeed', 'fail']), failureCode: z.enum(['card_declined', 'insufficient_funds', 'upi_declined', 'bank_declined']).optional() })
+  .object({
+    outcome: z.enum(['succeed', 'fail']).describe('What the customer did: paid (`succeed`) or not (`fail`).'),
+    failureCode: z
+      .enum(['card_declined', 'insufficient_funds', 'upi_declined', 'bank_declined'])
+      .optional()
+      .describe('For `fail`: the decline to simulate. Default `card_declined`.'),
+  })
   .strict();
 export type SimulateOutcome = z.infer<typeof simulateOutcomeSchema>;

@@ -447,6 +447,8 @@ model Payment {
   /// Keyed HMAC of the normalised email (blind index): match customers without the plaintext.
   customerEmailHash      String?
   returnUrl              String?
+  /// Payvo bank id (CHECKOUT_BANKS) for fpx / netbanking: the vendor needs it for the customer's next step.
+  bank                   String?
   metadata               Json              @default("{}")
   idempotencyKey         String
   requestHash            String

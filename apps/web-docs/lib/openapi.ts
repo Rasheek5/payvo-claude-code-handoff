@@ -20,7 +20,16 @@ const NULL_SHAPES: Record<string, Schema> = {
     required: ['code', 'message'],
   },
   methods: { type: ['array', 'null'], items: { type: 'string' } },
+  nextAction: {
+    type: ['object', 'null'],
+    properties: { type: { enum: ['stripe_card', 'razorpay', 'qr', 'redirect', 'simulator'] } },
+    required: ['type'],
+    additionalProperties: true,
+  },
 };
+
+/** Fields some responses leave out (a payment's `nextAction` is on create and retrieve only). */
+const OPTIONAL_FIELDS = new Set(['nextAction']);
 
 /** JSON Schema of a response object, from its typed example plus the reference's field notes. */
 function schemaOf(value: unknown, key = '', notes: Record<string, string> = {}): Schema {
@@ -34,7 +43,7 @@ function schemaOf(value: unknown, key = '', notes: Record<string, string> = {}):
     return {
       type: 'object',
       properties: Object.fromEntries(entries.map(([k, v]) => [k, schemaOf(v, k, notes)])),
-      required: entries.map(([k]) => k),
+      required: entries.map(([k]) => k).filter((k) => !OPTIONAL_FIELDS.has(k)),
       ...description,
     };
   }

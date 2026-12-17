@@ -162,6 +162,7 @@ export class StripeAdapter implements VendorAdapter {
     else {
       const bank = req.bank ? FPX_BANK[req.bank] : undefined;
       if (!bank) return { ok: false, error: 'Choose a supported bank', rejected: false };
+      if (!req.returnUrl) return { ok: false, error: 'FPX needs a return URL', rejected: true };
       fields = { 'payment_method_data[type]': 'fpx', 'payment_method_data[fpx][bank]': bank, return_url: req.returnUrl };
     }
     const confirmed = await callJson(() =>

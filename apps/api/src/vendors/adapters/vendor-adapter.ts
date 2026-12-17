@@ -150,8 +150,8 @@ export interface CheckoutActionRequest {
   method: CheckoutMethod;
   /** Payvo bank id (CHECKOUT_BANKS) for redirect methods. */
   bank: string | null;
-  /** Where a redirect method sends the customer back to. */
-  returnUrl: string;
+  /** Where a redirect method sends the customer back to. Null when the caller gave none. */
+  returnUrl: string | null;
 }
 
 /** `rejected`: the vendor refused this payment (fail it); otherwise the error is temporary. */

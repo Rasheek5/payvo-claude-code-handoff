@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { emailSchema } from './auth.js';
+import { CHECKOUT_BANKS, type CheckoutAction } from './checkout.js';
 import { countrySchema, type Country, metadataSchema } from './common.js';
 import { currencySchema, type Currency } from './money.js';
 import { isMethodInCountry, paymentMethodSchema, type PaymentMethod } from './payment-methods.js';
@@ -43,6 +44,9 @@ export const MANDATE_METHODS = ['egiro', 'nach'] as const satisfies readonly Pay
 export type MandateMethod = (typeof MANDATE_METHODS)[number];
 export const isMandateMethod = (m: PaymentMethod): m is MandateMethod => (MANDATE_METHODS as readonly string[]).includes(m);
 
+const bankOptions = (m: PaymentMethod): readonly { id: string }[] => (m in CHECKOUT_BANKS ? CHECKOUT_BANKS[m as keyof typeof CHECKOUT_BANKS] : []);
+const bankRequired = (m: PaymentMethod) => bankOptions(m).length > 0;
+
 /** POST /v1/payments. `amount` is in minor units (e.g. 1050 = SGD 10.50). */
 export const createPaymentSchema = z
   .object({
@@ -55,6 +59,11 @@ export const createPaymentSchema = z
     customerEmail: emailSchema.optional().describe("The customer's email. Stored encrypted."),
     returnUrl: z.url({ protocol: /^https?$/ }).max(2000).optional().describe('Where to send the customer after a redirect method (e.g. a bank page).'),
     metadata: metadataSchema.optional(),
+    bank: z
+      .string()
+      .max(40)
+      .optional()
+      .describe("The customer's bank, for `fpx` and `netbanking` (required for those, not allowed for others). One of Payvo's bank ids, e.g. `maybank`, `hdfc`."),
     /** Charge an active eGIRO / NACH mandate (method must be the mandate's). */
     mandateId: z.string().max(64).optional().describe('Charge an active eGIRO or NACH mandate. Required for those methods, not allowed for others.'),
   })
@@ -63,6 +72,14 @@ export const createPaymentSchema = z
   .refine((p) => isMandateMethod(p.method) === (p.mandateId !== undefined), {
     message: 'eGIRO and NACH payments need a mandateId; other methods take none',
     path: ['mandateId'],
+  })
+  .refine((p) => (p.bank === undefined ? !bankRequired(p.method) : bankOptions(p.method).some((b) => b.id === p.bank)), {
+    message: 'fpx and netbanking payments need a supported bank; other methods take none',
+    path: ['bank'],
+  })
+  .refine((p) => !bankRequired(p.method) || p.returnUrl !== undefined, {
+    message: 'Bank payments need a returnUrl: the bank sends the customer back there',
+    path: ['returnUrl'],
   });
 export type CreatePayment = z.input<typeof createPaymentSchema>;
 
@@ -105,6 +122,19 @@ export interface PaymentView {
   amountRefunded: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * What the customer must do to complete a payment, for merchants building their own payment page.
+ * The same steps hosted checkout takes: card fields (Stripe), Razorpay Checkout, a QR to show, a
+ * bank to send the customer to, or (test mode) a simulated outcome.
+ */
+export type PaymentNextAction = CheckoutAction;
+
+/** POST /v1/payments and GET /v1/payments/:id. */
+export interface PaymentWithAction extends PaymentView {
+  /** Set while the payment waits for the customer (`pending`) and they must act; null otherwise. */
+  nextAction: PaymentNextAction | null;
 }
 
 export interface PaymentList {

@@ -6,7 +6,9 @@ import {
   createPaymentSchema,
   idempotencyKeySchema,
   paymentListQuerySchema,
+  simulateOutcomeSchema,
   type AdminPaymentQuery,
+  type SimulateOutcome,
   type PaymentListQuery,
 } from '@payvo/schemas';
 import type { z } from 'zod';
@@ -46,7 +48,14 @@ export class PublicPaymentsController {
 
   @Get(':id')
   get(@Caller() caller: MerchantCaller, @Param('id') id: string) {
-    return this.payments.get(caller, id);
+    return this.payments.retrieve(caller, id);
+  }
+
+  /** Test mode: the customer's outcome at Payvo's test processor (nextAction `simulator`). */
+  @Post(':id/simulate')
+  @HttpCode(200)
+  simulate(@Caller() caller: MerchantCaller, @Param('id') id: string, @Body(new ZodPipe(simulateOutcomeSchema)) body: SimulateOutcome) {
+    return this.payments.simulate(caller, id, body);
   }
 }
 

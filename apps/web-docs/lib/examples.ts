@@ -3,6 +3,7 @@ import type {
   MandateView,
   PaymentList,
   PaymentView,
+  PaymentWithAction,
   RefundView,
   SettlementEventData,
   WebhookEventPayload,
@@ -62,11 +63,21 @@ export const examplePayment = {
   amountRefunded: 0,
   createdAt: CREATED,
   updatedAt: CREATED,
-} as const satisfies PaymentView;
+  nextAction: { type: 'qr', imageUrl: 'https://qr.stripe.com/test_YWNjdF8xUHZ5', data: '00020101021226490009SG.PAYNOW010120213202612180001' },
+} as const satisfies PaymentWithAction;
 
-export const exampleSucceededPayment = { ...examplePayment, status: 'succeeded', updatedAt: '2026-12-18T03:15:41.000Z' } as const satisfies PaymentView;
+export const exampleSucceededPayment = {
+  ...examplePayment,
+  status: 'succeeded',
+  updatedAt: '2026-12-18T03:15:41.000Z',
+  nextAction: null,
+} as const satisfies PaymentWithAction;
 
-export const examplePaymentList = { object: 'list', data: [exampleSucceededPayment], hasMore: false } as const satisfies PaymentList;
+/** A payment as lists and simulate return it: without `nextAction`. */
+const { nextAction: _, ...listedPayment } = exampleSucceededPayment;
+export const exampleListedPayment = listedPayment satisfies PaymentView;
+
+export const examplePaymentList = { object: 'list', data: [exampleListedPayment], hasMore: false } as const satisfies PaymentList;
 
 export const exampleRefund = {
   id: 'rf_3NcV8bQ1zK6mT0pW',
@@ -129,7 +140,7 @@ export const exampleSettlement = {
 
 /** The `data` each event carries. */
 export const EVENT_DATA = {
-  payment: exampleSucceededPayment,
+  payment: exampleListedPayment,
   checkout: { ...exampleCheckoutSession, status: 'complete', paymentId: examplePayment.id, completedAt: '2026-12-18T03:15:41.000Z' },
   refund: { ...exampleRefund, status: 'succeeded' },
   mandate: { ...exampleMandate, status: 'active', activatedAt: '2026-12-18T03:20:12.000Z' },

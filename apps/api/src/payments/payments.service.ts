@@ -8,6 +8,8 @@ import type {
   PaymentList,
   PaymentListQuery,
   PaymentView,
+  PaymentWithAction,
+  SimulateOutcome,
   createPaymentSchema,
 } from '@payvo/schemas';
 import type { z } from 'zod';
@@ -22,6 +24,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { RoutingService } from '../routing/routing.service.js';
 import type { MerchantCaller } from '../merchants/merchant-api-keys.service.js';
 import { RiskEngine } from '../risk/risk-engine.js';
+import { PaymentActions } from './payment-actions.js';
 import { PaymentProcessor } from './payment-processor.js';
 import { PaymentTransitions } from './payment-transitions.js';
 import { ADMIN_INCLUDE, toAdminPaymentDetail, toAdminPaymentView, toPaymentView } from './payment-views.js';
@@ -34,8 +37,8 @@ const PUBLIC_INCLUDE = { vendor: { select: { adapter: true } } } as const;
 /** Whose payment it is: the account and mode of the key (or checkout session, or mandate). */
 export type PaymentOwner = AccountScope;
 
-export interface CreateResult {
-  payment: PaymentView;
+export interface CreateResult<View = PaymentView> {
+  payment: View;
   /** True when this Idempotency-Key was seen before and the stored payment is returned. */
   replayed: boolean;
 }
@@ -47,6 +50,7 @@ export class PaymentsService {
     private readonly prisma: PrismaService,
     private readonly routing: RoutingService,
     private readonly processor: PaymentProcessor,
+    private readonly actions: PaymentActions,
     private readonly transitions: PaymentTransitions,
     private readonly risk: RiskEngine,
     private readonly crypto: CryptoService,
@@ -57,8 +61,22 @@ export class PaymentsService {
    * POST /v1/payments. Idempotent per (merchant, mode, Idempotency-Key): a repeat with the same
    * body returns the stored payment without contacting a vendor again; a different body is a 422.
    */
-  create(caller: MerchantCaller, input: CreateInput, idempotencyKey: string): Promise<CreateResult> {
-    return this.start(caller, input, idempotencyKey);
+  async create(caller: MerchantCaller, input: CreateInput, idempotencyKey: string): Promise<CreateResult<PaymentWithAction>> {
+    const { payment, replayed } = await this.start(caller, input, idempotencyKey);
+    return { payment: await this.withNextAction(caller, payment), replayed };
+  }
+
+  /** GET /v1/payments/:id: the payment and, while it waits for the customer, their next step. */
+  async retrieve(caller: MerchantCaller, id: string): Promise<PaymentWithAction> {
+    return this.withNextAction(caller, await this.get(caller, id));
+  }
+
+  /** POST /v1/payments/:id/simulate (test mode): what the customer did at the test processor. */
+  async simulate(caller: MerchantCaller, id: string, body: SimulateOutcome): Promise<PaymentView> {
+    const payment = await this.prisma.payment.findFirst({ where: { id, ...ownedBy(caller), checkoutSessionId: null } });
+    if (!payment) throw notFound('Payment');
+    await this.actions.simulate(payment, body);
+    return this.get(caller, id);
   }
 
   /**
@@ -105,6 +123,7 @@ export class PaymentsService {
           mandateId: mandate?.id ?? null,
           ...risk,
           returnUrl: input.returnUrl ?? null,
+          bank: input.bank ?? null,
           metadata: input.metadata ?? {},
           idempotencyKey,
           requestHash,
@@ -186,6 +205,20 @@ export class PaymentsService {
     if (!p) throw notFound('Payment');
     const vendors = await this.prisma.vendor.findMany({ where: { id: { in: p.attempts.map((a) => a.vendorId) } }, select: { id: true, name: true } });
     return toAdminPaymentDetail(p, p.attempts, new Map(vendors.map((v) => [v.id, v.name])));
+  }
+
+  /**
+   * Adds the customer's next step to an API payment that is waiting for them. Hosted checkout's
+   * payments are completed on the checkout page, and mandate charges need no customer, so neither
+   * has one. A vendor that can't be reached leaves it null: retrieving the payment again retries.
+   */
+  private async withNextAction(caller: PaymentOwner, view: PaymentView): Promise<PaymentWithAction> {
+    if (view.status !== 'pending' || view.checkoutSessionId || view.mandateId) return { ...view, nextAction: null };
+    const payment = await this.prisma.payment.findUniqueOrThrow({ where: { id: view.id } });
+    const step = await this.actions.next(payment, payment.returnUrl);
+    if (step.kind === 'action') return { ...view, nextAction: step.action };
+    // `none` may mean the vendor just refused it (now failed): return the current state.
+    return { ...(step.kind === 'none' ? await this.get(caller, view.id) : view), nextAction: null };
   }
 
   private async candidates(owner: PaymentOwner, p: Pick<CreateInput, 'country' | 'method' | 'currency'> | Payment): Promise<Candidates> {

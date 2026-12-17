@@ -7,6 +7,7 @@ import { RoutingModule } from '../routing/routing.module.js';
 import { VendorsModule } from '../vendors/vendors.module.js';
 import { WebhooksModule } from '../webhooks/webhooks.module.js';
 import { MerchantKeyGuard } from './merchant-key.guard.js';
+import { PaymentActions } from './payment-actions.js';
 import { PaymentProcessor } from './payment-processor.js';
 import { PaymentTransitions } from './payment-transitions.js';
 import { AdminPaymentsController, PublicPaymentsController, VendorWebhooksController } from './payments.controller.js';
@@ -18,7 +19,7 @@ import { VendorWebhooksService } from './vendor-webhooks.service.js';
   controllers: [PublicPaymentsController, AdminPaymentsController, VendorWebhooksController],
   // Provided here because payments need them and their own modules need payments: payment
   // transitions settle invoices, vendor webhooks finish refunds, new payments meet risk rules.
-  providers: [PaymentsService, PaymentProcessor, PaymentTransitions, VendorWebhooksService, MerchantKeyGuard, InvoiceSettlement, RefundTransitions, RiskEngine],
-  exports: [PaymentsService, PaymentTransitions, MerchantKeyGuard, InvoiceSettlement, RefundTransitions],
+  providers: [PaymentsService, PaymentActions, PaymentProcessor, PaymentTransitions, VendorWebhooksService, MerchantKeyGuard, InvoiceSettlement, RefundTransitions, RiskEngine],
+  exports: [PaymentsService, PaymentActions, PaymentTransitions, MerchantKeyGuard, InvoiceSettlement, RefundTransitions],
 })
 export class PaymentsModule {}

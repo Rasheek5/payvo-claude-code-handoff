@@ -6,7 +6,6 @@ import {
   CHECKOUT_SESSION_ID_PATTERN,
   COUNTRY_METHODS,
   isBankMethod,
-  type CheckoutAction,
   type CheckoutMethod,
   type CheckoutSdkResult,
   type CheckoutSessionView,
@@ -17,7 +16,6 @@ import {
   type SimulateOutcome,
   type StartCheckoutPayment,
   type StartCheckoutPaymentResult,
-  type VendorAdapterId,
   type createCheckoutSessionSchema,
 } from '@payvo/schemas';
 import type { z } from 'zod';
@@ -28,15 +26,11 @@ import { apiError, notFound } from '../common/errors.js';
 import { publicId } from '../common/ids.js';
 import { ENV, type Env } from '../config/env.js';
 import { CryptoService } from '../crypto/crypto.service.js';
-import { clientSecretContext } from '../payments/payment-processor.js';
-import { PaymentTransitions } from '../payments/payment-transitions.js';
+import { PaymentActions } from '../payments/payment-actions.js';
 import { PaymentsService, type PaymentOwner } from '../payments/payments.service.js';
 import { logoUrlOf } from '../merchant-profile/logo.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RoutingService } from '../routing/routing.service.js';
-import { SecretBox } from '../secrets/secret-box.service.js';
-import { AdapterRegistry } from '../vendors/adapters/adapter-registry.js';
-import { VendorSecrets } from '../vendors/vendor-secrets.service.js';
 import { OutboxService } from '../webhooks/outbox.service.js';
 import { checkoutUrl, toCheckoutSessionView } from './checkout-views.js';
 import { PlatformSettings } from '../settings/platform-settings.service.js';
@@ -49,16 +43,6 @@ type CreateInput = z.output<typeof createCheckoutSessionSchema>;
 /** Public session ids: `cs_` + 20 base64url chars (publicId). Junk is rejected before any query. */
 /** Payment attempts one session may make; stops a leaked session id being used to spam processors. */
 export const MAX_ATTEMPTS_PER_SESSION = 20;
-/** Minimum time between vendor status calls for one payment, however often the page asks. */
-const SYNC_INTERVAL_MS = 5_000;
-
-const SIMULATED_FAILURES: Record<NonNullable<SimulateOutcome['failureCode']>, string> = {
-  card_declined: 'Your bank declined the transaction. Try a different card or payment method.',
-  insufficient_funds: 'The account has insufficient funds.',
-  upi_declined: 'The payment was declined in your UPI app.',
-  bank_declined: 'Your bank declined the payment.',
-};
-
 /**
  * Hosted checkout. Merchants create a session (POST /v1/checkout/sessions) and send the customer
  * to its URL; the page then reads the session, starts payments and follows them to the end
@@ -70,11 +54,8 @@ export class CheckoutService {
     private readonly platform: PlatformSettings,
     private readonly prisma: PrismaService,
     private readonly payments: PaymentsService,
-    private readonly transitions: PaymentTransitions,
+    private readonly actions: PaymentActions,
     private readonly routing: RoutingService,
-    private readonly adapters: AdapterRegistry,
-    private readonly secrets: VendorSecrets,
-    private readonly box: SecretBox,
     private readonly outbox: OutboxService,
     private readonly crypto: CryptoService,
     private readonly clock: Clock,
@@ -205,55 +186,26 @@ export class CheckoutService {
         description: session.description ?? undefined,
         customerEmail: session.customerEmail ?? undefined,
         metadata: session.metadata as Record<string, string>,
+        ...(bank ? { bank } : {}),
       },
       idempotencyKey,
       id,
     );
     const payment = await this.prisma.payment.findUniqueOrThrow({ where: { id: view.id } });
-    const action = await this.actionFor(id, payment, body.method, bank ?? null);
-    return { session: await this.publicView(id, payment.id), action };
+    const step = await this.actions.next(payment, `${checkoutUrl(this.env.CHECKOUT_APP_URL, id)}?payment=${payment.id}`);
+    if (step.kind === 'unavailable') throw apiError(503, 'PROCESSOR_UNAVAILABLE', "We couldn't reach the payment processor. Please try again.");
+    return { session: await this.publicView(id, payment.id), action: step.kind === 'action' ? step.action : null };
   }
 
   /** Refreshes a payment from its vendor (after Stripe/Razorpay returns, or while waiting on a QR). */
   async sync(id: string, paymentId: string): Promise<PublicCheckoutView> {
-    const payment = await this.sessionPayment(id, paymentId);
-    const now = this.clock.now();
-    const due = !payment.vendorSyncedAt || now.getTime() - payment.vendorSyncedAt.getTime() >= SYNC_INTERVAL_MS;
-    if (due && payment.vendorId && payment.vendorCredentialId && payment.vendorReference && (payment.status === 'pending' || payment.status === 'processing')) {
-      await this.prisma.payment.update({ where: { id: payment.id }, data: { vendorSyncedAt: now } });
-      const [vendor, cred] = await Promise.all([
-        this.prisma.vendor.findUniqueOrThrow({ where: { id: payment.vendorId }, select: { adapter: true } }),
-        this.secrets.credentialById(payment.vendorCredentialId),
-      ]);
-      const result = cred ? await this.adapters.get(vendor.adapter as VendorAdapterId).getStatus(cred, payment.vendorReference) : null;
-      if (result?.ok) {
-        await this.prisma.$transaction(async (tx) => {
-          if (result.status && result.status !== payment.status) {
-            const failure = result.status === 'failed' && result.failure ? { failureCode: result.failure.code, failureMessage: result.failure.message } : {};
-            await this.transitions.apply(tx, payment, result.status, failure);
-          } else if (result.failure && payment.status === 'pending') {
-            await tx.payment.update({ where: { id: payment.id }, data: { failureCode: result.failure.code, failureMessage: result.failure.message } });
-          }
-        });
-      }
-    }
+    await this.actions.sync(await this.sessionPayment(id, paymentId));
     return this.publicView(id, paymentId);
   }
 
   /** Test processor only: the page reports what the simulated customer did. */
   async simulate(id: string, paymentId: string, body: SimulateOutcome): Promise<PublicCheckoutView> {
-    const payment = await this.sessionPayment(id, paymentId);
-    const vendor = payment.vendorId ? await this.prisma.vendor.findUnique({ where: { id: payment.vendorId }, select: { adapter: true } }) : null;
-    if (payment.mode !== 'test' || vendor?.adapter !== 'simulator') throw apiError(409, 'INVALID_STATE', 'Only test-processor payments can be simulated');
-    if (payment.status !== 'pending') throw apiError(409, 'INVALID_STATE', 'This payment is no longer waiting for the customer');
-
-    await this.prisma.$transaction(async (tx) => {
-      if (body.outcome === 'succeed') await this.transitions.apply(tx, payment, 'succeeded');
-      else {
-        const code = body.failureCode ?? 'card_declined';
-        await this.transitions.apply(tx, payment, 'failed', { failureCode: code, failureMessage: SIMULATED_FAILURES[code] });
-      }
-    });
+    await this.actions.simulate(await this.sessionPayment(id, paymentId), body);
     return this.publicView(id, paymentId);
   }
 
@@ -283,32 +235,6 @@ export class CheckoutService {
 
   private view(s: CheckoutSession): CheckoutSessionView {
     return toCheckoutSessionView(s, this.env.CHECKOUT_APP_URL);
-  }
-
-  private async actionFor(sessionId: string, payment: Payment, method: CheckoutMethod, bank: string | null): Promise<CheckoutAction | null> {
-    if (payment.status !== 'pending' && payment.status !== 'processing') return null;
-    if (!payment.vendorId || !payment.vendorCredentialId || !payment.vendorReference) return null;
-    const [vendor, cred] = await Promise.all([
-      this.prisma.vendor.findUniqueOrThrow({ where: { id: payment.vendorId }, select: { adapter: true } }),
-      this.secrets.credentialById(payment.vendorCredentialId),
-    ]);
-    if (!cred) throw apiError(503, 'PROCESSOR_UNAVAILABLE', 'The payment processor is unavailable. Please try again.');
-
-    const result = await this.adapters.get(vendor.adapter as VendorAdapterId).checkoutAction(cred, {
-      vendorReference: payment.vendorReference,
-      clientSecret: payment.encryptedClientSecret ? this.box.open(payment.encryptedClientSecret, clientSecretContext(payment.id)) : null,
-      method,
-      bank,
-      returnUrl: `${checkoutUrl(this.env.CHECKOUT_APP_URL, sessionId)}?payment=${payment.id}`,
-    });
-    if (result.ok) return result.action;
-    if (result.rejected) {
-      await this.prisma.$transaction((tx) =>
-        this.transitions.apply(tx, payment, 'failed', { failureCode: 'processor_declined', failureMessage: result.error }),
-      );
-      return null;
-    }
-    throw apiError(503, 'PROCESSOR_UNAVAILABLE', "We couldn't reach the payment processor. Please try again.");
   }
 
   /**

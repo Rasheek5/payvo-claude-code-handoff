@@ -8,14 +8,15 @@ import {
   mandateListQuerySchema,
   paymentListQuerySchema,
   refundListQuerySchema,
+  simulateOutcomeSchema,
   type CheckoutSessionView,
   type MandateView,
   type MerchantKeyScope,
-  type PaymentView,
+  type PaymentWithAction,
   type RefundView,
 } from '@payvo/schemas';
 import type { ZodType } from 'zod';
-import { exampleCheckoutSession, exampleMandate, examplePayment, examplePaymentList, exampleRefund, exampleSucceededPayment } from './examples';
+import { exampleCheckoutSession, exampleListedPayment, exampleMandate, examplePayment, examplePaymentList, exampleRefund, exampleSucceededPayment } from './examples';
 import type { SampleRequest } from './samples';
 
 /**
@@ -121,7 +122,9 @@ const PAYMENT_FIELDS = {
   amountRefunded: 'Minor units refunded so far, counting pending refunds.',
   createdAt: 'When it was created (ISO 8601, UTC).',
   updatedAt: 'When it last changed.',
-} satisfies Record<keyof PaymentView, string>;
+  nextAction:
+    'What the customer must do while the payment is `pending`, for your own payment page: `stripe_card`, `razorpay`, `qr`, `redirect` or (test mode) `simulator`. Null otherwise. Only on create and retrieve; see the Direct payments guide.',
+} satisfies Record<keyof PaymentWithAction, string>;
 
 const REFUND_FIELDS = {
   id: 'Unique id, `rf_…`.',
@@ -206,7 +209,8 @@ export const RESOURCES: Resource[] = [
   {
     slug: 'payments',
     title: 'Payments',
-    intro: 'A payment Payvo routes to the best local processor. Hosted checkout creates them for you; create one directly to charge an eGIRO or NACH mandate.',
+    intro:
+      'A payment Payvo routes to the best local processor. Hosted checkout creates them for you; create one directly to charge an eGIRO or NACH mandate, or to take a payment on a page you build yourself.',
     object: { name: 'The payment object', fields: PAYMENT_FIELDS, example: exampleSucceededPayment },
     endpoints: [
       {
@@ -216,9 +220,15 @@ export const RESOURCES: Resource[] = [
         path: '/v1/payments',
         scope: 'payments:write',
         idempotent: true,
-        description: 'Routes the payment to a processor for the method and country, falling back to the next processor if one is down. To take a payment from a customer who is present, use a checkout session instead: it shows them the QR code, bank page or card form the method needs.',
+        description:
+          'Routes the payment to a processor for the method and country, falling back to the next processor if one is down. While it waits for the customer, `nextAction` says what your page must do. A checkout session does all of that for you.',
         body: createPaymentSchema,
-        rules: ['`method` must be offered in `country`.', '`egiro` and `nach` need a `mandateId`; other methods take none.', 'Unknown fields are refused, so card numbers can never be sent by mistake.'],
+        rules: [
+          '`method` must be offered in `country`.',
+          '`egiro` and `nach` need a `mandateId`; other methods take none.',
+          '`fpx` and `netbanking` need a `bank` and a `returnUrl`; other methods take no `bank`.',
+          'Unknown fields are refused, so card numbers can never be sent by mistake.',
+        ],
         sample: {
           method: 'POST',
           path: '/v1/payments',
@@ -238,11 +248,25 @@ export const RESOURCES: Resource[] = [
         method: 'GET',
         path: '/v1/payments/{id}',
         scope: 'payments:read',
-        description: 'Returns a payment.',
+        description: 'Returns a payment, with `nextAction` while it waits for the customer.',
         pathParams: ID_PARAM('payment'),
         sample: { method: 'GET', path: `/v1/payments/${examplePayment.id}` },
         response: { status: 200, example: exampleSucceededPayment },
         errors: [NOT_FOUND('payment')],
+      },
+      {
+        id: 'simulate-payment',
+        title: 'Simulate the customer (test mode)',
+        method: 'POST',
+        path: '/v1/payments/{id}/simulate',
+        scope: 'payments:write',
+        description:
+          "Test mode: for a payment whose `nextAction` is `simulator` (Payvo's test processor), record what the customer did, as your page would after they pay. Payvo then sends the webhooks a real payment would.",
+        pathParams: ID_PARAM('payment'),
+        body: simulateOutcomeSchema,
+        sample: { method: 'POST', path: `/v1/payments/${examplePayment.id}/simulate`, body: { outcome: 'succeed' } },
+        response: { status: 200, example: exampleListedPayment },
+        errors: [NOT_FOUND('payment'), { status: 409, code: 'INVALID_STATE', when: 'The payment is not on the test processor, or is no longer `pending`.' }],
       },
       {
         id: 'list-payments',
