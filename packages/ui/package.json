@@ -10,19 +10,24 @@
     "./styles.css": "./src/styles/index.css",
     "./proxy": "./src/server/proxy.ts",
     "./panel": "./src/panel/index.ts",
-    "./views": "./src/views/index.ts"
+    "./views": "./src/views/index.ts",
+    "./http": "./src/data/index.ts",
+    "./query": "./src/data/query.tsx"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
   },
   "peerDependencies": {
+    "next": "^16.0.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "next": "^16.0.0"
+    "react-dom": "^19.0.0"
   },
   "dependencies": {
     "@payvo/schemas": "workspace:*",
-    "@payvo/tokens": "workspace:*"
+    "@payvo/tokens": "workspace:*",
+    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query-devtools": "^5.108.7"
   },
   "devDependencies": {
     "@payvo/config": "workspace:*",
@@ -32,6 +37,7 @@
     "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.12"
   }
 }

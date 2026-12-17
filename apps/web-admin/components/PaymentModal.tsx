@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
   COUNTRY_FLAGS,
   PAYMENT_METHOD_INFO,
@@ -22,7 +22,8 @@ import {
   TextField,
   formatDateTime,
 } from '@payvo/ui';
-import { api, fieldErrors } from '@payvo/ui/auth';
+import { fieldErrors } from '@payvo/ui/auth';
+import { useApiQuery } from '@payvo/ui/query';
 import { REFUND_STATUS, riskColour, useApiAction } from '@payvo/ui/views';
 import { parseAmount, toInput } from '@payvo/ui';
 import { PAYMENT_STATUS, formatMoney } from '@/lib/payments-format';
@@ -52,27 +53,14 @@ export function PaymentModal({
   refunds?: RefundAccess;
   onClose: () => void;
 }) {
-  const [detail, setDetail] = useState<AdminPaymentDetail | null>(null);
-  const [refunds, setRefunds] = useState<AdminRefundView[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [refunding, setRefunding] = useState(false);
   const id = encodeURIComponent(row.id);
-
-  const load = useCallback(async () => {
-    const [d, r] = await Promise.all([
-      api<AdminPaymentDetail>('GET', `/admin/payments/${id}`),
-      access === 'none'
-        ? Promise.resolve(null)
-        : api<AdminRefundPage>('GET', `/admin/refunds?paymentId=${id}&limit=100`),
-    ]);
-    if (d.ok) setDetail(d.data);
-    else setError(d.error.message);
-    if (r?.ok) setRefunds(r.data.data);
-  }, [id, access]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // Both refetch on their own after a refund: useApiAction invalidates API queries.
+  const detailQuery = useApiQuery<AdminPaymentDetail>(`/admin/payments/${id}`);
+  const refundsQuery = useApiQuery<AdminRefundPage>(access === 'none' ? null : `/admin/refunds?paymentId=${id}&limit=100`);
+  const detail = detailQuery.data ?? null;
+  const refunds: AdminRefundView[] | null = refundsQuery.data?.data ?? null;
+  const error = detailQuery.error?.message ?? null;
 
   const p = detail ?? row;
   const fee = p.vendorFee;
@@ -175,10 +163,7 @@ export function PaymentModal({
             payment={p}
             refundable={refundable}
             onCancel={() => setRefunding(false)}
-            onDone={() => {
-              setRefunding(false);
-              void load();
-            }}
+            onDone={() => setRefunding(false)}
           />
         )}
 

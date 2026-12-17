@@ -11,7 +11,10 @@ import {
   type LiveFilter,
   type PaymentMode,
 } from '@payvo/schemas';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../auth/api';
+import { request, unwrap, type ApiRequestError } from '../data/http';
+import { apiKey } from '../data/query';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
 import { formatRelative } from '../components/format';
@@ -60,7 +63,7 @@ export function LiveFeedView({
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [paused, setPaused] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const newest = useRef(initial.events[0]?.at ?? new Date().toISOString());
 
   const query = useCallback(
@@ -72,37 +75,36 @@ export function LiveFeedView({
     [audience, mode, filter, country],
   );
 
+  // Polls for events newer than the newest shown. The key is stable; the cursor lives in a ref.
+  // TanStack Query stops polling while the tab is hidden or the feed is paused.
+  const poll = useQuery<LiveFeed, ApiRequestError>({
+    queryKey: apiKey(audience, 'live', mode, filter, country),
+    queryFn: ({ signal }) => request<LiveFeed>('GET', `/api${query({ after: newest.current, limit: '100' })}`, { signal }).then(unwrap),
+    enabled: !paused,
+    refetchInterval: paused ? false : POLL_MS,
+    refetchIntervalInBackground: false,
+    staleTime: 0,
+  });
+
   useEffect(() => {
-    if (paused) return;
-    let stopped = false;
-    const poll = async () => {
-      if (document.hidden) return;
-      const res = await api<LiveFeed>('GET', query({ after: newest.current, limit: '100' }));
-      if (stopped) return;
-      if (!res.ok) return setError(res.error.message);
-      setError(null);
-      setStats(res.data.stats);
-      if (res.data.events.length === 0) return;
-      newest.current = res.data.events[0]!.at;
-      setFresh(new Set(res.data.events.map((e) => e.key)));
-      setEvents((old) => {
-        const seen = new Set(res.data.events.map((e) => e.key));
-        return [...res.data.events, ...old.filter((e) => !seen.has(e.key))].slice(0, MAX_EVENTS);
-      });
-    };
-    const timer = setInterval(() => void poll(), POLL_MS);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
-  }, [paused, query]);
+    const feed = poll.data;
+    if (!feed) return;
+    setStats(feed.stats);
+    if (feed.events.length === 0) return;
+    newest.current = feed.events[0]!.at;
+    const seen = new Set(feed.events.map((e) => e.key));
+    setFresh(seen);
+    setEvents((old) => [...feed.events, ...old.filter((e) => !seen.has(e.key))].slice(0, MAX_EVENTS));
+  }, [poll.data]);
+  const error = poll.error?.message ?? loadError;
 
   async function loadMore() {
     if (!nextBefore) return;
     setLoadingMore(true);
     const res = await api<LiveFeed>('GET', query({ before: nextBefore }));
     setLoadingMore(false);
-    if (!res.ok) return setError(res.error.message);
+    if (!res.ok) return setLoadError(res.error.message);
+    setLoadError(null);
     setNextBefore(res.data.nextBefore);
     setEvents((old) => {
       const seen = new Set(old.map((e) => e.key));

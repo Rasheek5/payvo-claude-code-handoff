@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { request } from '@payvo/ui/http';
 import { canMerchant, type MerchantBilling, type MerchantContext, type MerchantModule, type MerchantPermissions, type OnboardingView } from '@payvo/schemas';
 
 const API_URL = process.env.API_URL ?? 'http://localhost:4000';
@@ -19,13 +20,13 @@ export interface Me {
 async function apiGet<T>(path: string): Promise<T | null> {
   const sid = (await cookies()).get(COOKIE)?.value;
   if (!sid) return null;
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await request<T>('GET', `${API_URL}${path}`, {
     headers: { cookie: `${COOKIE}=${sid}` },
     cache: 'no-store',
   });
+  if (res.ok) return res.data;
   if (res.status === 401) return null;
-  if (!res.ok) throw new Error(`GET ${path} failed: ${res.status}`);
-  return (await res.json()) as T;
+  throw new Error(`GET ${path} failed with ${res.status} (${res.error.code})`);
 }
 
 /** Panel data: GET /merchant/... for the signed-in user. Signed out -> /login; other errors throw (error.tsx). */

@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { AUDIT_PAGE_SIZE, type AuditEntryView, type AuditPage } from '@payvo/schemas';
-import { api } from '../auth/api';
+import { useApiInfiniteQuery } from '../data/query';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
 import { FilterPills } from '../components/FilterPills';
@@ -37,28 +37,20 @@ const CATEGORIES: Record<Audience, { value: string | null; label: string }[]> = 
  */
 export function AuditLogView({ audience, initial }: { audience: Audience; initial: AuditPage }) {
   const [category, setCategory] = useState<string | null>(null);
-  const [entries, setEntries] = useState<AuditEntryView[]>(initial.data);
-  const [cursor, setCursor] = useState<string | null>(initial.nextCursor);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function load(cat: string | null, from: string | null) {
-    setLoading(true);
-    setError(null);
-    const qs = new URLSearchParams({ limit: String(AUDIT_PAGE_SIZE) });
-    if (cat) qs.set('actionPrefix', cat);
-    if (from) qs.set('cursor', from);
-    const res = await api<AuditPage>('GET', apiPath(audience, `/audit-log?${qs}`));
-    setLoading(false);
-    if (!res.ok) return setError(res.error.message);
-    setEntries((cur) => (from ? [...cur, ...res.data.data] : res.data.data));
-    setCursor(res.data.nextCursor);
-  }
-
-  function changeCategory(cat: string | null) {
-    setCategory(cat);
-    void load(cat, null);
-  }
+  const pages = useApiInfiniteQuery<AuditPage>({
+    key: [audience, 'audit-log', category],
+    pageUrl: (cursor) => {
+      const qs = new URLSearchParams({ limit: String(AUDIT_PAGE_SIZE) });
+      if (category) qs.set('actionPrefix', category);
+      if (cursor) qs.set('cursor', cursor);
+      return apiPath(audience, `/audit-log?${qs}`);
+    },
+    nextCursor: (page) => page.nextCursor,
+    // The server rendered the unfiltered first page.
+    initialPage: category === null ? initial : undefined,
+  });
+  const entries = pages.data?.pages.flatMap((p) => p.data) ?? [];
+  const error = pages.error?.message ?? null;
 
   return (
     <Card title="Events" subtitle="Newest first">
@@ -67,7 +59,7 @@ export function AuditLogView({ audience, initial }: { audience: Audience; initia
           label="Filter by area"
           options={CATEGORIES[audience]}
           value={category}
-          onChange={changeCategory}
+          onChange={setCategory}
         />
       </div>
       <div className="tbl-wrap">
@@ -99,7 +91,7 @@ export function AuditLogView({ audience, initial }: { audience: Audience; initia
                 </td>
               </tr>
             ))}
-            {entries.length === 0 && !loading && (
+            {entries.length === 0 && !pages.isFetching && (
               <tr>
                 <td colSpan={6} className="tbl-empty">
                   No events yet.
@@ -114,13 +106,13 @@ export function AuditLogView({ audience, initial }: { audience: Audience; initia
           <Alert tone="err">{error}</Alert>
         </div>
       )}
-      {cursor && (
+      {pages.hasNextPage && (
         <div className="load-more">
           <Button
             size="sm"
             variant="default"
-            loading={loading}
-            onClick={() => void load(category, cursor)}
+            loading={pages.isFetchingNextPage}
+            onClick={() => void pages.fetchNextPage()}
           >
             Load more
           </Button>

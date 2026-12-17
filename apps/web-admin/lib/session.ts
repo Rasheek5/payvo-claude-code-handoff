@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { request } from '@payvo/ui/http';
 import { can, type AdminModule, type AdminRole } from '@payvo/schemas';
 import { API_URL, SESSION_COOKIE } from './config';
 
@@ -16,11 +17,11 @@ export interface Me {
 export const getSession = cache(async (): Promise<Me | null> => {
   const sid = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!sid) return null;
-  const res = await fetch(`${API_URL}/auth/admin/me`, {
+  const res = await request<Me>('GET', `${API_URL}/auth/admin/me`, {
     headers: { cookie: `${SESSION_COOKIE}=${sid}` },
     cache: 'no-store',
   });
-  return res.ok ? ((await res.json()) as Me) : null;
+  return res.ok ? res.data : null;
 });
 
 export async function requireSession(): Promise<Me> {

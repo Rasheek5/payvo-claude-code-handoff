@@ -20,39 +20,11 @@ export const onboardingApi = {
 
   /** Sends the file's bytes as the request body; the API checks type and content. */
   async upload(type: KycDocumentType, file: File): Promise<ApiResult<KycFileView>> {
-    let res: Response;
-    try {
-      res = await fetch(
-        `/api/merchant/onboarding/documents/${type}/files?name=${encodeURIComponent(file.name)}`,
-        {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'content-type': file.type || 'application/octet-stream' },
-          body: file,
-        },
-      );
-    } catch {
-      return {
-        ok: false,
-        status: 0,
-        error: { code: 'NETWORK', message: 'Upload failed. Check your connection and try again.' },
-      };
-    }
-    const json = (await res.json().catch(() => undefined)) as
-      (KycFileView & { code?: string; message?: string }) | undefined;
-    if (res.ok && json) return { ok: true, status: res.status, data: json };
-    return {
-      ok: false,
-      status: res.status,
-      error: json?.code
-        ? { code: json.code, message: json.message ?? 'Upload failed' }
-        : {
-            code: 'UNKNOWN',
-            message:
-              res.status === 413
-                ? 'Files must be 10 MB or smaller'
-                : 'Upload failed. Please try again.',
-          },
-    };
+    const res = await api<KycFileView>('POST', `/merchant/onboarding/documents/${type}/files?name=${encodeURIComponent(file.name)}`, file, {
+      // Up to 10 MB on a slow connection.
+      timeoutMs: 120_000,
+    });
+    if (!res.ok && res.status === 413) return { ...res, error: { code: 'TOO_LARGE', message: 'Files must be 10 MB or smaller' } };
+    return res;
   },
 };

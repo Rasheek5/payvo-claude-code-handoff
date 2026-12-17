@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { SETTLEMENT_STATUSES, formatMoney, type PaymentMode, type SettlementDetail, type SettlementList, type SettlementStatus, type SettlementView } from '@payvo/schemas';
-import { api } from '../auth/api';
+import { useApiQuery } from '../data/query';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
 import { billingDate, formatDateTime } from '../components/format';
@@ -206,13 +206,9 @@ function Breakdown({ s, admin }: { s: SettlementView; admin: boolean }) {
 }
 
 function DetailModal({ audience, settlement: s, extra, onClose }: { audience: Audience; settlement: SettlementView; extra?: ReactNode; onClose: () => void }) {
-  const [detail, setDetail] = useState<SettlementDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    void api<SettlementDetail>('GET', apiPath(audience, `/settlements/${encodeURIComponent(s.id)}`)).then((res) =>
-      res.ok ? setDetail(res.data) : setError(res.error.message),
-    );
-  }, [audience, s.id]);
+  const query = useApiQuery<SettlementDetail>(apiPath(audience, `/settlements/${encodeURIComponent(s.id)}`));
+  const detail = query.data ?? null;
+  const error = query.error?.message ?? null;
 
   return (
     <Modal title={formatMoney(s.net, s.currency)} subtitle={s.id} onClose={onClose} wide footer={<Button onClick={onClose}>Done</Button>}>
