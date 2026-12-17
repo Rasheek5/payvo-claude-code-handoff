@@ -1778,3 +1778,9 @@
     display: none;
   }
 }
+
+/* The step forms inside the merchant panel (Business Profile → Request change). */
+.onb.onb-embed {
+  min-height: 0;
+  background: none;
+}

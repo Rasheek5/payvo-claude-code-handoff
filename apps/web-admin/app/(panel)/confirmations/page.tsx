@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
   applicationListQuerySchema,
+  profileChangeListQuerySchema,
   type ApplicationList,
+  type ProfileChangeList,
   riskQueueQuerySchema,
   type ApplicationStatus,
   type RiskQueue,
@@ -13,6 +15,7 @@ import { serverGet } from '@/lib/server-api';
 import { canEdit, canView, requireSession } from '@/lib/session';
 import { ApplicationCard } from './ApplicationCard';
 import { AdminPaymentReviews } from './AdminPaymentReviews';
+import { ProfileChangeCard } from './ProfileChangeCard';
 
 export const metadata: Metadata = { title: 'Confirmations' };
 
@@ -25,14 +28,15 @@ const FILTERS: { status: ApplicationStatus; label: string }[] = [
 type Search = Promise<{ tab?: string; status?: string; filter?: string }>;
 
 /**
- * Confirmations (payvo-admin-v3 #panel-confirmations). Two tabs (owner decision 2026-12-13):
- * merchant Applications and Payments held by a risk rule (Phase 8).
+ * Confirmations (payvo-admin-v3 #panel-confirmations). Tabs: merchant Applications, Payments
+ * held by a risk rule (Phase 8), and merchants' Business Profile changes.
  */
 export default async function ConfirmationsPage({ searchParams }: { searchParams: Search }) {
   const me = await requireSession();
   if (!canView(me, 'confirmations')) return <NoAccess module="confirmations" />;
   const params = await searchParams;
-  const tab = params.tab === 'payments' ? 'payments' : 'applications';
+  const tab = params.tab === 'payments' || params.tab === 'profile' ? params.tab : 'applications';
+  const editable = canEdit(me, 'confirmations');
 
   return (
     <>
@@ -55,12 +59,17 @@ export default async function ConfirmationsPage({ searchParams }: { searchParams
         >
           Payments
         </Link>
+        <Link
+          href="/confirmations?tab=profile"
+          className={`tab${tab === 'profile' ? ' active' : ''}`}
+          aria-current={tab === 'profile' ? 'page' : undefined}
+        >
+          Profile changes
+        </Link>
       </nav>
-      {tab === 'payments' ? (
-        <Payments filter={params.filter} editable={canEdit(me, 'confirmations')} />
-      ) : (
-        <Applications status={params.status} />
-      )}
+      {tab === 'payments' && <Payments filter={params.filter} editable={editable} />}
+      {tab === 'profile' && <ProfileChanges status={params.status} editable={editable} />}
+      {tab === 'applications' && <Applications status={params.status} />}
     </>
   );
 }
@@ -127,4 +136,37 @@ async function Payments({ filter: raw, editable }: { filter?: string; editable: 
   });
   const queue = await serverGet<RiskQueue>(`/admin/risk-reviews?filter=${filter}`);
   return <AdminPaymentReviews queue={queue} filter={filter} editable={editable} />;
+}
+
+const PROFILE_FILTERS = [
+  { status: 'pending', label: '⏳ Waiting' },
+  { status: 'approved', label: '✓ Approved' },
+  { status: 'rejected', label: '✕ Turned down' },
+] as const;
+
+async function ProfileChanges({ status: raw, editable }: { status?: string; editable: boolean }) {
+  const { status } = profileChangeListQuerySchema.parse({ status: PROFILE_FILTERS.some((f) => f.status === raw) ? raw : undefined });
+  const { stats, data } = await serverGet<ProfileChangeList>(`/admin/profile-changes?status=${status}`);
+  return (
+    <>
+      <div className="filters" role="group" aria-label="Filter profile changes">
+        {PROFILE_FILTERS.map((f) => (
+          <Link
+            key={f.status}
+            href={`/confirmations?tab=profile${f.status === 'pending' ? '' : `&status=${f.status}`}`}
+            className={`fbtn${f.status === status ? ' active' : ''}`}
+            aria-current={f.status === status ? 'true' : undefined}
+          >
+            {f.label}
+            {f.status === 'pending' ? ` (${stats.pending})` : ''}
+          </Link>
+        ))}
+      </div>
+      {data.length === 0 ? (
+        <div className="conf-empty">{status === 'pending' ? 'No profile changes waiting for review.' : 'None here yet.'}</div>
+      ) : (
+        data.map((c) => <ProfileChangeCard key={c.id} change={c} editable={editable} />)
+      )}
+    </>
+  );
 }

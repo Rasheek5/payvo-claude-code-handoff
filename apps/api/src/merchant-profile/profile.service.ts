@@ -1,0 +1,201 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma, type ProfileChange } from '@payvo/db';
+import {
+  CONTACT_FIELDS,
+  reviewedBusinessSchema,
+  type AdminProfileChange,
+  type BankAccount,
+  type ContactDetails,
+  type Country,
+  type Director,
+  type MerchantProfile,
+  type ProfileChangeData,
+  type ProfileChangeDecision,
+  type ProfileChangeInput,
+  type ProfileChangeList,
+  type ProfileChangeListStatus,
+  type ProfileChangeView,
+  type ProfileSection,
+} from '@payvo/schemas';
+import { AuditService, type Actor } from '../audit/audit.service.js';
+import { Clock } from '../common/clock.js';
+import { apiError, notFound } from '../common/errors.js';
+import { publicId } from '../common/ids.js';
+import type { RequestMeta } from '../common/request-meta.js';
+import { OnboardingData, type Drafts } from '../onboarding/onboarding-data.js';
+import type { Db } from '../prisma/prisma.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { SecretBox } from '../secrets/secret-box.service.js';
+
+const PAYVO = 'Payvo support';
+const sealContext = (id: string) => `ProfileChange:${id}`;
+const pick = <T extends object>(o: T, keys: readonly string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => keys.includes(k)));
+const mask = (v: string | undefined) => (v ? `•••• ${v.slice(-4)}` : v);
+const pendingTaken = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
+const alreadyPending = () => apiError(409, 'INVALID_STATE', 'A change to this section is already waiting for review. Withdraw it first to send a new one.');
+
+/**
+ * Merchant panel → Business Profile, and its review in admin → Confirmations → Profile changes.
+ * The profile lives in the onboarding record (business JSON, sealed directors and bank
+ * accounts), so an approved change is what settlements and the admin merchant view read next.
+ */
+@Injectable()
+export class ProfileService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly data: OnboardingData,
+    private readonly box: SecretBox,
+    private readonly audit: AuditService,
+    private readonly clock: Clock,
+  ) {}
+
+  async get(merchantId: string, { masked }: { masked: boolean }): Promise<MerchantProfile> {
+    const [merchant, row, changes] = await Promise.all([
+      this.prisma.merchant.findUniqueOrThrow({ where: { id: merchantId }, select: { id: true, legalName: true, country: true } }),
+      this.prisma.merchantOnboarding.findUnique({ where: { merchantId } }),
+      this.prisma.profileChange.findMany({ where: { merchantId }, orderBy: { createdAt: 'desc' }, take: 20 }),
+    ]);
+    const drafts = this.data.drafts(row);
+    const names = await this.submitters(changes);
+    const directors = this.data.directors(drafts);
+    const accounts = this.data.bankAccounts(drafts);
+    return {
+      merchant: { ...merchant, country: merchant.country as Country },
+      business: drafts.business ?? {},
+      directors: masked ? directors.map((d) => ({ ...d, idNumber: mask(d.idNumber)! })) : directors,
+      accounts: masked ? accounts.map((a) => ({ ...a, accountNumber: mask(a.accountNumber)!, iban: mask(a.iban) })) : accounts,
+      masked,
+      changes: changes.map((c) => toView(c, names, PAYVO)),
+    };
+  }
+
+  /** Contact details apply at once (owner decision): they don't change who gets paid. */
+  async updateContact(merchantId: string, input: ContactDetails, actor: Actor, meta: RequestMeta): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const row = await tx.merchantOnboarding.findUnique({ where: { merchantId } });
+      const business = (row?.business ?? {}) as Record<string, unknown>;
+      // Optional fields left blank are removed, not kept from before.
+      const next = { ...Object.fromEntries(Object.entries(business).filter(([k]) => !CONTACT_FIELDS.includes(k as never))), ...input };
+      await tx.merchantOnboarding.upsert({ where: { merchantId }, create: { merchantId, business: next }, update: { business: next } });
+      await this.audit.record(
+        { actor, merchantId, action: 'merchant.profile.updated', entityType: 'Merchant', entityId: merchantId, before: pick(business, CONTACT_FIELDS), after: input, meta },
+        tx,
+      );
+    });
+  }
+
+  async requestChange(merchantId: string, input: ProfileChangeInput, actor: Actor, meta: RequestMeta): Promise<ProfileChangeView> {
+    const id = publicId('pc');
+    try {
+      const change = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.profileChange.create({
+          data: { id, merchantId, section: input.section, dataSealed: this.box.seal(JSON.stringify(input.data), sealContext(id)), submittedById: actor.id! },
+        });
+        await this.audit.record({ actor, merchantId, action: 'merchant.profile_change.requested', entityType: 'ProfileChange', entityId: id, after: { section: input.section }, meta }, tx);
+        return created;
+      });
+      return toView(change, await this.submitters([change]), PAYVO);
+    } catch (e) {
+      if (pendingTaken(e)) throw alreadyPending();
+      throw e;
+    }
+  }
+
+  async withdraw(merchantId: string, id: string, actor: Actor, meta: RequestMeta): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.profileChange.updateMany({ where: { id, merchantId, status: 'pending' }, data: { status: 'withdrawn' } });
+      if (!count) throw notFound('Pending change');
+      await this.audit.record({ actor, merchantId, action: 'merchant.profile_change.withdrawn', entityType: 'ProfileChange', entityId: id, meta }, tx);
+    });
+  }
+
+  async list(status: ProfileChangeListStatus): Promise<ProfileChangeList> {
+    const [pending, changes] = await Promise.all([
+      this.prisma.profileChange.count({ where: { status: 'pending' } }),
+      this.prisma.profileChange.findMany({
+        where: { status },
+        // Oldest waiting first; decided ones newest first.
+        orderBy: { createdAt: status === 'pending' ? 'asc' : 'desc' },
+        take: 100,
+        include: { merchant: { select: { legalName: true, onboarding: true } } },
+      }),
+    ]);
+    const names = await this.submitters(changes, true);
+    const data = changes.map((c): AdminProfileChange => {
+      const view = { ...toView(c, names, null), merchantId: c.merchantId, merchantName: c.merchant.legalName };
+      const proposed = this.proposed(c);
+      const now = this.data.drafts(c.merchant.onboarding);
+      return { ...view, ...withBefore(proposed, now, this.data) } as AdminProfileChange;
+    });
+    return { stats: { pending }, data };
+  }
+
+  /** Approving applies the change in the same transaction that closes it. */
+  async decide(id: string, body: ProfileChangeDecision, actor: Actor, meta: RequestMeta): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const change = await tx.profileChange.findUnique({ where: { id } });
+      if (!change) throw notFound('Profile change');
+      const status = body.decision === 'approve' ? 'approved' : 'rejected';
+      const { count } = await tx.profileChange.updateMany({
+        where: { id, status: 'pending' },
+        data: { status, reviewedById: actor.id!, reviewedAt: this.clock.now(), note: body.note ?? null },
+      });
+      if (!count) throw apiError(409, 'INVALID_STATE', 'This change was already decided or withdrawn.');
+      if (status === 'approved') await this.apply(tx, change.merchantId, this.proposed(change));
+      await this.audit.record(
+        { actor, merchantId: change.merchantId, action: `merchant.profile_change.${status}`, entityType: 'ProfileChange', entityId: id, after: { section: change.section, note: body.note ?? null }, meta },
+        tx,
+      );
+    });
+  }
+
+  private async apply(tx: Db, merchantId: string, change: ProfileChangeData): Promise<void> {
+    if (change.section === 'business') {
+      const row = await tx.merchantOnboarding.findUnique({ where: { merchantId } });
+      const business = { ...((row?.business ?? {}) as object), ...change.data };
+      await tx.merchantOnboarding.upsert({ where: { merchantId }, create: { merchantId, business }, update: { business } });
+      await tx.merchant.update({ where: { id: merchantId }, data: { legalName: change.data.legalName } });
+    } else {
+      const data = this.data.dataFor(merchantId, change.section, change.data);
+      await tx.merchantOnboarding.upsert({ where: { merchantId }, create: { merchantId, ...data }, update: data });
+    }
+  }
+
+  private proposed(c: ProfileChange): ProfileChangeData {
+    return { section: c.section as ProfileSection, data: JSON.parse(this.box.open(c.dataSealed, sealContext(c.id))) } as ProfileChangeData;
+  }
+
+  /** Submitters' names; with `staff`, reviewers' too (admin view only). */
+  private async submitters(changes: ProfileChange[], staff = false): Promise<Map<string, string>> {
+    const [users, admins] = await Promise.all([
+      this.prisma.merchantUser.findMany({ where: { id: { in: changes.map((c) => c.submittedById) } }, select: { id: true, fullName: true, email: true } }),
+      staff ? this.prisma.adminUser.findMany({ where: { id: { in: changes.flatMap((c) => c.reviewedById ?? []) } }, select: { id: true, fullName: true, email: true } }) : [],
+    ]);
+    return new Map([...users, ...admins].map((u) => [u.id, u.fullName ?? u.email]));
+  }
+}
+
+/** `reviewer`: what to show for a decision (merchants see "Payvo support"); null shows the staff name. */
+function toView(c: ProfileChange, names: Map<string, string>, reviewer: string | null): ProfileChangeView {
+  return {
+    id: c.id,
+    section: c.section as ProfileSection,
+    status: c.status,
+    submittedBy: names.get(c.submittedById) ?? 'Former team member',
+    submittedAt: c.createdAt.toISOString(),
+    reviewedBy: c.reviewedById ? (reviewer ?? names.get(c.reviewedById) ?? 'Former staff member') : null,
+    reviewedAt: c.reviewedAt?.toISOString() ?? null,
+    note: c.note,
+  };
+}
+
+function withBefore(change: ProfileChangeData, now: Drafts, data: OnboardingData) {
+  switch (change.section) {
+    case 'business':
+      return { section: 'business', after: change.data, before: pick(now.business ?? {}, Object.keys(reviewedBusinessSchema.shape)) };
+    case 'directors':
+      return { section: 'directors', after: change.data.directors, before: data.directors(now) satisfies Director[] };
+    case 'bank':
+      return { section: 'bank', after: change.data.accounts, before: data.bankAccounts(now) satisfies BankAccount[] };
+  }
+}

@@ -22,6 +22,7 @@ const CATEGORIES: Record<Audience, { value: string | null; label: string }[]> = 
     { value: null, label: 'All' },
     { value: 'auth.', label: 'Sign-in' },
     { value: 'merchant.api_key_', label: 'API keys' },
+    { value: 'merchant.profile', label: 'Business profile' },
     { value: 'webhook_', label: 'Webhooks' },
     { value: 'refund.', label: 'Refunds' },
     { value: 'mandate.', label: 'Mandates' },

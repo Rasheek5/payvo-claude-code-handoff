@@ -106,6 +106,7 @@ model Merchant {
   settlements           Settlement[]
   mandates              Mandate[]
   accounts              MerchantAccount[]
+  profileChanges        ProfileChange[]
 }
 
 /// A merchant sub-account (e.g. one per store or brand). Each has its own API keys and payments,
@@ -1017,4 +1018,32 @@ model Mandate {
   @@unique([vendorId, vendorReference])
   @@index([status, authoriseBy])
   @@index([createdAt])
+}
+
+enum ProfileChangeStatus {
+  pending
+  approved
+  rejected
+  withdrawn
+}
+
+/// A merchant's request to change details Payvo verified at onboarding (business, directors,
+/// settlement accounts). Applied to MerchantOnboarding only when Payvo approves it.
+model ProfileChange {
+  id            String              @id
+  merchantId    String
+  merchant      Merchant            @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  /// ProfileSection in @payvo/schemas: business | directors | bank. One pending per section (partial unique index).
+  section       String
+  /// The proposed section, encrypted like onboarding's: it can hold ID and account numbers.
+  dataSealed    String
+  status        ProfileChangeStatus @default(pending)
+  submittedById String
+  reviewedById  String?
+  reviewedAt    DateTime?
+  note          String?
+  createdAt     DateTime            @default(now())
+
+  @@index([status, createdAt])
+  @@index([merchantId, createdAt])
 }

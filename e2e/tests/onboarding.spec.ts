@@ -282,6 +282,26 @@ test('merchant onboarding -> review -> changes requested -> resubmit -> approved
   await mateCtx.close();
   await m.reload();
   await expect(m.getByRole('row', { name: new RegExp(MATE) })).toContainText('Active');
+
+  // Business Profile: contact details save at once; a new address waits for Payvo to approve it.
+  await nav.getByRole('link', { name: 'Business Profile' }).click();
+  await m.getByLabel('Support email').fill('help@lumen.sg');
+  await m.getByRole('button', { name: 'Save contact details' }).click();
+  await expect(m.getByText('Contact details saved')).toBeVisible();
+  await m.getByRole('link', { name: 'Request change' }).first().click();
+  await m.getByLabel('Street Address').fill('8 Marina View');
+  await m.getByRole('button', { name: 'Send for review' }).click();
+  await expect(m.getByRole('row', { name: /Business details/ })).toContainText('Waiting for review');
+
+  await page.goto(`${ADMIN}/confirmations?tab=profile`);
+  await page.locator('.conf-card', { hasText: 'Lumen Goods Pte Ltd' }).getByRole('button', { name: '🔍 Review' }).click();
+  const review = page.getByRole('dialog');
+  await expect(review.locator('.kv-changed')).toHaveText('8 Marina View');
+  await review.getByRole('button', { name: 'Approve change' }).click();
+  await expect(page.getByText('No profile changes waiting for review.')).toBeVisible();
+  await m.reload();
+  await expect(m.getByRole('row', { name: /Business details/ })).toContainText('Approved');
+  await expect(m.getByText('8 Marina View')).toBeVisible();
   await merchantCtx.close();
 });
 

@@ -1,4 +1,4 @@
-import type { DeliveryStatus, MandateStatus, RefundStatus, SettlementStatus } from '@payvo/schemas';
+import type { DeliveryStatus, MandateStatus, ProfileChangeStatus, RefundStatus, SettlementStatus } from '@payvo/schemas';
 
 /** Status pills for money operations, shared by the admin panel and the merchant app. */
 export interface BadgeStyle {
@@ -38,4 +38,11 @@ export const DELIVERY_STATUS: Record<DeliveryStatus, BadgeStyle> = {
   pending: { label: 'Retrying', badge: 'b-amber' },
   delivered: { label: 'Delivered', badge: 'b-green' },
   failed: { label: 'Failed', badge: 'b-red' },
+};
+
+export const PROFILE_CHANGE_STATUS: Record<ProfileChangeStatus, BadgeStyle> = {
+  pending: { label: 'Waiting for review', badge: 'b-amber' },
+  approved: { label: 'Approved', badge: 'b-green' },
+  rejected: { label: 'Not approved', badge: 'b-red' },
+  withdrawn: { label: 'Withdrawn', badge: 'b-gray' },
 };

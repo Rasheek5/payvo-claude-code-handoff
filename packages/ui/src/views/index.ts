@@ -9,6 +9,7 @@ export * from './MandatesView';
 export * from './MerchantKeysCard';
 export * from './ModeCurrencyBar';
 export * from './PaymentReviewsView';
+export * from './ProfileFacts';
 export * from './RefundsView';
 export * from './ReportsView';
 export * from './RiskRulesView';

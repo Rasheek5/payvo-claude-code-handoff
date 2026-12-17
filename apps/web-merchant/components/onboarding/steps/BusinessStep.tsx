@@ -13,14 +13,20 @@ import type { BusinessDraft, Errors } from '../model';
 
 const PREFIXES = [...new Set(Object.values(PHONE_PREFIXES))];
 
+/**
+ * Onboarding step 1. With `reviewedOnly` (a Business Profile change request), it shows just the
+ * fields Payvo reviews: contact details are edited directly on the profile, and the country is fixed.
+ */
 export function BusinessStep({
   draft,
   errors,
   onChange,
+  reviewedOnly = false,
 }: {
   draft: BusinessDraft;
   errors: Errors;
   onChange: (d: BusinessDraft) => void;
+  reviewedOnly?: boolean;
 }) {
   const bind = (key: keyof BusinessDraft) => ({
     value: (draft[key] as string | undefined) ?? '',
@@ -107,7 +113,7 @@ export function BusinessStep({
             maxLength={20}
             {...bind('postalCode')}
           />
-          <SelectField label={<Req>Country</Req>} {...bind('country')}>
+          <SelectField label={<Req>Country</Req>} disabled={reviewedOnly} {...bind('country')}>
             {countrySchema.options.map((c) => (
               <option key={c} value={c}>
                 {COUNTRY_FLAGS[c]} {COUNTRY_NAMES[c]}
@@ -124,56 +130,62 @@ export function BusinessStep({
       </section>
 
       <section className="section">
-        <h2 className="section-title">Contact Information</h2>
+        <h2 className="section-title">{reviewedOnly ? 'Website' : 'Contact Information'}</h2>
         <div className="field-grid fg-2">
-          <TextField
-            type="email"
-            label={<Req>Business Email</Req>}
-            placeholder="hello@techstore.sg"
-            {...bind('businessEmail')}
-          />
-          <div className="field">
-            <label htmlFor="biz-phone">
-              <Req>Business Phone</Req>
-            </label>
-            <div className="phone-row">
-              <select
-                aria-label="Country code"
-                value={draft.phonePrefix ?? ''}
-                onChange={(e) => onChange({ ...draft, phonePrefix: e.target.value })}
-              >
-                {PREFIXES.map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-              </select>
-              <input
-                id="biz-phone"
-                type="tel"
-                placeholder="6123 4567"
-                className={errors.phone ? 'err' : undefined}
-                aria-invalid={errors.phone ? true : undefined}
-                value={draft.phone ?? ''}
-                onChange={(e) => onChange({ ...draft, phone: e.target.value })}
+          {!reviewedOnly && (
+            <>
+              <TextField
+                type="email"
+                label={<Req>Business Email</Req>}
+                placeholder="hello@techstore.sg"
+                {...bind('businessEmail')}
               />
-            </div>
-            {errors.phone && (
-              <div className="field-err" role="alert">
-                {errors.phone}
+              <div className="field">
+                <label htmlFor="biz-phone">
+                  <Req>Business Phone</Req>
+                </label>
+                <div className="phone-row">
+                  <select
+                    aria-label="Country code"
+                    value={draft.phonePrefix ?? ''}
+                    onChange={(e) => onChange({ ...draft, phonePrefix: e.target.value })}
+                  >
+                    {PREFIXES.map((p) => (
+                      <option key={p}>{p}</option>
+                    ))}
+                  </select>
+                  <input
+                    id="biz-phone"
+                    type="tel"
+                    placeholder="6123 4567"
+                    className={errors.phone ? 'err' : undefined}
+                    aria-invalid={errors.phone ? true : undefined}
+                    value={draft.phone ?? ''}
+                    onChange={(e) => onChange({ ...draft, phone: e.target.value })}
+                  />
+                </div>
+                {errors.phone && (
+                  <div className="field-err" role="alert">
+                    {errors.phone}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            </>
+          )}
           <TextField
             type="url"
             label={<Req>Website URL</Req>}
             placeholder="https://techstore.sg"
             {...bind('website')}
           />
-          <TextField
-            type="email"
-            label={<Opt>Support Email</Opt>}
-            placeholder="support@techstore.sg"
-            {...bind('supportEmail')}
-          />
+          {!reviewedOnly && (
+            <TextField
+              type="email"
+              label={<Opt>Support Email</Opt>}
+              placeholder="support@techstore.sg"
+              {...bind('supportEmail')}
+            />
+          )}
         </div>
       </section>
     </>
